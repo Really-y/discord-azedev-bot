@@ -1,110 +1,133 @@
-import type { Message } from "discord.js";
-import type { PrefixCommand } from "../types";
-import { awardPoints, ensureUser } from "../services/points";
-import { awardThanksXp, syncRoles } from "../services/gamification";
-import { successEmbed, errorEmbed, warningEmbed } from "../utils/embedBuilder";
-import { handleError } from "../utils/errorHandler";
+import { SlashCommandBuilder } from "discord.js";
+import type { ChatInputCommandInteraction, Guild, Message, User } from "discord.js";
+import type { PrefixCommand, SlashCommand } from "../types";
+import { giveThanks } from "../services/thanks";
+import { nextRoleMilestone } from "../services/gamification";
+import { levelUpEmbed, roleName, successEmbed, warningEmbed } from "../utils/embedBuilder";
+import { handleError, replyWithError } from "../utils/errorHandler";
 import {
+  THANKS_DAILY_LIMIT,
   THANKS_POINTS,
-  THANKS_COOLDOWN_MS,
+  THANKS_REASON_MAX_LENGTH,
   USER_FACING_ERRORS,
 } from "../utils/constants";
-import { logger } from "../utils/logger";
+import type { EmbedBuilder } from "discord.js";
 
-const cooldowns = new Map<string, number>();
+async function runThanks(
+  guild: Guild,
+  giver: User,
+  receiver: User,
+  rawReason: string | null,
+): Promise<{ ok: boolean; embeds: EmbedBuilder[] }> {
+  const reason = rawReason?.trim().slice(0, THANKS_REASON_MAX_LENGTH) || null;
+  const outcome = await giveThanks(guild, giver, receiver, reason);
 
+  if (!outcome.ok) {
+    return { ok: false, embeds: [warningEmbed("Təşəkkür qeydə alınmadı", outcome.reason)] };
+  }
+
+  // Public, specific recognition: the "why" matters more to people than the points.
+  const lines = [`${giver} → ${receiver}: **təşəkkür!** 🙏`];
+  if (reason) lines.push(`> ${reason}`);
+  lines.push(`${receiver} **+${THANKS_POINTS} AzC** qazandı.`);
+  const embed = successEmbed("Təşəkkür", lines.join("\n")).setFooter({
+    text: `Azedev OS · ${giver.username}: bu gün ${outcome.givenToday}/${THANKS_DAILY_LIMIT} təşəkkür`,
+  });
+
+  const embeds = [embed];
+  if (outcome.leveledUp) {
+    const milestone = nextRoleMilestone(outcome.newLevel);
+    embeds.push(
+      levelUpEmbed({
+        userId: receiver.id,
+        level: outcome.newLevel,
+        newRoleId: outcome.newRoleId,
+        nextMilestone: milestone ? { name: roleName(milestone.key), level: milestone.level } : null,
+      }),
+    );
+  }
+  return { ok: true, embeds };
+}
+
+export const thanksSlashCommand: SlashCommand = {
+  data: new SlashCommandBuilder()
+    .setName("thanks")
+    .setDescription("Sənə kömək edən birinə təşəkkür et / Thank someone who helped you")
+    .addUserOption((opt) =>
+      opt.setName("user").setDescription("Kimə təşəkkür edirsən?").setRequired(true),
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName("reason")
+        .setDescription("Nəyə görə? (istəyə bağlı, amma çox dəyərlidir)")
+        .setMaxLength(THANKS_REASON_MAX_LENGTH)
+        .setRequired(false),
+    ) as SlashCommandBuilder,
+  async execute(interaction: ChatInputCommandInteraction): Promise<void> {
+    try {
+      if (!interaction.guild) {
+        await interaction.reply({
+          embeds: [warningEmbed("Yalnız serverdə", USER_FACING_ERRORS.serverOnly)],
+          ephemeral: true,
+        });
+        return;
+      }
+      const receiver = interaction.options.getUser("user", true);
+      const reason = interaction.options.getString("reason");
+      const result = await runThanks(interaction.guild, interaction.user, receiver, reason);
+
+      await interaction.reply({
+        embeds: result.embeds,
+        // Failures are private — nobody should be corrected in public.
+        ephemeral: !result.ok,
+        allowedMentions: { users: result.ok ? [receiver.id] : [] },
+      });
+    } catch (error) {
+      await replyWithError(interaction, "thanksSlashCommand", error);
+    }
+  },
+};
+
+/** `!thanks @user [reason]`, or reply to someone's message with `!thanks [reason]`. */
 export const thanksCommand: PrefixCommand = {
   name: "thanks",
-  aliases: [],
-  description: "Award 10 AzC Points to a user",
-  async execute(message: Message, _args: string[]): Promise<void> {
+  aliases: ["təşəkkür", "tesekkur", "sağol", "sagol", "thx"],
+  description: "Kömək edən birinə təşəkkür et",
+  async execute(message: Message, args: string[]): Promise<void> {
     try {
-      if (message.guild === null) {
+      if (message.guild === null) return;
+
+      let repliedAuthor: User | undefined;
+      if (message.reference?.messageId) {
+        const replied = await message.fetchReference().catch(() => null);
+        repliedAuthor = replied?.author;
+      }
+      // An explicit mention wins; otherwise thank the author of the message being replied to.
+      // (Discord adds the replied-to user to mentions automatically — skip that implicit one.)
+      const implicitId = message.mentions.repliedUser?.id;
+      const explicit = message.mentions.users.find((u) => u.id !== implicitId);
+      const receiver = explicit ?? repliedAuthor;
+
+      if (!receiver) {
         await message.reply({
-          embeds: [warningEmbed("Server Only", "This command only works in a server.")],
+          embeds: [warningEmbed("Kimə?", USER_FACING_ERRORS.noMention)],
+          allowedMentions: { repliedUser: false },
         });
         return;
       }
 
-      const target = message.mentions.users.first();
-      if (!target) {
-        await message.reply({
-          embeds: [errorEmbed("User Not Mentioned", USER_FACING_ERRORS.noMention)],
-        });
-        return;
-      }
+      const reason = args.filter((a) => !/^<@!?\d+>$/.test(a)).join(" ") || null;
+      const result = await runThanks(message.guild, message.author, receiver, reason);
 
-      if (target.id === message.author.id) {
-        await message.reply({
-          embeds: [warningEmbed("Not Yourself", USER_FACING_ERRORS.selfThanks)],
-        });
-        return;
-      }
-
-      if (target.bot) {
-        await message.reply({
-          embeds: [warningEmbed("Not Bots", USER_FACING_ERRORS.botThanks)],
-        });
-        return;
-      }
-
-      const cooldownKey = `${message.author.id}:${target.id}`;
-      const lastUsed = cooldowns.get(cooldownKey);
-      if (lastUsed && Date.now() - lastUsed < THANKS_COOLDOWN_MS) {
-        const remaining = Math.ceil((THANKS_COOLDOWN_MS - (Date.now() - lastUsed)) / 60_000);
-        await message.reply({
-          embeds: [
-            warningEmbed(
-              "Cooldown",
-              `You need to wait about ${remaining} minute(s) before thanking this user again.`,
-            ),
-          ],
-        });
-        return;
-      }
-      cooldowns.set(cooldownKey, Date.now());
-
-      await ensureUser(target.id, target.username);
-      await ensureUser(message.author.id, message.author.username);
-
-      await awardPoints(
-        target.id,
-        THANKS_POINTS,
-        `Thanked by ${message.author.username}`,
-      );
-
-      const { leveledUp, newLevel } = await awardThanksXp(
-        target.id,
-        target.username,
-      );
-
-      if (leveledUp) {
-        await syncRoles(message.guild, target.id, newLevel);
-      }
-
-      const embed = successEmbed(
-        "Thanks Recorded",
-        `${target} received **${THANKS_POINTS} AzC Points**! Thanked by ${message.author}.`,
-      );
-
-      if (leveledUp) {
-        embed.addFields({
-          name: "Level Up!",
-          value: `${target} is now **level ${newLevel}**! 🎉`,
-          inline: false,
-        });
-      }
-
-      await message.reply({ embeds: [embed] });
-    } catch (error) {
-      const msg = handleError("thanksCommand", error);
-      logger.error("thanksCommand failed", {
-        error: error instanceof Error ? error.message : String(error),
-      });
       await message.reply({
-        embeds: [errorEmbed("Error", msg)],
-      }).catch(() => {
+        embeds: result.embeds,
+        allowedMentions: { users: result.ok ? [receiver.id] : [], repliedUser: false },
       });
+    } catch (error) {
+      handleError("thanksCommand", error);
+      await message
+        .reply({ content: USER_FACING_ERRORS.generic, allowedMentions: { repliedUser: false } })
+        .catch(() => {});
     }
   },
 };

@@ -25,10 +25,17 @@ const ENV_FALLBACK: Record<SettingKey, string> = {
   ADMIN_USER_IDS: process.env.ADMIN_USER_IDS ?? "",
 };
 
+// Settings are read on every message (daily-answer detection), so keep a short cache.
+const CACHE_TTL_MS = 30_000;
+const cache = new Map<SettingKey, { value: string; expires: number }>();
+
 export async function getSetting(key: SettingKey): Promise<string> {
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.value;
   const row = await db.setting.findUnique({ where: { key } }).catch(() => null);
-  if (row && row.value) return row.value;
-  return ENV_FALLBACK[key] ?? "";
+  const value = row && row.value ? row.value : (ENV_FALLBACK[key] ?? "");
+  cache.set(key, { value, expires: Date.now() + CACHE_TTL_MS });
+  return value;
 }
 
 export async function setSetting(key: SettingKey, value: string): Promise<void> {
@@ -37,6 +44,7 @@ export async function setSetting(key: SettingKey, value: string): Promise<void> 
     update: { value },
     create: { key, value },
   });
+  cache.delete(key);
   logger.info(`Setting updated: ${key}`, { value });
 }
 

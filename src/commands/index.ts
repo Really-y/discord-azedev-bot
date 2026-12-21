@@ -8,7 +8,8 @@ import { profileCommand } from "./profile";
 import { leaderboardCommand } from "./leaderboard";
 import { helpCommand } from "./help";
 import { dailyCommand } from "./daily";
-import { thanksCommand } from "./thanks";
+import { thanksCommand, thanksSlashCommand } from "./thanks";
+import { preferencesCommand } from "./preferences";
 import { ayarCommand } from "./ayar";
 import { notifyCommand } from "./notify";
 
@@ -17,6 +18,8 @@ export const slashCommands: SlashCommand[] = [
   leaderboardCommand,
   helpCommand,
   dailyCommand,
+  thanksSlashCommand,
+  preferencesCommand,
   ayarCommand,
   notifyCommand,
 ];

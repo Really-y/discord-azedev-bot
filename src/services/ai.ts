@@ -13,21 +13,26 @@ export class AIServiceError extends Error {
   }
 }
 
+const GEMINI_MODEL = "gemini-2.5-flash";
+const GROQ_MODEL = "llama-3.1-8b-instant";
 const GEMINI_TIMEOUT_MS = 15_000;
 const GROQ_TIMEOUT_MS = 10_000;
 
 const SYSTEM_PROMPT_BASE = [
-  "Respond in English language only",
-  "Tone: professional, realistic, direct",
-  "Avoid motivational clichés, toxic positivity, and generic encouragement",
-  "Keep responses concise and substantive",
+  "Respond in Azerbaijani (Latin script) only.",
+  "Tone: warm but direct, realistic, professional. Talk like an experienced colleague, not a coach.",
+  "Avoid motivational clichés, toxic positivity, and generic encouragement.",
+  "Keep responses concise and substantive.",
 ].join("\n");
 
-const DAILY_QUESTION_PROMPT_SUFFIX = [
-  "Generate a discussion question about software development, startups, or technology",
-  "The question should spark debate or critical thinking",
-  "Do NOT include an answer — only the question",
-  "One question only, no preamble",
+const DAILY_QUESTION_INSTRUCTIONS = [
+  "Generate ONE discussion question for a community of software developers and startup founders.",
+  "Good questions are easy to start answering but invite real experience and opinions:",
+  "- anyone from a junior to a founder can answer from their own experience",
+  "- ask about a concrete situation, trade-off, or mistake — not abstract trivia",
+  "- there is no single correct answer, so nobody is afraid of being wrong",
+  "- at most 2 sentences",
+  "Output ONLY the question text: no preamble, no quotes, no answer, no numbering.",
 ].join("\n");
 
 let geminiClient: GoogleGenAI | null = null;
@@ -52,62 +57,49 @@ function getGroqClient(): Groq {
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
   return Promise.race([
     promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(`Timeout after ${ms}ms`)), ms),
-    ),
-  ]);
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Timeout after ${ms}ms`)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+async function callGemini(prompt: string): Promise<string> {
+  const response = await withTimeout(
+    getGeminiClient().models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+      config: { systemInstruction: SYSTEM_PROMPT_BASE, temperature: 0.9 },
+    }),
+    GEMINI_TIMEOUT_MS,
+  );
+  const text = response.text;
+  if (!text) throw new Error("Gemini returned empty response");
+  return text.trim();
 }
 
 async function tryGemini(prompt: string): Promise<string> {
-  const client = getGeminiClient();
   try {
-    const response = await withTimeout(
-      client.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: {
-          systemInstruction: SYSTEM_PROMPT_BASE,
-          temperature: 0.8,
-        },
-      }),
-      GEMINI_TIMEOUT_MS,
-    );
-    const text = response.text;
-    if (!text) throw new Error("Gemini returned empty response");
-    return text.trim();
+    return await callGemini(prompt);
   } catch (error) {
-    logger.warn("Gemini failed, attempting retry", {
+    logger.warn("Gemini failed, retrying once", {
       error: error instanceof Error ? error.message : String(error),
     });
-    const response = await withTimeout(
-      client.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: {
-          systemInstruction: SYSTEM_PROMPT_BASE,
-          temperature: 0.8,
-        },
-      }),
-      GEMINI_TIMEOUT_MS,
-    );
-    const text = response.text;
-    if (!text) throw new Error("Gemini returned empty response on retry");
-    return text.trim();
+    return callGemini(prompt);
   }
 }
 
 async function tryGroq(prompt: string): Promise<string> {
-  const client = getGroqClient();
   const response = await withTimeout(
-    client.chat.completions.create({
-      model: "llama-3-8b-instruct",
+    getGroqClient().chat.completions.create({
+      model: GROQ_MODEL,
       messages: [
         { role: "system", content: SYSTEM_PROMPT_BASE },
         { role: "user", content: prompt },
       ],
-      temperature: 0.8,
+      temperature: 0.9,
       max_tokens: 256,
     }),
     GROQ_TIMEOUT_MS,
@@ -136,9 +128,23 @@ async function generate(prompt: string): Promise<string | null> {
   }
 }
 
-export async function generateDailyQuestion(topic?: string): Promise<string | null> {
-  const prompt = topic
-    ? `${DAILY_QUESTION_PROMPT_SUFFIX}\nTopic: ${topic}`
-    : DAILY_QUESTION_PROMPT_SUFFIX;
-  return generate(prompt);
+/** Strips wrapping quotes / "Sual:" prefixes models sometimes add. */
+export function cleanQuestion(raw: string): string {
+  return raw
+    .replace(/^\s*(sual|question)\s*[:：-]\s*/i, "")
+    .replace(/^["'“”«»*]+|["'“”«»*]+$/g, "")
+    .trim();
+}
+
+export async function generateDailyQuestion(recentQuestions: string[] = []): Promise<string | null> {
+  const avoid =
+    recentQuestions.length > 0
+      ? `\nDo NOT repeat or closely paraphrase any of these recent questions:\n${recentQuestions
+          .map((q) => `- ${q}`)
+          .join("\n")}`
+      : "";
+  const raw = await generate(DAILY_QUESTION_INSTRUCTIONS + avoid);
+  if (!raw) return null;
+  const cleaned = cleanQuestion(raw);
+  return cleaned.length >= 10 && cleaned.length <= 400 ? cleaned : null;
 }

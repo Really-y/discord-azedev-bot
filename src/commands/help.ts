@@ -1,23 +1,21 @@
 import { SlashCommandBuilder } from "discord.js";
 import type { ChatInputCommandInteraction } from "discord.js";
 import type { SlashCommand } from "../types";
-import { helpEmbed, errorEmbed } from "../utils/embedBuilder";
-import { handleError } from "../utils/errorHandler";
+import { helpEmbed } from "../utils/embedBuilder";
+import { replyWithError } from "../utils/errorHandler";
+import { isAdmin } from "../utils/permissions";
 
 export const helpCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("help")
-    .setDescription("Bot usage guide and command list / Bot istifadə qaydası") as SlashCommandBuilder,
+    .setDescription("Bot istifadə qaydası / Bot usage guide") as SlashCommandBuilder,
   async execute(interaction: ChatInputCommandInteraction): Promise<void> {
     try {
-      await interaction.reply({ embeds: [helpEmbed()] });
+      // Only show admin commands to admins — fewer irrelevant options, less confusion.
+      const admin = interaction.guild ? await isAdmin(interaction) : false;
+      await interaction.reply({ embeds: [helpEmbed(admin)], ephemeral: true });
     } catch (error) {
-      const msg = handleError("helpCommand", error);
-      const alreadyReplied = interaction.deferred || interaction.replied;
-      await interaction[alreadyReplied ? "followUp" : "reply"]({
-        embeds: [errorEmbed("Error", msg)],
-        ephemeral: true,
-      });
+      await replyWithError(interaction, "helpCommand", error);
     }
   },
 };

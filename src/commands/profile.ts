@@ -2,63 +2,64 @@ import { SlashCommandBuilder } from "discord.js";
 import type { ChatInputCommandInteraction } from "discord.js";
 import type { SlashCommand } from "../types";
 import { db } from "../services/database";
-import { getBalance, getRank } from "../services/points";
-import { xpForNextLevel } from "../services/gamification";
-import { profileEmbed, errorEmbed } from "../utils/embedBuilder";
-import { handleError } from "../utils/errorHandler";
-import { USER_FACING_ERRORS } from "../utils/constants";
+import { getRank } from "../services/points";
+import { levelProgress, nextRoleMilestone, progressBar } from "../services/gamification";
+import { getContributionStats, getWeeklyPoints } from "../services/leaderboard";
+import { profileEmbed, roleName } from "../utils/embedBuilder";
+import { replyWithError } from "../utils/errorHandler";
 
 export const profileCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("profile")
-    .setDescription("Display user profile — AzC Points, XP, level")
+    .setDescription("Profil: AzC Points, səviyyə, irəliləyiş / Profile & progress")
     .addUserOption((opt) =>
       opt
         .setName("user")
-        .setDescription("User to view profile (optional)")
+        .setDescription("Kimin profilinə baxmaq istəyirsən? (boş = özün)")
         .setRequired(false),
     ) as SlashCommandBuilder,
   async execute(interaction: ChatInputCommandInteraction): Promise<void> {
     try {
       const targetUser = interaction.options.getUser("user") ?? interaction.user;
+      const isSelf = targetUser.id === interaction.user.id;
       const discordId = targetUser.id;
 
       const dbUser = await db.user.findUnique({ where: { discordId } });
+      const xp = dbUser?.xp ?? 0;
+      const progress = levelProgress(xp);
+      const milestone = nextRoleMilestone(progress.level);
 
-      if (!dbUser) {
-        await interaction.reply({
-          embeds: [errorEmbed("User Not Found", USER_FACING_ERRORS.userNotFound)],
-          ephemeral: true,
-        });
-        return;
-      }
+      const [rank, weeklyPoints, stats] = dbUser
+        ? await Promise.all([
+            dbUser.azcPoints > 0 ? getRank(discordId) : Promise.resolve(null),
+            getWeeklyPoints(discordId),
+            getContributionStats(discordId),
+          ])
+        : [null, 0, { thanksReceived: 0, dailyAnswers: 0, coffeeMeetings: 0 }];
 
-      const [points, rank] = await Promise.all([
-        getBalance(discordId),
-        getRank(discordId),
-      ]);
-
-      const nextLevelXp = xpForNextLevel(dbUser.level);
+      const isNew = !dbUser || (dbUser.azcPoints === 0 && dbUser.xp < 25);
 
       const embed = profileEmbed({
-        username: dbUser.username,
-        azcPoints: points,
-        xp: dbUser.xp,
-        level: dbUser.level,
-        nextLevelXp,
+        username: targetUser.displayName ?? targetUser.username,
+        isSelf,
+        azcPoints: dbUser?.azcPoints ?? 0,
+        level: progress.level,
+        progressCurrent: progress.current,
+        progressNeeded: progress.needed,
+        progressBar: progressBar(progress.current, progress.needed),
+        nextMilestone: milestone ? { name: roleName(milestone.key), level: milestone.level } : null,
         rank,
-        lastActive: dbUser.lastActive,
-        avatarURL: targetUser.displayAvatarURL() ?? undefined,
+        weeklyPoints,
+        ...stats,
+        lastActive: dbUser?.lastActive ?? null,
+        avatarURL: targetUser.displayAvatarURL(),
+        isNew,
       });
 
-      await interaction.reply({ embeds: [embed] });
+      // Looking at your own numbers is private; looking someone up is fine to share.
+      await interaction.reply({ embeds: [embed], ephemeral: isSelf });
     } catch (error) {
-      const msg = handleError("profileCommand", error);
-      const alreadyReplied = interaction.deferred || interaction.replied;
-      await interaction[alreadyReplied ? "followUp" : "reply"]({
-        embeds: [errorEmbed("Error", msg)],
-        ephemeral: true,
-      });
+      await replyWithError(interaction, "profileCommand", error);
     }
   },
 };

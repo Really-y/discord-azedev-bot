@@ -1,22 +1,36 @@
 export const PREFIX = "!";
 
-export const THANKS_POINTS = parseInt(process.env.THANKS_POINTS ?? "10", 10);
-export const DAILY_PARTICIPATION_POINTS = parseInt(
-  process.env.DAILY_PARTICIPATION_POINTS ?? "5",
-  10);
-export const COFFEE_ROULETTE_POINTS = parseInt(
-  process.env.COFFEE_ROULETTE_POINTS ?? "15",
-  10,
-);
+function intFromEnv(name: string, fallback: number): number {
+  const parsed = parseInt(process.env[name] ?? "", 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
 
-export const THANKS_COOLDOWN_MS = 60 * 60 * 1000;
+// ── AzC Points ───────────────────────────────
+export const THANKS_POINTS = intFromEnv("THANKS_POINTS", 10);
+export const DAILY_PARTICIPATION_POINTS = intFromEnv("DAILY_PARTICIPATION_POINTS", 5);
+export const COFFEE_ROULETTE_POINTS = intFromEnv("COFFEE_ROULETTE_POINTS", 15);
+
+// ── Thanks limits (persisted, survive restarts) ──
+/** The same person can thank the same person once per this window. */
+export const THANKS_PAIR_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+/** How many thanks one person can give per rolling 24h. Keeps thanks meaningful. */
+export const THANKS_DAILY_LIMIT = 5;
+export const THANKS_REASON_MAX_LENGTH = 200;
+
+// ── XP ───────────────────────────────────────
 export const XP_MESSAGE_COOLDOWN_MS = 60 * 1000;
 
+/**
+ * XP values are sized so that the first level-up happens on day one
+ * (≈20 messages), "Aktiv Üzv" takes a few weeks of real participation,
+ * and helping others (thanks, daily answers, meetups) is worth far more
+ * than chatting volume.
+ */
 export const XP_VALUES = {
-  message: 1,
-  thanksReceived: 5,
-  dailyParticipation: 3,
-  coffeeRoulette: 10,
+  message: 5,
+  thanksReceived: 25,
+  dailyParticipation: 20,
+  coffeeRoulette: 50,
 } as const;
 
 export const ROLE_THRESHOLDS = {
@@ -25,50 +39,53 @@ export const ROLE_THRESHOLDS = {
   elit: 20,
 } as const;
 
-export const ROLE_IDS = {
-  activ: process.env.ACTIV_MEMBER_ROLE_ID ?? "",
-  veteran: process.env.VETERAN_ROLE_ID ?? "",
-  elit: process.env.ELIT_ROLE_ID ?? "",
+export const ROLE_DEFAULT_NAMES = {
+  activ: "Aktiv Üzv",
+  veteran: "Veteran",
+  elit: "Elit",
 } as const;
 
-export const CHANNEL_IDS = {
-  dailyQuestion: process.env.DAILY_QUESTION_CHANNEL_ID ?? "",
-  coffeeRoulette: process.env.COFFEE_ROULETTE_CHANNEL_ID ?? "",
-  leaderboard: process.env.LEADERBOARD_CHANNEL_ID ?? "",
-} as const;
-
-export const ADMIN_USER_IDS = (process.env.ADMIN_USER_IDS ?? "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+// ── Daily question ───────────────────────────
+/** Answers shorter than this don't earn rewards (prevents "+1"/"ok" farming). */
+export const DAILY_ANSWER_MIN_LENGTH = 15;
+export const DAILY_QUESTION_HOUR_LABEL = "10:00";
 
 export const TIMEZONE = process.env.TIMEZONE ?? "Asia/Baku";
 
-export const MAX_LEADERBOARD_SIZE = 25;
 export const LEADERBOARD_PAGE_SIZE = 10;
+export const LEADERBOARD_WEEKLY_DAYS = 7;
 
+// ── Coffee Roulette ──────────────────────────
 export const ROULETTE_ACTIVE_WINDOW_DAYS = 14;
-export const ROULETTE_RECENT_PAIR_WEEKS = 4;
-export const INACTIVITY_THRESHOLD_DAYS = 7;
+/** Don't pair the same two people again within this many weeks. */
+export const ROULETTE_REPEAT_PAIR_WEEKS = 6;
+/** Pairs can confirm their meeting until this many days after pairing. */
+export const ROULETTE_CONFIRM_WINDOW_DAYS = 10;
 
-export const BOT_STATUS_TEXT = "Azedev Community";
+// ── Inactivity reminders ─────────────────────
+export const INACTIVITY_THRESHOLD_DAYS = 7;
+/** After this long, a DM is more intrusive than helpful — we stop. */
+export const INACTIVITY_GIVE_UP_DAYS = 45;
+
+export const BOT_STATUS_TEXT = "Azedev icması";
 
 export const FALLBACK_DAILY_QUESTIONS = [
-  "What's the most important skill for a developer — deep technical knowledge or effective communication?",
-  "What's the biggest threat to a startup: lack of market fit or team misalignment?",
-  "How do you balance speed and quality when writing code?",
-  "Do open source projects provide real career benefits, or are they just a hobby?",
-  "What's the hardest stage when learning a new technology?",
+  "Developer üçün hansı daha vacibdir — dərin texniki bilik, yoxsa yaxşı ünsiyyət? Öz təcrübəndən bir nümunə ilə izah et.",
+  "Startap üçün ən böyük təhlükə hansıdır: məhsulun bazara uyğun olmaması, yoxsa komandadakı uyğunsuzluq?",
+  "Kod yazarkən sürət ilə keyfiyyət arasında balansı necə qurursan? Son dəfə hansında güzəştə getdin?",
+  "Open source layihələrə töhfə vermək karyerada real fayda verir, yoxsa sadəcə hobbidir?",
+  "Yeni texnologiya öyrənərkən sənin üçün ən çətin mərhələ hansıdır və onu necə keçirsən?",
+  "Son vaxtlar işində səni ən çox vaxt itirməyə məcbur edən şey nədir? Onu necə aradan qaldırmaq olar?",
+  "Bir junior developer-ə yalnız bir məsləhət verə bilsəydin, nə deyərdin?",
 ];
 
 export const USER_FACING_ERRORS = {
-  generic: "An error occurred. Please try again later.",
-  selfThanks: "You cannot thank yourself. That's just needing an audience.",
-  botThanks: "Cannot thank bots. They don't appreciate it.",
-  cooldown: "Please wait a bit before using this command again.",
-  noMention: "Please mention the user you want to thank.",
-  noPermission: "You don't have permission to use this command.",
-  userNotFound: "User not found.",
-  noQuestionToday: "No question has been created for today yet.",
-  aiUnavailable: "AI service is currently unavailable. Please try again later.",
+  generic: "Nəsə alınmadı — bu sənin günahın deyil. Bir az sonra yenidən yoxla.",
+  selfThanks: "Özünə təşəkkür edə bilməzsən 🙂 Sənə kömək edən birini seç.",
+  botThanks: "Botlara xal vermək olmur. Sənə kömək edən bir insanı qeyd et.",
+  noMention:
+    "Kimə təşəkkür etdiyini göstər: `!thanks @istifadəçi` yaz və ya həmin mesaja cavab (reply) olaraq `!thanks` yaz.",
+  noPermission: "Bu əmr yalnız adminlər üçündür.",
+  noQuestionToday: `Bugünkü sual hələ paylaşılmayıb. Sual hər gün saat ${DAILY_QUESTION_HOUR_LABEL}-da gəlir.`,
+  serverOnly: "Bu əmr yalnız serverdə işləyir.",
 } as const;

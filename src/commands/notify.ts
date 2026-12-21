@@ -1,78 +1,66 @@
-import {
-  SlashCommandBuilder,
-  PermissionFlagsBits,
-  ChannelType,
-  TextChannel,
-} from "discord.js";
-import type {
-  ChatInputCommandInteraction,
-  GuildMember,
-} from "discord.js";
+import { SlashCommandBuilder, ChannelType, TextChannel } from "discord.js";
+import type { ChatInputCommandInteraction } from "discord.js";
 import type { SlashCommand } from "../types";
+import { errorEmbed, successEmbed, warningEmbed } from "../utils/embedBuilder";
+import { replyWithError } from "../utils/errorHandler";
+import { isAdmin } from "../utils/permissions";
 import {
-  getAdminUserIds,
-} from "../services/settings";
-import {
-  successEmbed,
-  errorEmbed,
-  warningEmbed,
-  brandEmbed,
-} from "../utils/embedBuilder";
-import { handleError } from "../utils/errorHandler";
-import { USER_FACING_ERRORS } from "../utils/constants";
+  COFFEE_ROULETTE_POINTS,
+  DAILY_PARTICIPATION_POINTS,
+  DAILY_QUESTION_HOUR_LABEL,
+  ROLE_DEFAULT_NAMES,
+  ROLE_THRESHOLDS,
+  THANKS_POINTS,
+  USER_FACING_ERRORS,
+} from "../utils/constants";
 
 const DEFAULT_ANNOUNCEMENT = [
-  "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+  "📢 **Azedev OS — Bot Funksiyaları / Bot Features**",
   "",
-  "📢 **Azedev OS — Bot Features / Bot Funksiyaları**",
+  "**🙏 Təşəkkür / Thanks**",
+  `Kimsə sənə kömək etdi? \`/thanks @user\` yaz və ya onun mesajına reply edib \`!thanks\` yaz — o, **+${THANKS_POINTS} AzC** qazanır.`,
+  "Someone helped you? Use `/thanks @user` or reply to their message with `!thanks`.",
   "",
-  "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+  `**📅 Günün sualı / Daily question** — hər gün ${DAILY_QUESTION_HOUR_LABEL}`,
+  `Thread-də cavab yaz, **+${DAILY_PARTICIPATION_POINTS} AzC** qazan. Düzgün/yanlış cavab yoxdur.`,
+  "Answer in the thread. There are no wrong answers.",
   "",
-  "⭐ **AzC Points**",
-  "  EN: Earn points by helping others and participating in discussions.",
-  "  AZ: Kömək etdikcə və müzakirələrdə iştirak etdikcə xal qazanın.",
+  "**☕ Coffee Roulette** — hər cümə / every Friday",
+  `Təsadüfi cütlər. Görüşdükdən sonra "Görüşdük" düyməsi — hər ikinizə **+${COFFEE_ROULETTE_POINTS} AzC**.`,
+  "Random pairs. Press \"Görüşdük\" after you meet. Opt out any time with `/preferences`.",
   "",
-  "📈 **XP & Levels / Səviyyələr**",
-  "  EN: Gain XP from messages and activities. Level up to unlock roles!",
-  "  AZ: Mesaj və aktivliklə XP qazanın. Səviyyə atlayıb rollar açın!",
-  "  • Level 5 → @Active Member",
-  "  • Level 10 → @Veteran",
-  "  • Level 20 → @Elite",
+  "**🎖️ Səviyyələr / Levels**",
+  `Səviyyə ${ROLE_THRESHOLDS.activ} → ${ROLE_DEFAULT_NAMES.activ} · ${ROLE_THRESHOLDS.veteran} → ${ROLE_DEFAULT_NAMES.veteran} · ${ROLE_THRESHOLDS.elit} → ${ROLE_DEFAULT_NAMES.elit}`,
   "",
-  "☕ **Coffee Roulette**",
-  "  EN: Random pairings every Friday. Meet new people!",
-  "  AZ: Hər cümə təsadüfi cütlüklər. Yeni insanlarla tanış olun!",
-  "",
-  "📅 **Daily Question / Günün Sualı**",
-  "  EN: AI-powered discussion topic every day at 10:00.",
-  "  AZ: Hər gün saat 10:00-da AI ilə müzakirə mövzusu.",
-  "  🔔 Click the button to toggle daily ping notifications!",
-  "",
-  "💬 **Commands / Əmrlər**",
-  "  `/profile` — View your stats / Statistikaya bax",
-  "  `/leaderboard` — Top contributors / Liderlik tablosu",
-  "  `/daily` — Daily question / Günün sualı",
-  "  `!thanks @user` — Award 10 AzC Points / 10 xal ver",
-  "",
-  "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
-  "",
-  "Welcome to the community! / İcmaya xoş gəldiniz! 🎉",
+  "**Başlamaq üçün / To start:** `/profile` · `/leaderboard` · `/help`",
+  "Bildirişləri `/preferences` ilə idarə et / Manage notifications with `/preferences`.",
 ].join("\n");
 
 export const notifyCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("notify")
-    .setDescription("Send @everyone announcement (admin) / Duyuru göndər (admin)")
+    .setDescription("Duyuru göndər (admin) / Send an announcement (admin)")
     .addStringOption((opt) =>
       opt
         .setName("message")
-        .setDescription("Custom message (optional) / İstəyə bağlı mətn")
+        .setDescription("Mətn (boş = bot funksiyaları). Yeni sətir üçün \\n yaz.")
         .setRequired(false),
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName("ping")
+        .setDescription("Kim ping olunsun? (default: @everyone)")
+        .setRequired(false)
+        .addChoices(
+          { name: "@everyone", value: "everyone" },
+          { name: "@here (yalnız onlayn olanlar)", value: "here" },
+          { name: "Heç kim / Nobody", value: "none" },
+        ),
     )
     .addChannelOption((opt) =>
       opt
         .setName("channel")
-        .setDescription("Target channel / Hədəf kanal (default: current)")
+        .setDescription("Hədəf kanal / Target channel (default: bu kanal)")
         .setRequired(false)
         .addChannelTypes(ChannelType.GuildText),
     ) as SlashCommandBuilder,
@@ -80,28 +68,24 @@ export const notifyCommand: SlashCommand = {
     try {
       if (!interaction.guild) {
         await interaction.reply({
-          embeds: [warningEmbed("Server Only / Yalnız serverdə", "This command only works in a server.")],
+          embeds: [warningEmbed("Yalnız serverdə", USER_FACING_ERRORS.serverOnly)],
           ephemeral: true,
         });
         return;
       }
 
-      const member = interaction.member as GuildMember | null;
-      const isAdminUser = (await getAdminUserIds()).includes(interaction.user.id);
-      const hasAdminPerm = member
-        ? member.permissions.has(PermissionFlagsBits.Administrator)
-        : false;
-
-      if (!isAdminUser && !hasAdminPerm) {
+      if (!(await isAdmin(interaction))) {
         await interaction.reply({
-          embeds: [errorEmbed("Permission Denied / İcazə yoxdur", USER_FACING_ERRORS.noPermission)],
+          embeds: [errorEmbed("İcazə yoxdur", USER_FACING_ERRORS.noPermission)],
           ephemeral: true,
         });
         return;
       }
 
-      const customMessage = interaction.options.getString("message");
+      // Slash command inputs can't contain line breaks, so support a literal "\n".
+      const customMessage = interaction.options.getString("message")?.replace(/\\n/g, "\n");
       const message = customMessage ?? DEFAULT_ANNOUNCEMENT;
+      const ping = interaction.options.getString("ping") ?? "everyone";
 
       const targetChannel =
         (interaction.options.getChannel("channel") as TextChannel | null) ??
@@ -109,35 +93,33 @@ export const notifyCommand: SlashCommand = {
 
       if (!targetChannel || !(targetChannel instanceof TextChannel)) {
         await interaction.reply({
-          embeds: [errorEmbed("Channel Error / Kanal xətası", "Could not find the target channel.")],
+          embeds: [errorEmbed("Kanal tapılmadı", "Hədəf kanal tapılmadı və ya mətn kanalı deyil.")],
           ephemeral: true,
         });
         return;
       }
 
-      const embed = brandEmbed("📢 Azedev OS").addFields({
-        name: "Sent by / Göndərən",
-        value: `${interaction.user}`,
-        inline: false,
-      }).setTimestamp();
-
-      await interaction.reply({
-        embeds: [successEmbed("Sent / Göndərildi", `Announcement posted to ${targetChannel}.`)],
-        ephemeral: true,
-      });
+      const prefix = ping === "everyone" ? "@everyone\n\n" : ping === "here" ? "@here\n\n" : "";
+      const content = `${prefix}${message}\n\n— ${interaction.user}`;
+      if (content.length > 2000) {
+        await interaction.reply({
+          embeds: [errorEmbed("Mətn çox uzundur", "Discord mesaj limiti 2000 simvoldur.")],
+          ephemeral: true,
+        });
+        return;
+      }
 
       await targetChannel.send({
-        content: `@everyone\n\n${message}`,
-        embeds: [embed],
-        allowedMentions: { parse: ["everyone"] },
+        content,
+        allowedMentions: { parse: ping === "none" ? [] : ["everyone"] },
       });
-    } catch (error) {
-      const msg = handleError("notifyCommand", error);
-      const alreadyReplied = interaction.deferred || interaction.replied;
-      await interaction[alreadyReplied ? "followUp" : "reply"]({
-        embeds: [errorEmbed("Error / Xəta", msg)],
+
+      await interaction.reply({
+        embeds: [successEmbed("Göndərildi", `Duyuru ${targetChannel} kanalında paylaşıldı.`)],
         ephemeral: true,
       });
+    } catch (error) {
+      await replyWithError(interaction, "notifyCommand", error);
     }
   },
 };

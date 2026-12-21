@@ -5,115 +5,105 @@ import {
   ButtonStyle,
   ComponentType,
 } from "discord.js";
-import type {
-  ChatInputCommandInteraction,
-  ButtonInteraction,
-} from "discord.js";
+import type { ChatInputCommandInteraction, ButtonInteraction } from "discord.js";
 import type { SlashCommand } from "../types";
-import { db } from "../services/database";
-import { leaderboardEmbed, errorEmbed } from "../utils/embedBuilder";
-import { handleError } from "../utils/errorHandler";
+import { getRanking, viewerPosition, type Period } from "../services/leaderboard";
+import { leaderboardEmbed } from "../utils/embedBuilder";
+import { replyWithError } from "../utils/errorHandler";
 import { LEADERBOARD_PAGE_SIZE } from "../utils/constants";
+
+const COLLECTOR_TIME_MS = 3 * 60_000;
 
 export const leaderboardCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("leaderboard")
-    .setDescription("Leaderboard — top AzC Points earners") as SlashCommandBuilder,
+    .setDescription("Liderlər: həftəlik və ya ümumi / Weekly or all-time leaders")
+    .addStringOption((opt) =>
+      opt
+        .setName("period")
+        .setDescription("Hansı dövr? (default: bu həftə)")
+        .setRequired(false)
+        .addChoices(
+          { name: "Bu həftə / This week", value: "week" },
+          { name: "Ümumi / All-time", value: "all" },
+        ),
+    ) as SlashCommandBuilder,
   async execute(interaction: ChatInputCommandInteraction): Promise<void> {
     try {
-      const total = await db.user.count({
-        where: { azcPoints: { gt: 0 } },
-      });
-      const totalPages = Math.max(1, Math.ceil(total / LEADERBOARD_PAGE_SIZE));
-
+      // Weekly by default: an all-time board is frozen for newcomers ("I can never catch up"),
+      // a weekly board resets and gives everyone a realistic chance.
+      let period = (interaction.options.getString("period") ?? "week") as Period;
+      let ranking = await getRanking(period);
       let page = 0;
 
-      const fetchPage = async (p: number) => {
-        const users = await db.user.findMany({
-          where: { azcPoints: { gt: 0 } },
-          orderBy: { azcPoints: "desc" },
-          take: LEADERBOARD_PAGE_SIZE,
-          skip: p * LEADERBOARD_PAGE_SIZE,
-          select: { username: true, azcPoints: true, level: true },
-        });
+      const totalPages = (): number => Math.max(1, Math.ceil(ranking.length / LEADERBOARD_PAGE_SIZE));
 
-        return users.map((u, i) => ({
-          rank: p * LEADERBOARD_PAGE_SIZE + i + 1,
-          username: u.username,
-          azcPoints: u.azcPoints,
-          level: u.level,
-        }));
-      };
-
-      const buildRow = (p: number, totalP: number): ActionRowBuilder<ButtonBuilder> => {
-        const row = new ActionRowBuilder<ButtonBuilder>();
-        row.addComponents(
-          new ButtonBuilder()
-            .setCustomId("lb_prev")
-            .setLabel("◀ Previous")
-            .setStyle(ButtonStyle.Secondary)
-            .setDisabled(p === 0),
-        );
-        row.addComponents(
-          new ButtonBuilder()
-            .setCustomId("lb_next")
-            .setLabel("Next ▶")
-            .setStyle(ButtonStyle.Secondary)
-            .setDisabled(p >= totalP - 1),
-        );
-        return row;
-      };
-
-      const entries = await fetchPage(page);
-      const embed = leaderboardEmbed(entries, page + 1, totalPages);
-      const row = buildRow(page, totalPages);
-
-      const reply = await interaction.reply({
-        embeds: [embed],
-        components: [row],
-        fetchReply: true,
+      const render = (viewerId: string) => ({
+        embeds: [
+          leaderboardEmbed({
+            period,
+            entries: ranking.slice(page * LEADERBOARD_PAGE_SIZE, (page + 1) * LEADERBOARD_PAGE_SIZE),
+            page: page + 1,
+            totalPages: totalPages(),
+            viewer: viewerPosition(ranking, viewerId),
+          }),
+        ],
+        components: [
+          new ActionRowBuilder<ButtonBuilder>().addComponents(
+            new ButtonBuilder()
+              .setCustomId("lb_prev")
+              .setLabel("◀")
+              .setStyle(ButtonStyle.Secondary)
+              .setDisabled(page === 0),
+            new ButtonBuilder()
+              .setCustomId("lb_next")
+              .setLabel("▶")
+              .setStyle(ButtonStyle.Secondary)
+              .setDisabled(page >= totalPages() - 1),
+            new ButtonBuilder()
+              .setCustomId("lb_toggle")
+              .setLabel(period === "week" ? "Ümumi siyahı" : "Bu həftə")
+              .setStyle(ButtonStyle.Primary),
+          ),
+        ],
+        // Show names as mentions without pinging anyone.
+        allowedMentions: { parse: [] as never[] },
       });
+
+      const reply = await interaction.reply({ ...render(interaction.user.id), fetchReply: true });
 
       const collector = reply.createMessageComponentCollector({
         componentType: ComponentType.Button,
-        time: 60_000,
+        time: COLLECTOR_TIME_MS,
       });
 
       collector.on("collect", async (btn: ButtonInteraction) => {
-        if (btn.user.id !== interaction.user.id) {
-          await btn.reply({
-            content: "This button is not for you.",
-            ephemeral: true,
-          });
-          return;
+        try {
+          if (btn.user.id !== interaction.user.id) {
+            await btn.reply({
+              content: "Bu düymələr əmri yazan şəxs üçündür. Öz siyahın üçün `/leaderboard` yaz.",
+              ephemeral: true,
+            });
+            return;
+          }
+          if (btn.customId === "lb_prev" && page > 0) page--;
+          else if (btn.customId === "lb_next" && page < totalPages() - 1) page++;
+          else if (btn.customId === "lb_toggle") {
+            period = period === "week" ? "all" : "week";
+            ranking = await getRanking(period);
+            page = 0;
+          }
+          await btn.update(render(interaction.user.id));
+        } catch (error) {
+          await replyWithError(btn, "leaderboardButton", error);
         }
-
-        if (btn.customId === "lb_prev" && page > 0) {
-          page--;
-        } else if (btn.customId === "lb_next" && page < totalPages - 1) {
-          page++;
-        }
-
-        const newEntries = await fetchPage(page);
-        const newEmbed = leaderboardEmbed(newEntries, page + 1, totalPages);
-        const newRow = buildRow(page, totalPages);
-        await btn.update({ embeds: [newEmbed], components: [newRow] });
       });
 
       collector.on("end", async () => {
-        try {
-          await interaction.editReply({ components: [] });
-        } catch {
-          /* collector ended — ignore */
-        }
+        await interaction.editReply({ components: [] }).catch(() => {});
       });
     } catch (error) {
-      const msg = handleError("leaderboardCommand", error);
-      const alreadyReplied = interaction.deferred || interaction.replied;
-      await interaction[alreadyReplied ? "followUp" : "reply"]({
-        embeds: [errorEmbed("Error", msg)],
-        ephemeral: true,
-      });
+      await replyWithError(interaction, "leaderboardCommand", error);
     }
   },
 };

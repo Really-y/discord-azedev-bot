@@ -15,6 +15,9 @@ model User {
   xp             Int                 @default(0)
   level          Int                 @default(1)
   lastActive     DateTime?
+  rouletteOptOut  Boolean            @default(false)
+  remindersOptOut Boolean            @default(false)
+  lastReminderAt  DateTime?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   transactions   Transaction[]
@@ -32,9 +35,12 @@ model Transaction {
   amount      Int
   type        String
   description String?
+  actorId     String?
   createdAt   DateTime @default(now())
 
   @@index([userId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
 }
 
 model DailyQuestion {
@@ -73,6 +79,7 @@ model CoffeePair {
   user2    User     @relation("CoffeePairUser2", fields: [user2Id], references: [id])
   pairedAt DateTime @default(now())
   week     String
+  completedAt DateTime?
 
   @@index([user1Id])
   @@index([user2Id])

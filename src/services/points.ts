@@ -12,10 +12,13 @@ export async function ensureUser(
   });
 }
 
+export type EarnType = "EARN" | "THANKS" | "DAILY" | "COFFEE";
+
 export async function awardPoints(
   discordId: string,
   amount: number,
   description: string,
+  options: { type?: EarnType; actorId?: string } = {},
 ): Promise<void> {
   const user = await db.user.findUnique({ where: { discordId } });
   if (!user) {
@@ -32,8 +35,9 @@ export async function awardPoints(
       data: {
         userId: user.id,
         amount,
-        type: "EARN",
+        type: options.type ?? "EARN",
         description,
+        actorId: options.actorId ?? null,
       },
     }),
   ]);

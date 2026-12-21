@@ -1,13 +1,5 @@
-import {
-  SlashCommandBuilder,
-  ChannelType,
-  PermissionFlagsBits,
-} from "discord.js";
-import type {
-  ChatInputCommandInteraction,
-  Guild,
-  GuildMember,
-} from "discord.js";
+import { SlashCommandBuilder, ChannelType } from "discord.js";
+import type { ChatInputCommandInteraction, Guild } from "discord.js";
 import type { SlashCommand } from "../types";
 import {
   getAllSettings,
@@ -24,54 +16,50 @@ import {
   infoEmbed,
   brandEmbed,
 } from "../utils/embedBuilder";
-import { handleError } from "../utils/errorHandler";
+import { replyWithError } from "../utils/errorHandler";
 import { USER_FACING_ERRORS } from "../utils/constants";
-import { logger } from "../utils/logger";
+import { isAdmin } from "../utils/permissions";
+import { setupGuild } from "../services/setup";
 
 const CHANNEL_OPTIONS = [
-  { value: "daily", label: "Daily Question", key: SETTING_KEYS.dailyQuestionChannelId },
+  { value: "daily", label: "Günün sualı", key: SETTING_KEYS.dailyQuestionChannelId },
   { value: "coffee", label: "Coffee Roulette", key: SETTING_KEYS.coffeeRouletteChannelId },
-  { value: "leaderboard", label: "Leaderboard", key: SETTING_KEYS.leaderboardChannelId },
+  { value: "leaderboard", label: "Liderlər", key: SETTING_KEYS.leaderboardChannelId },
 ] as const;
 
 const ROLE_OPTIONS = [
-  { value: "activ", label: "Active Member", key: SETTING_KEYS.activMemberRoleId },
+  { value: "activ", label: "Aktiv Üzv", key: SETTING_KEYS.activMemberRoleId },
   { value: "veteran", label: "Veteran", key: SETTING_KEYS.veteranRoleId },
-  { value: "elit", label: "Elite", key: SETTING_KEYS.elitRoleId },
-  { value: "ping_role", label: "Daily Ping", key: SETTING_KEYS.pingRoleId },
+  { value: "elit", label: "Elit", key: SETTING_KEYS.elitRoleId },
+  { value: "ping_role", label: "Gündəlik ping", key: SETTING_KEYS.pingRoleId },
 ] as const;
-
-async function isAdmin(userId: string): Promise<boolean> {
-  const ids = await getAdminUserIds();
-  return ids.includes(userId);
-}
 
 export const ayarCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("ayar")
-    .setDescription("Bot settings — manage channel and role IDs (admin)")
+    .setDescription("Bot ayarları — kanallar və rollar (admin) / Bot settings")
     .addSubcommand((sub) =>
-      sub.setName("view").setDescription("Show current settings"),
+      sub.setName("view").setDescription("Cari ayarlara bax / Show settings"),
     )
     .addSubcommand((sub) =>
       sub
         .setName("channel")
-        .setDescription("Set a channel ID")
+        .setDescription("Kanal təyin et / Set a channel")
         .addStringOption((opt) =>
           opt
             .setName("type")
-            .setDescription("Which channel?")
+            .setDescription("Hansı kanal?")
             .setRequired(true)
             .addChoices(
-              { name: "Daily Question", value: "daily" },
+              { name: "Günün sualı / Daily Question", value: "daily" },
               { name: "Coffee Roulette", value: "coffee" },
-              { name: "Leaderboard", value: "leaderboard" },
+              { name: "Liderlər / Leaderboard", value: "leaderboard" },
             ),
         )
         .addChannelOption((opt) =>
           opt
             .setName("channel")
-            .setDescription("Select a channel")
+            .setDescription("Kanalı seç")
             .setRequired(true)
             .addChannelTypes(ChannelType.GuildText),
         ),
@@ -79,47 +67,47 @@ export const ayarCommand: SlashCommand = {
     .addSubcommand((sub) =>
       sub
         .setName("role")
-        .setDescription("Set a role ID")
+        .setDescription("Rol təyin et / Set a role")
         .addStringOption((opt) =>
           opt
             .setName("type")
-            .setDescription("Which role?")
+            .setDescription("Hansı rol?")
             .setRequired(true)
             .addChoices(
-              { name: "Active Member", value: "activ" },
+              { name: "Aktiv Üzv / Active Member", value: "activ" },
               { name: "Veteran", value: "veteran" },
-              { name: "Elite", value: "elit" },
-              { name: "Daily Ping", value: "ping_role" },
+              { name: "Elit / Elite", value: "elit" },
+              { name: "Gündəlik ping / Daily Ping", value: "ping_role" },
             ),
         )
         .addRoleOption((opt) =>
-          opt.setName("role").setDescription("Select a role").setRequired(true),
+          opt.setName("role").setDescription("Rolu seç").setRequired(true),
         ),
     )
     .addSubcommand((sub) =>
       sub
         .setName("setup")
-        .setDescription("Auto-create channels and roles (initial setup)"),
+        .setDescription("Çatışmayan kanal və rolları yarat / Create what is missing"),
     )
     .addSubcommand((sub) =>
       sub
         .setName("admin")
-        .setDescription("Manage admins (owner)")
+        .setDescription("Adminləri idarə et / Manage admins")
         .addStringOption((opt) =>
           opt
             .setName("action")
-            .setDescription("Action")
+            .setDescription("Əməliyyat")
             .setRequired(true)
             .addChoices(
-              { name: "List", value: "list" },
-              { name: "Add", value: "add" },
-              { name: "Remove", value: "remove" },
+              { name: "Siyahı / List", value: "list" },
+              { name: "Əlavə et / Add", value: "add" },
+              { name: "Sil / Remove", value: "remove" },
             ),
         )
         .addUserOption((opt) =>
           opt
             .setName("user")
-            .setDescription("User (for add/remove)")
+            .setDescription("İstifadəçi (əlavə/silmək üçün)")
             .setRequired(false),
         ),
     ) as SlashCommandBuilder,
@@ -127,24 +115,18 @@ export const ayarCommand: SlashCommand = {
     try {
       if (!interaction.guild) {
         await interaction.reply({
-          embeds: [warningEmbed("Server Only", "This command only works in a server.")],
+          embeds: [warningEmbed("Yalnız serverdə", USER_FACING_ERRORS.serverOnly)],
           ephemeral: true,
         });
         return;
       }
 
-      if (!(await isAdmin(interaction.user.id))) {
-        const member = interaction.member as GuildMember | null;
-        const hasAdminPerms = member
-          ? member.permissions.has(PermissionFlagsBits.Administrator)
-          : false;
-        if (!hasAdminPerms) {
-          await interaction.reply({
-            embeds: [errorEmbed("Insufficient Permissions", USER_FACING_ERRORS.noPermission)],
-            ephemeral: true,
-          });
-          return;
-        }
+      if (!(await isAdmin(interaction))) {
+        await interaction.reply({
+          embeds: [errorEmbed("İcazə yoxdur", USER_FACING_ERRORS.noPermission)],
+          ephemeral: true,
+        });
+        return;
       }
 
       const sub = interaction.options.getSubcommand();
@@ -167,17 +149,12 @@ export const ayarCommand: SlashCommand = {
           break;
         default:
           await interaction.reply({
-            embeds: [errorEmbed("Unknown Command", USER_FACING_ERRORS.generic)],
+            embeds: [errorEmbed("Naməlum əmr", USER_FACING_ERRORS.generic)],
             ephemeral: true,
           });
       }
     } catch (error) {
-      const msg = handleError("ayarCommand", error);
-      const alreadyReplied = interaction.deferred || interaction.replied;
-      await interaction[alreadyReplied ? "followUp" : "reply"]({
-        embeds: [errorEmbed("Error", msg)],
-        ephemeral: true,
-      });
+      await replyWithError(interaction, "ayarCommand", error);
     }
   },
 };
@@ -185,27 +162,25 @@ export const ayarCommand: SlashCommand = {
 async function handleView(interaction: ChatInputCommandInteraction): Promise<void> {
   const settings = await getAllSettings();
 
-  const fmt = (val: string): string =>
-    val ? `<#${val}> \`(${val})\`` : "❌ Not set";
-  const fmtRole = (val: string): string =>
-    val ? `<@&${val}> \`(${val})\`` : "❌ Not set";
+  const fmt = (val: string): string => (val ? `<#${val}>` : "❌ Təyin olunmayıb");
+  const fmtRole = (val: string): string => (val ? `<@&${val}>` : "❌ Təyin olunmayıb");
 
-  const embed = brandEmbed("Bot Settings", "Current channel and role configuration:")
+  const embed = brandEmbed("⚙️ Bot ayarları")
     .addFields(
-      { name: "📢 Daily Question Channel", value: fmt(settings.DAILY_QUESTION_CHANNEL_ID), inline: false },
-      { name: "☕ Coffee Roulette Channel", value: fmt(settings.COFFEE_ROULETTE_CHANNEL_ID), inline: false },
-      { name: "🏆 Leaderboard Channel", value: fmt(settings.LEADERBOARD_CHANNEL_ID), inline: false },
-      { name: "🟢 Active Member Role", value: fmtRole(settings.ACTIV_MEMBER_ROLE_ID), inline: true },
-      { name: "🔵 Veteran Role", value: fmtRole(settings.VETERAN_ROLE_ID), inline: true },
-      { name: "🟣 Elite Role", value: fmtRole(settings.ELIT_ROLE_ID), inline: true },
-      { name: "📣 Daily Ping Role", value: fmtRole(settings.PING_ROLE_ID), inline: true },
+      { name: "📅 Günün sualı kanalı", value: fmt(settings.DAILY_QUESTION_CHANNEL_ID), inline: true },
+      { name: "☕ Coffee Roulette kanalı", value: fmt(settings.COFFEE_ROULETTE_CHANNEL_ID), inline: true },
+      { name: "🏆 Liderlər kanalı", value: fmt(settings.LEADERBOARD_CHANNEL_ID), inline: true },
+      { name: "🟢 Aktiv Üzv", value: fmtRole(settings.ACTIV_MEMBER_ROLE_ID), inline: true },
+      { name: "🔵 Veteran", value: fmtRole(settings.VETERAN_ROLE_ID), inline: true },
+      { name: "🟣 Elit", value: fmtRole(settings.ELIT_ROLE_ID), inline: true },
+      { name: "🔔 Gündəlik ping rolu", value: fmtRole(settings.PING_ROLE_ID), inline: true },
     )
     .addFields({
-      name: "Usage",
+      name: "Dəyişmək üçün",
       value: [
-        "`/ayar channel` — set a channel",
-        "`/ayar role` — set a role",
-        "`/ayar setup` — auto-create everything",
+        "`/ayar channel` — kanal təyin et",
+        "`/ayar role` — rol təyin et",
+        "`/ayar setup` — çatışmayanları avtomatik yarat",
       ].join("\n"),
       inline: false,
     });
@@ -213,58 +188,58 @@ async function handleView(interaction: ChatInputCommandInteraction): Promise<voi
   await interaction.reply({ embeds: [embed], ephemeral: true });
 }
 
-async function handleSetChannel(
-  interaction: ChatInputCommandInteraction,
-): Promise<void> {
+async function handleSetChannel(interaction: ChatInputCommandInteraction): Promise<void> {
   const tip = interaction.options.getString("type", true);
   const channel = interaction.options.getChannel("channel", true);
 
   const opt = CHANNEL_OPTIONS.find((c) => c.value === tip);
   if (!opt) {
     await interaction.reply({
-      embeds: [errorEmbed("Invalid Type", "Unknown channel type.")],
+      embeds: [errorEmbed("Yanlış seçim", "Naməlum kanal növü.")],
       ephemeral: true,
     });
     return;
   }
 
   await setSetting(opt.key, channel.id);
-
   await interaction.reply({
-    embeds: [
-      successEmbed(
-        "Channel Set",
-        `**${opt.label}** channel set to ${channel}.`,
-      ),
-    ],
+    embeds: [successEmbed("Kanal təyin olundu", `**${opt.label}** kanalı: ${channel}`)],
     ephemeral: true,
   });
 }
 
-async function handleSetRole(
-  interaction: ChatInputCommandInteraction,
-): Promise<void> {
+async function handleSetRole(interaction: ChatInputCommandInteraction): Promise<void> {
   const tip = interaction.options.getString("type", true);
   const role = interaction.options.getRole("role", true);
+  const guild = interaction.guild as Guild;
 
   const opt = ROLE_OPTIONS.find((r) => r.value === tip);
   if (!opt) {
     await interaction.reply({
-      embeds: [errorEmbed("Invalid Type", "Unknown role type.")],
+      embeds: [errorEmbed("Yanlış seçim", "Naməlum rol növü.")],
       ephemeral: true,
     });
     return;
   }
 
-  await setSetting(opt.key, role.id);
+  // Catch the mistakes that would otherwise fail silently later, when a member levels up.
+  if (role.id === guild.id || role.managed) {
+    await interaction.reply({
+      embeds: [errorEmbed("Bu rol istifadə oluna bilməz", "@everyone və ya bot/inteqrasiya rolları təyin edilə bilməz.")],
+      ephemeral: true,
+    });
+    return;
+  }
+  const me = guild.members.me;
+  const botTop = me?.roles.highest.position ?? 0;
+  const warning =
+    role.position >= botTop
+      ? "\n\n⚠️ Bu rol botun ən yüksək rolundan yuxarıdadır — bot onu verə bilməyəcək. Server ayarlarında botun rolunu bu roldan yuxarı qaldır."
+      : "";
 
+  await setSetting(opt.key, role.id);
   await interaction.reply({
-    embeds: [
-      successEmbed(
-        "Role Set",
-        `**${opt.label}** role set to ${role}.`,
-      ),
-    ],
+    embeds: [successEmbed("Rol təyin olundu", `**${opt.label}** rolu: ${role}${warning}`)],
     ephemeral: true,
   });
 }
@@ -273,111 +248,36 @@ async function handleAutoCreate(
   interaction: ChatInputCommandInteraction,
 ): Promise<void> {
   await interaction.deferReply({ ephemeral: true });
-
-  const guild = interaction.guild as Guild;
-  const me = guild.members.me;
-
-  if (!me?.permissions.has(PermissionFlagsBits.ManageChannels)) {
-    await interaction.editReply({
-      embeds: [
-        errorEmbed(
-          "Insufficient Permissions",
-          "The bot needs **Manage Channels** permission. Grant it from server settings.",
-        ),
-      ],
-    });
-    return;
-  }
-
-  const canManageRoles = me.permissions.has(PermissionFlagsBits.ManageRoles);
-
-  const results: string[] = [];
-
-  const channelsToCreate = [
-      { name: "daily-question", topic: "AI-powered daily discussion questions", key: SETTING_KEYS.dailyQuestionChannelId, label: "Daily Question" },
-      { name: "coffee-roulette", topic: "Weekly random coffee chat pairings", key: SETTING_KEYS.coffeeRouletteChannelId, label: "Coffee Roulette" },
-      { name: "leaderboard", topic: "Top AzC Points earners", key: SETTING_KEYS.leaderboardChannelId, label: "Leaderboard" },
-  ];
-
-  for (const ch of channelsToCreate) {
-    try {
-      const channel = await guild.channels.create({
-        name: ch.name,
-        type: ChannelType.GuildText,
-        topic: ch.topic,
-      });
-      await setSetting(ch.key, channel.id);
-      results.push(`✅ **${ch.label}** channel created: ${channel}`);
-      logger.info(`Auto-created channel: ${ch.name} (${channel.id})`);
-    } catch (error) {
-      results.push(`❌ **${ch.label}** channel could not be created: ${error instanceof Error ? error.message : String(error)}`);
-      logger.error(`Failed to create channel ${ch.name}`, {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  if (canManageRoles) {
-    const rolesToCreate = [
-      { name: "Active Member", color: 0x57f287, key: SETTING_KEYS.activMemberRoleId, label: "Active Member" },
-      { name: "Veteran", color: 0x5865f2, key: SETTING_KEYS.veteranRoleId, label: "Veteran" },
-      { name: "Elite", color: 0xeb459e, key: SETTING_KEYS.elitRoleId, label: "Elite" },
-    ];
-
-    for (const r of rolesToCreate) {
-      try {
-        const role = await guild.roles.create({
-          name: r.name,
-          color: r.color,
-          mentionable: true,
-          reason: "Azedev OS auto-setup",
-        });
-        await setSetting(r.key, role.id);
-        results.push(`✅ **${r.label}** role created: ${role}`);
-        logger.info(`Auto-created role: ${r.name} (${role.id})`);
-      } catch (error) {
-        results.push(`❌ **${r.label}** role could not be created: ${error instanceof Error ? error.message : String(error)}`);
-        logger.error(`Failed to create role ${r.name}`, {
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
-  } else {
-    results.push("⚠️ Roles were not created — bot lacks **Manage Roles** permission.");
-  }
-
-  const embed = infoEmbed("Auto Setup Complete")
+  const results = await setupGuild(interaction.guild as Guild);
+  const embed = infoEmbed("Quraşdırma tamamlandı")
     .setDescription(results.join("\n"))
     .addFields({
-      name: "Next Step",
-      value: "Use `/ayar view` to verify the settings.",
+      name: "Növbəti addım",
+      value:
+        "`/ayar view` ilə yoxla. Gündəlik ping üçün rol istəyirsənsə: `/ayar role type:Daily Ping`.\n" +
+        "Bu əmri təkrar işlətmək təhlükəsizdir — mövcud olanlar yenidən yaradılmır.",
       inline: false,
     });
-
   await interaction.editReply({ embeds: [embed] });
 }
 
-async function handleAdmin(
-  interaction: ChatInputCommandInteraction,
-): Promise<void> {
+async function handleAdmin(interaction: ChatInputCommandInteraction): Promise<void> {
   const action = interaction.options.getString("action", true);
 
   if (action === "list") {
     const ids = await getAdminUserIds();
-    const lines = ids.length > 0
-      ? ids.map((id) => `<@${id}> \`(${id})\``).join("\n")
-      : "No admins have been assigned.";
-    await interaction.reply({
-      embeds: [brandEmbed("Admin List", lines)],
-      ephemeral: true,
-    });
+    const lines =
+      ids.length > 0
+        ? ids.map((id) => `<@${id}>`).join("\n")
+        : "Siyahıda admin yoxdur. (Discord-da Administrator icazəsi olanlar onsuz da admin sayılır.)";
+    await interaction.reply({ embeds: [brandEmbed("Adminlər", lines)], ephemeral: true });
     return;
   }
 
   const targetUser = interaction.options.getUser("user");
   if (!targetUser) {
     await interaction.reply({
-      embeds: [errorEmbed("User Not Specified", "Please select a user.")],
+      embeds: [errorEmbed("İstifadəçi seçilməyib", "`user` sahəsində bir istifadəçi seç.")],
       ephemeral: true,
     });
     return;
@@ -386,15 +286,13 @@ async function handleAdmin(
   if (action === "add") {
     await addAdminUserId(targetUser.id);
     await interaction.reply({
-      embeds: [
-        successEmbed(
-          "Admin Added",
-          `${targetUser} is now an admin.`,
-        ),
-      ],
+      embeds: [successEmbed("Admin əlavə olundu", `${targetUser} artıq admindir.`)],
       ephemeral: true,
     });
-  } else if (action === "remove") {
+    return;
+  }
+
+  if (action === "remove") {
     const envIds = (process.env.ADMIN_USER_IDS ?? "")
       .split(",")
       .map((s) => s.trim())
@@ -403,8 +301,8 @@ async function handleAdmin(
       await interaction.reply({
         embeds: [
           warningEmbed(
-            "Cannot Remove Admin",
-            `${targetUser} is defined in the ".env" file. Edit ".env" to remove them.`,
+            "Silmək olmur",
+            `${targetUser} \`.env\` faylında (ADMIN_USER_IDS) təyin olunub. Silmək üçün oradan çıxart.`,
           ),
         ],
         ephemeral: true,
@@ -413,12 +311,7 @@ async function handleAdmin(
     }
     await removeAdminUserId(targetUser.id);
     await interaction.reply({
-      embeds: [
-        successEmbed(
-          "Admin Removed",
-          `${targetUser} is no longer an admin.`,
-        ),
-      ],
+      embeds: [successEmbed("Admin silindi", `${targetUser} artıq admin deyil.`)],
       ephemeral: true,
     });
   }

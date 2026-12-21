@@ -331,13 +331,17 @@ interface PrefixCommand {
 | `/profile` | `user` (optional) | Display AzC Points, XP, level, and activity stats. If no user specified, shows own profile. |
 | `/leaderboard` | None | Top contributors ranked by AzC Points (descending). Paginated embed. |
 | `/help` | None | Bot usage guide with command list and descriptions. |
-| `/daily` | `action` (optional: `view` / `trigger`) | View today's question or manually trigger a new one (admin-only for `trigger`). |
+| `/daily` | `action` (optional: `view` / `trigger` / `replace`) | View today's question privately, or (admin) post it now / replace today's question. |
+| `/thanks` | `user`, `reason` (optional) | Public, specific thanks. Same limits as `!thanks`. |
+| `/preferences` | `coffee_roulette`, `reminders`, `daily_ping` (all optional) | View/change everything the bot does *to* the user. |
+| `/notify` | `message`, `ping` (`everyone`/`here`/`none`), `channel` | Admin announcement. `\n` creates a line break. |
+| `/ayar` | `view` / `channel` / `role` / `setup` / `admin` | Admin settings. `setup` is idempotent (never duplicates). |
 
 ### 6.3 Prefix Commands
 
 | Command | Description |
 |---------|-------------|
-| `!təşəkkür @user` | Award 10 AzC Points to the mentioned user. Cannot thank yourself or bots. Cooldown: once per user per hour. |
+| `!thanks @user [reason]` (aliases: `!təşəkkür`, `!tesekkur`, `!sağol`, `!sagol`, `!thx`) | Award 10 AzC Points. Can also be sent as a **reply** to the helper's message without a mention. Limits are persisted in the DB: same pair once per 12h, at most 5 thanks per giver per 24h. |
 
 ### 6.4 Command Registration
 
@@ -386,8 +390,9 @@ Managed by `node-cron`. All jobs are registered in `src/cron/index.ts` and start
 | Job | Cron Expression | Description |
 |-----|----------------|-------------|
 | `dailyQuestion` | `0 10 * * *` (10:00 AM daily) | Generates an Azerbaijani discussion question via AI and posts to `DAILY_QUESTION_CHANNEL_ID`. |
-| `coffeeRoulette` | `0 12 * * 5` (Friday noon) | Pairs random active members, posts pairings to `COFFEE_ROULETTE_CHANNEL_ID`. |
-| `inactivityReminder` | `0 9 * * 1` (Monday 9 AM) | DMs members inactive for >7 days with a re-engagement message. |
+| `coffeeRoulette` | `0 12 * * 5` (Friday noon) | Pairs opted-in active members (pings only them), posts pairings with "Görüşdük" / opt-out buttons. |
+| `inactivityReminder` | `0 18 * * 3` (Wednesday 18:00) | One DM per absence to members inactive 7–45 days, with a one-click opt-out button. |
+| `weeklyLeaderboard` | `0 11 * * 1` (Monday 11:00) | Posts the last 7 days' top contributors to `LEADERBOARD_CHANNEL_ID` (no pings). |
 
 ### 7.1 Cron Job Implementation Pattern
 
@@ -480,10 +485,12 @@ Handles XP, level progression, and role assignments.
 
 | Action | XP Awarded |
 |--------|------------|
-| Sending a message (non-command) | 1 XP (cooldown: 1 per minute) |
-| Receiving a `!təşəkkür` | 5 XP |
-| Participating in daily question | 3 XP |
-| Coffee Roulette participation | 10 XP |
+| Sending a message (non-command) | 5 XP (cooldown: 1 per minute) |
+| Receiving a thanks | 25 XP |
+| First answer (≥15 chars) to the daily question, in its channel or thread | 20 XP |
+| Confirmed Coffee Roulette meeting ("Görüşdük" button) | 50 XP |
+
+Values are sized so the first level-up happens on day one (~20 messages) and helping others is worth far more than chat volume. Level-ups are announced with a non-pinging reply that also shows the next role milestone.
 
 **Level Formula:**
 
@@ -499,18 +506,19 @@ This is a quadratic curve — early levels are fast, later levels require expone
 - Level 10 → `@Veteran` role
 - Level 20 → `@Elit` role
 
+Roles are never created automatically at startup (that re-created channels/roles admins had deleted); an admin runs `/ayar setup`, which only creates what is missing and reuses same-named channels/roles.
+
 ### 8.4 Roulette Service (`services/roulette.ts`)
 
 The Coffee Roulette pairing algorithm:
 
-1. Query all users who have been active in the last 14 days.
-2. Exclude users who have opted out (future feature — currently not implemented).
-3. Exclude users who were paired in the last 4 weeks.
-4. Shuffle the remaining users randomly (Fisher-Yates).
-5. Pair users sequentially (e.g., [A, B, C, D] → pairs (A,B), (C,D)).
-6. If odd count, the last user gets a "wildcard" mention or is skipped.
-7. Store each pair in the `CoffeePair` table.
-8. Post pairings as embeds in the designated channel.
+1. Query all users who have been active in the last 14 days and are still in the server.
+2. Exclude users who have opted out (`User.rouletteOptOut`, via button or `/preferences`).
+3. Shuffle (Fisher-Yates), then pair greedily, preferring partners not met in the last 6 weeks. (Participants are not excluded — only repeat *pairs* are avoided.)
+4. If odd count, the last person joins the final pair as a trio — nobody is publicly left "solo".
+5. Store every pair inside each group in `CoffeePair` (a trio = 3 rows).
+6. Post pairings, mentioning only the paired people.
+7. Points/XP are awarded when someone in the group presses "Görüşdük" (sets `completedAt`), once per person per week — the meeting is rewarded, not the draw.
 
 ---
 
