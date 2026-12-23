@@ -5,6 +5,7 @@ import { coffeeComponents } from "./coffee.js";
 import { dailyComponents, legacyDailyPing } from "./daily.js";
 import { insightsComponents } from "./insights.js";
 import { leaderboardComponents } from "./leaderboard.js";
+import { liveSessionComponents } from "./liveSession.js";
 import { myDataComponents } from "./mydata.js";
 import { onboardingComponents } from "./onboarding.js";
 import { preferencesComponents } from "./preferences.js";
@@ -33,6 +34,7 @@ const handlers: ComponentHandler[] = [
   profileComponents,
   shopComponents,
   notifyComponents,
+  liveSessionComponents,
 ];
 
 const byPrefix = new Map(handlers.map((handler) => [handler.prefix, handler]));

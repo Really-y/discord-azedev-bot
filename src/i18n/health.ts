@@ -89,7 +89,7 @@ const az = {
     "Bu, adi dalğalanmadan böyük azalmadır. Bayram və ya imtahan həftəsidirsə, özü düzələ bilər.",
   step_weekly_drop: "Bir saatlıq canlı görüş keçir",
   how_weekly_drop:
-    "{community} kanalında gün və saat elan et (ən canlı vaxt: {time}). Mövzu sadə olsun: “Nə üzərində işləyirəm”. Tanıdığın 3 üzvü şəxsən dəvət et.",
+    "Aşağıdakı düymə ilə gün və saatı təyin et (ən canlı vaxt: {time}), sonra {community} kanalında elan et. Mövzu sadə olsun: “Nə üzərində işləyirəm”. Tanıdığın 3 üzvü şəxsən dəvət et.",
   alt_weekly_drop:
     "Son bir ayda ən çox cavab yığan mövzunu tap və {community} kanalında davamını aç. Birgə hədəfi də yada sal: `/goal`.",
   done_weekly_drop: "Görüşə və ya mövzuya ən azı 5 nəfər qoşulub.",
@@ -281,7 +281,7 @@ const en: Record<keyof typeof az, string> = {
     "This drop is larger than the usual ups and downs. In a holiday or exam week it may pass by itself.",
   step_weekly_drop: "Hold a one-hour live session",
   how_weekly_drop:
-    "Announce a day and time in {community} (liveliest: {time}). Keep the topic simple: “What I'm working on”. Invite 3 members you know in person.",
+    "Set a day and time with the button below (liveliest: {time}), then announce it in {community}. Keep the topic simple: “What I'm working on”. Invite 3 members you know in person.",
   alt_weekly_drop:
     "Find the topic with the most replies in the last month and open a follow-up in {community}. Remind people of the shared goal too: `/goal`.",
   done_weekly_drop: "At least 5 people joined the session or the thread.",

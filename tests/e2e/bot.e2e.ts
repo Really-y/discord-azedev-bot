@@ -141,6 +141,31 @@ it("answers every member command in both languages", async () => {
   }
 });
 
+it("creates a live session for an admin once and announces it once", async () => {
+  const general = channelNamed("general");
+  const voice = discord.addChannel("Görüş", { type: 2, bitrate: 64_000, user_limit: 0 });
+  discord.dispatch("CHANNEL_CREATE", voice);
+  const report = { components: [{ components: [{ type: 2, custom_id: "session:new:19" }] }] };
+  const modal = await discord.press(ADMIN, general.id, report, "session:new:19", true);
+  expect(modal.type).toBe(9);
+  const values = Object.fromEntries(modal.body.components.map(({ component }: any) => [component.custom_id, component.value ?? ""]));
+  expect(values.time).toBe("19:00");
+
+  const online = { ...values, voice: voice.id };
+  const [created] = await Promise.all([1, 2].map(() => discord.submit(ADMIN, general.id, report, modal.body, online, true)));
+  expect(discord.events).toMatchObject([{ channel_id: voice.id, entity_type: 2 }]);
+  // 19:00 in Baku.
+  expect(discord.events[0].scheduled_start_time).toMatch(/T15:00:00/);
+  await discord.submit(ADMIN, general.id, report, modal.body, { ...values, title: "Kofe", place: "Port Baku" }, true);
+  expect(discord.events[1]).toMatchObject({ name: "Kofe", entity_type: 3, entity_metadata: { location: "Port Baku" } });
+
+  const button = buttonsOf(created.body)[0].custom_id;
+  await Promise.all([1, 2].map(() => discord.press(ADMIN, general.id, created.body, button, true)));
+  const posts = discord.messages.filter((m) => m.content.includes(discord.events[0].id));
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toMatchObject({ channel_id: channelNamed("community").id, allowed_mentions: { parse: [] } });
+});
+
 it("completes the quiz by buttons and lets the member erase the result", async () => {
   let view = await discord.command(RASHAD, general.id, "quiz");
   for (let step = 0; step < 12; step++) {

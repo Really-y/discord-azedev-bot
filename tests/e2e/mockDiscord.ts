@@ -54,6 +54,7 @@ export class MockDiscord {
   readonly channels = new Map<string, any>();
   readonly roles = new Map<string, any>();
   readonly members = new Map<string, any>();
+  readonly events: any[] = [];
   commands: any[] = [];
   private readonly interactions = new Map<string, PendingInteraction>();
   private http!: Server;
@@ -65,7 +66,8 @@ export class MockDiscord {
     // Everything a normal bot invite grants, without Administrator.
     const botPermissions = (
       (1n << 4n) | (1n << 28n) | (1n << 10n) | (1n << 11n) | (1n << 14n) | (1n << 15n) |
-      (1n << 16n) | (1n << 17n) | (1n << 34n) | (1n << 35n) | (1n << 36n) | (1n << 38n)
+      (1n << 16n) | (1n << 17n) | (1n << 34n) | (1n << 35n) | (1n << 36n) | (1n << 38n) |
+      (1n << 20n) | (1n << 44n)
     ).toString();
     this.addRole(GUILD, "@everyone", 0, ((1n << 10n) | (1n << 11n) | (1n << 16n)).toString());
     this.addRole("100000000000000003", "Azedev OS", 50, botPermissions);
@@ -313,21 +315,28 @@ export class MockDiscord {
     }, false);
   }
 
-  submit(userId: string, channelId: string, source: any, modal: any, values: Record<string, string>) {
+  submit(userId: string, channelId: string, source: any, modal: any, values: Record<string, string>, admin = false) {
     const inputs = modal.components.flatMap((row: any) => row.components ?? [row.component]);
     for (const input of inputs) {
       const value = values[input.custom_id] ?? "";
       if (input.required !== false && !value) throw new Error(`Modal field ${input.custom_id} is required`);
     }
+    const channels: Record<string, any> = {};
+    const answer = ({ type, custom_id }: any) => {
+      const value = values[custom_id] ?? "";
+      if (type !== 8) return { type, custom_id, value };
+      if (value) channels[value] = { ...this.channels.get(value), permissions: "0" };
+      return { type, custom_id, values: value ? [value] : [] };
+    };
     return this.interact(userId, channelId, {
       type: 5, message: source ? { ...this.baseMessage(channelId), ...source } : undefined,
       data: {
         custom_id: modal.custom_id,
-        components: inputs.map((input: any) => ({
-          type: 1, components: [{ type: 4, custom_id: input.custom_id, value: values[input.custom_id] ?? "" }],
-        })),
+        components: modal.components.map((row: any) =>
+          row.component ? { type: 18, component: answer(row.component) } : { type: 1, components: row.components.map(answer) }),
+        resolved: { channels },
       },
-    }, false);
+    }, admin);
   }
 
   // ── REST ──────────────────────────────────────────────
@@ -454,6 +463,22 @@ export class MockDiscord {
       member.roles = member.roles.filter((id: string) => id !== match![2]);
       if (request.method === "PUT") member.roles.push(match[2]);
       return { status: 204 };
+    }
+    if (route === `GET /guilds/${GUILD}/scheduled-events`) return ok(this.events);
+    if (route === `POST /guilds/${GUILD}/scheduled-events`) {
+      const isExternal = body.entity_type === 3;
+      if (!body.name || body.name.length > 100) return reject("event name must be 1-100 characters");
+      if (body.privacy_level !== 2) return reject("bad event privacy level");
+      if (!(Date.parse(body.scheduled_start_time) > Date.now())) return reject("event starts in the past");
+      if (isExternal && !(body.entity_metadata?.location && body.scheduled_end_time)) return reject("external event needs a place and an end");
+      if (isExternal === Boolean(body.channel_id)) return reject("event channel does not fit its type");
+      const event = { ...body, id: snowflake(), guild_id: GUILD, creator_id: BOT, status: 1, entity_id: null };
+      this.events.push(event);
+      return ok(event);
+    }
+    if ((match = route.match(/^GET \/guilds\/\d+\/scheduled-events\/(\d+)$/))) {
+      const event = this.events.find(({ id }) => id === match![1]);
+      return event ? ok(event) : { status: 404, body: { code: 10070, message: "Unknown Guild Scheduled Event" } };
     }
     if ((match = route.match(/^GET \/users\/(\d+)$/))) return ok(this.members.get(match[1])?.user);
     return reject("route not implemented in the mock");

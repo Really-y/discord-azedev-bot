@@ -71,6 +71,8 @@ export interface FakeInteractionOptions {
   customId?: string;
   values?: string[];
   fields?: Record<string, string>;
+  /** The channel chosen in a modal, by the ID of its select menu. */
+  chosen?: Record<string, unknown>;
   guild?: unknown;
   channel?: unknown;
   member?: unknown;
@@ -125,7 +127,10 @@ export function fakeInteraction(input: FakeInteractionOptions = {}) {
       getChannel: get,
       getMember: get,
     },
-    fields: { getTextInputValue: (name: string) => input.fields?.[name] ?? "" },
+    fields: {
+      getTextInputValue: (name: string) => input.fields?.[name] ?? "",
+      getSelectedChannels: (name: string) => (input.chosen?.[name] ? { first: () => input.chosen?.[name] } : null),
+    },
     isRepliable: () => true,
     isChatInputCommand: () => !input.customId,
     isAutocomplete: () => false,

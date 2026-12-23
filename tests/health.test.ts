@@ -556,6 +556,18 @@ describe("/health", () => {
       expect(followUp.value).toContain("then **12**, now **20**. Better.");
     });
 
+    it("offers to create the live session under both reports, only while it is a step", async () => {
+      const { channel, client } = await setUp();
+      await db.hourlyActivity.create({ data: { day: ago(1), hour: 21, messages: 80 } });
+      await runHealthReport(client);
+      const button = [{ components: [{ custom_id: "session:new:19", label: "Create a live session" }] }];
+      expect(channel.sent[0].components).toMatchObject(button);
+      expect((await run(true)).last().components).toMatchObject(button);
+      await db.setting.deleteMany({ where: { key: { startsWith: "HEALTH_" } } });
+      await db.dailyActivity.deleteMany({ where: { day: { lt: ago(7) } } });
+      expect((await run(true)).last().components).toEqual([]);
+    });
+
     it("lets /health read the memory but never write it", async () => {
       const { client } = await setUp();
       const before = await run(true);
