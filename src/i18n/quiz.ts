@@ -20,7 +20,8 @@ const az = {
   result_title: "{emoji} {type}",
   mixed_title: "🧭 Cavablarında bir üsul üstün deyil",
   mixed_body:
-    "6 cavabında heç bir üsul 3 dəfə təkrarlanmayıb, ona görə konkret nəticə çıxmadı və heç nə saxlanmadı. Bu da normaldır: çox adam bir neçə cür iştirak edir.",
+    "6 cavabında heç bir üsul 3 dəfə təkrarlanmayıb, ona görə konkret nəticə çıxmadı və yeni heç nə saxlanmadı. Bu da normaldır: çox adam bir neçə cür iştirak edir.",
+  mixed_saved: "Əvvəl saxladığın seçim qalır: **{emoji} {type}**.",
   mixed_choose:
     "İstəsən, gündəlik tapşırıqların üçün birini özün seç. Seçimin saxlanacaq, `/quiz` ilə istənilən vaxt silə bilərsən.",
   secondary: "Buna yaxın olan digər üsul: **{emoji} {type}**",
@@ -146,7 +147,8 @@ const en: Record<keyof typeof az, string> = {
   result_title: "{emoji} {type}",
   mixed_title: "🧭 No single way stands out in your answers",
   mixed_body:
-    "No way of taking part came up 3 times in your 6 answers, so there is no clear result and nothing was saved. That is normal: many people take part in several ways.",
+    "No way of taking part came up 3 times in your 6 answers, so there is no clear result and nothing new was saved. That is normal: many people take part in several ways.",
+  mixed_saved: "What you saved before stays: **{emoji} {type}**.",
   mixed_choose:
     "If you like, choose one yourself for your daily quests. The choice is saved, and you can delete it with `/quiz` at any time.",
   secondary: "Close second: **{emoji} {type}**",

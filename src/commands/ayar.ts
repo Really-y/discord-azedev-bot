@@ -37,6 +37,7 @@ import {
   infoEmbed,
   successEmbed,
   warningEmbed,
+  listFields,
 } from "../utils/embedBuilder.js";
 import { clock } from "../utils/time.js";
 
@@ -101,8 +102,8 @@ async function view(interaction: Command, lang: Lang): Promise<EmbedBuilder> {
     tAdmin(lang, "view_title"),
     tAdmin(lang, "view_hint"),
   ).addFields(
-    { name: tAdmin(lang, "view_channels"), value: channels.join("\n") },
-    { name: tAdmin(lang, "view_roles"), value: roles.join("\n") },
+    ...listFields(tAdmin(lang, "view_channels"), channels),
+    ...listFields(tAdmin(lang, "view_roles"), roles),
     {
       name: tAdmin(lang, "view_daily_hour"),
       value: clock(await getDailyHour()),
@@ -257,7 +258,10 @@ async function manageAdmins(
   const target = interaction.options.getUser("user");
   const unchanged = (
     reason:
-      "admins_user_missing" | "admins_bot" | "admins_env" | "admins_not_listed",
+      | "admins_user_missing"
+      | "admins_bot"
+      | "admins_env"
+      | "admins_not_listed",
   ) =>
     warningEmbed(
       tAdmin(lang, "admins_failed_title"),

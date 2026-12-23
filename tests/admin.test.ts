@@ -187,6 +187,16 @@ describe("/ayar", () => {
     expect((await ayar(guild, { subcommand: "setup" })).embeds[0].description).toMatch(/Yeni üzvlər.*\n⚠️ Botun bu kanalda/);
   });
 
+  it("fits every warning into the view", async () => {
+    const guild = setupGuild();
+    await ayar(guild, { subcommand: "setup" });
+    for (const role of guild.roles.cache.values()) role.permissions = new PermissionsBitField(PermissionFlagsBits.Administrator);
+    guild.roles.everyone.permissions = new PermissionsBitField(0n);
+    const fields = (await ayar(guild, { subcommand: "view" })).embeds[0].fields!;
+    expect(Math.max(...fields.map((field) => field.value.length))).toBeLessThanOrEqual(1024);
+    expect(JSON.stringify(fields).match(/idarəetmə icazələri var/g)!.length).toBeGreaterThanOrEqual(4);
+  });
+
   it("hands out a role that can only do what everyone can", () => {
     const guild = setupGuild();
     const { everyone } = guild.roles;

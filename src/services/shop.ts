@@ -19,7 +19,10 @@ export interface ShopEntry {
 }
 
 export type Blocker =
-  "opted_out" | "already_owned" | "role_unavailable" | "too_poor";
+  | "opted_out"
+  | "already_owned"
+  | "role_unavailable"
+  | "too_poor";
 
 export type PurchaseStatus =
   | "ok"

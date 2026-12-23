@@ -39,7 +39,8 @@ const rows = (count: number, counts?: MetricDelta, from = 0) =>
   Array.from({ length: count }, (_, i) => row(from + i, counts));
 
 const build = (input: Partial<Parameters<typeof buildInsights>[0]> & { rows: ActivityDay[] }) =>
-  buildInsights({ firstDay: "2026-01-01", today: TODAY, motivation: null, given: null, ...input });
+  buildInsights({ firstDay: "2026-01-01", today: TODAY, motivation: null, given: null,
+    possible: { hasDailyQuestion: true, hasNewcomers: true }, ...input });
 
 function ready(report: InsightsReport) {
   if (report.status !== "ready") throw new Error("Report is not ready");
@@ -134,6 +135,30 @@ describe("the step", () => {
     expect(ready(build({ rows: early, given: { ...given, day: addDays(TODAY, -29) } })).progress).toBeNull();
   });
 
+  it("asks only for what the server offers", () => {
+    const quiet = rows(20, { ...regular, dailyAnswers: 0, newcomerReplies: 0 });
+    const given = (hasDailyQuestion: boolean, hasNewcomers: boolean, motivation: MotivationType | null) =>
+      ready(build({ rows: quiet, motivation, possible: { hasDailyQuestion, hasNewcomers } })).step?.dimension;
+    expect([given(true, false, null), given(false, true, null)]).toEqual(["contribution", undefined]);
+    expect([given(false, true, "helper"), given(true, false, "helper")]).toEqual(["contribution", undefined]);
+  });
+
+  it("measures a short history by its own length, and counts talking in voice", () => {
+    const week = { rows: rows(7, { messages: 1, channelsUsed: 1 }), firstDay: addDays(TODAY, -6) };
+    const first = ready(build({ ...week, motivation: "achiever" }));
+    expect(first).toMatchObject({ days: 7, signals: { activeDays: 7 } });
+    expect(first.step?.dimension).not.toBe("consistency");
+    const talks = ready(build({ rows: rows(20, { voiceMinutes: 60 }), motivation: "connector" }));
+    expect(talks.doesWhatTheyEnjoy).toBe(true);
+    expect(talks.step?.dimension).not.toBe("connection");
+  });
+
+  it("does not call a step skipped that was replaced after a new quiz result", () => {
+    const given = { dimension: "connection", motivation: null, day: TODAY, base: 0 } as const;
+    const report = ready(build({ rows: rows(10, { messages: 1 }), given, motivation: "connector" }));
+    expect(report).toMatchObject({ isStepNew: true, progress: null, step: { dimension: "connection", motivation: "connector" } });
+  });
+
   it("survives being stored", () => {
     for (const motivation of [null, ...MOTIVATION_TYPES]) {
       const given = { dimension: "curiosity", motivation, day: TODAY, base: 2 } as const;
@@ -210,6 +235,17 @@ describe("/insights", () => {
     await db.dailyQuestion.deleteMany();
   });
 
+  it("does not give a step again that it has just let go", async () => {
+    const counts = { messages: 3, replies: 2, channelsUsed: 3, questsCompleted: 1 };
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, "9");
+    const userId = await seed(20, {}, counts);
+    await open(userId);
+    vi.setSystemTime(new Date("2026-07-16T08:00:00Z"));
+    const [once, twice] = [await open(userId), await open(userId)];
+    expect(once.text()).toContain("Keçən dəfəki addım");
+    expect(twice.text()).toBe(once.text());
+  });
+
   it("has another idea each week for someone who does everything", async () => {
     const all = { messages: 3, replies: 2, newcomerReplies: 1, dailyAnswers: 1, channelsUsed: 3, questsCompleted: 1 };
     const userId = await seed(20, {}, all);
@@ -234,7 +270,12 @@ describe("/insights", () => {
     const later = await open(userId);
     expect(later.text()).toContain("Keçən dəfəki addım");
     expect(later.text()).toContain("uyğun olmaya bilər");
-    expect(await stored()).not.toBe(first);
+    const second = await stored();
+    expect(second).not.toBe(first);
+    // The comment by AI does not show the step, so it must not replace it.
+    vi.setSystemTime(new Date("2026-07-23T08:00:00Z"));
+    await click("reflect", userId);
+    expect(await stored()).toBe(second);
     await click("withdraw", userId);
     expect(await stored()).toBeNull();
   });

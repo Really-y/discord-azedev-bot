@@ -27,7 +27,9 @@ export interface PrefixCommand {
 }
 
 export type ComponentInteraction =
-  ButtonInteraction | StringSelectMenuInteraction | ModalSubmitInteraction;
+  | ButtonInteraction
+  | StringSelectMenuInteraction
+  | ModalSubmitInteraction;
 
 export interface ComponentHandler {
   prefix: string;

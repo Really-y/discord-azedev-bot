@@ -167,16 +167,20 @@ export async function createPairs(
       : null,
   );
 
-  const members = users.map((user): CoffeeMember => ({
-    id: user.id,
-    isNewcomer: isNewcomer(user),
-    waiting: waiting.has(user.id),
-  }));
-  const past = history.map((pair): PastPair => ({
-    a: pair.user1Id,
-    b: pair.user2Id,
-    weeksAgo: daysBetween(weekStart(dayKey(pair.pairedAt)), thisWeek) / 7,
-  }));
+  const members = users.map(
+    (user): CoffeeMember => ({
+      id: user.id,
+      isNewcomer: isNewcomer(user),
+      waiting: waiting.has(user.id),
+    }),
+  );
+  const past = history.map(
+    (pair): PastPair => ({
+      a: pair.user1Id,
+      b: pair.user2Id,
+      weeksAgo: daysBetween(weekStart(dayKey(pair.pairedAt)), thisWeek) / 7,
+    }),
+  );
   const { pairs, sittingOut } =
     members.length < SMALL_GROUP
       ? matchFew(members, past, SMALL_GROUP_WEEKS, random)

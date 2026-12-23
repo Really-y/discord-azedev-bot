@@ -122,7 +122,8 @@ async function fetchEvent(
 const announcements = new Map<string, string>();
 
 export type AnnounceResult =
-  { status: "posted"; url: string } | { status: "gone" | "failed" };
+  | { status: "posted"; url: string }
+  | { status: "gone" | "failed" };
 
 export function announceSession(
   guild: Guild,

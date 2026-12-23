@@ -70,6 +70,7 @@ const REGULAR: Record<StepSignal, number> = {
   extraChannels: 8,
   questsCompleted: 8,
 };
+const REGULAR_VOICE_MINUTES = 120;
 
 /**
  * What the step for a dimension asks for (`step_*` in `i18n/insights.ts`), with
@@ -104,6 +105,21 @@ const ENJOYS: Record<
 export interface Step {
   dimension: Dimension;
   motivation: MotivationType | null;
+}
+
+/** The part of what is asked for that this server cannot offer right now. */
+export interface Possibilities {
+  hasDailyQuestion: boolean;
+  /** Someone other than the member is new and has already written. */
+  hasNewcomers: boolean;
+}
+
+function isPossible(
+  signal: StepSignal,
+  { hasDailyQuestion, hasNewcomers }: Possibilities,
+): boolean {
+  if (signal === "dailyAnswers") return hasDailyQuestion;
+  return signal !== "newcomerReplies" || hasNewcomers;
 }
 
 /** A step the member was shown. `base` is what they had done that day already. */
@@ -172,20 +188,24 @@ function countSince(step: GivenStep, rows: readonly ActivityDay[]): number {
  * comes first: a step they want to take is likelier to be taken.
  */
 function chooseStep(
-  signals: Signals,
+  /** 1 or more = as often as a regular member. */
+  practised: (signal: StepSignal) => number,
   motivation: MotivationType | null,
   previous: Dimension | undefined,
+  possible: Possibilities,
 ): Step | null {
-  const missing = (step: Step) => {
-    const signal = stepSignal(step);
-    return signals[signal] / REGULAR[signal];
-  };
+  const missing = (step: Step) => practised(stepSignal(step));
   const isEnjoyed = ({ dimension }: Step) =>
     motivation !== null && ENJOYS[motivation].dimension === dimension;
   const news = DIMENSIONS.map((dimension) => ({
     dimension,
     motivation,
-  })).filter((step) => step.dimension !== previous && missing(step) < 1);
+  })).filter(
+    (step) =>
+      step.dimension !== previous &&
+      isPossible(stepSignal(step), possible) &&
+      missing(step) < 1,
+  );
   return (
     news.sort(
       (a, b) =>
@@ -235,8 +255,9 @@ export function buildInsights(input: {
   today: string;
   motivation: MotivationType | null;
   given: GivenStep | null;
+  possible: Possibilities;
 }): InsightsReport {
-  const { firstDay, today, motivation, given } = input;
+  const { firstDay, today, motivation, possible } = input;
   const previousStart = insightsFrom(today);
   const start = addDays(previousStart, WINDOW_DAYS);
 
@@ -254,28 +275,46 @@ export function buildInsights(input: {
     firstDay !== null &&
     firstDay < addDays(previousStart, 7);
 
-  const age = given ? daysBetween(given.day, today) : Infinity;
-  const isKept =
-    given !== null && age < STEP_DAYS && given.motivation === motivation;
+  const days = Math.min(WINDOW_DAYS, daysBetween(firstDay ?? start, today) + 1);
+  const share = days / WINDOW_DAYS;
+  const practised = (signal: StepSignal) => {
+    const usual = signals[signal] / (REGULAR[signal] * share);
+    // People who meet in voice are in touch without writing.
+    return signal === "replies"
+      ? Math.max(usual, signals.voiceMinutes / (REGULAR_VOICE_MINUTES * share))
+      : usual;
+  };
+
+  const age = input.given ? daysBetween(input.given.day, today) : Infinity;
+  const isRecent = age < STEP_DAYS;
+  // A step for another quiz result, replaced before there was time to try it,
+  // is no "last time". One from long ago is not either.
+  const isOutdated = isRecent
+    ? input.given?.motivation !== motivation
+    : age > FORGET_STEP_DAYS;
+  const given = isOutdated ? null : input.given;
+  const isKept = given !== null && isRecent;
   const step = isKept
     ? given
-    : giveStep(chooseStep(signals, motivation, given?.dimension), rows, today);
-  const enjoyed = motivation && ENJOYS[motivation].signal;
+    : giveStep(
+        chooseStep(practised, motivation, given?.dimension, possible),
+        rows,
+        today,
+      );
   return {
     status: "ready",
-    days: Math.min(WINDOW_DAYS, daysBetween(firstDay ?? start, today) + 1),
+    days,
     signals,
     before: comparable ? before : null,
-    doesWhatTheyEnjoy: enjoyed && signals[enjoyed] >= REGULAR[enjoyed],
+    doesWhatTheyEnjoy: motivation && practised(ENJOYS[motivation].signal) >= 1,
     step,
-    progress:
-      given && age <= FORGET_STEP_DAYS
-        ? {
-            step: given,
-            signal: stepSignal(given),
-            count: countSince(given, input.rows),
-          }
-        : null,
+    progress: given
+      ? {
+          step: given,
+          signal: stepSignal(given),
+          count: countSince(given, input.rows),
+        }
+      : null,
     isStepNew: !isKept,
     veryActive: signals.activeDays >= VERY_ACTIVE_DAYS,
   };

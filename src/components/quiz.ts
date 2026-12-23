@@ -145,7 +145,11 @@ function waysField(lang: Lang, type: MotivationType): APIEmbedField {
  * Answers that point in no single direction get no label. The member may still
  * choose one for their quests, which says more than two answers out of six.
  */
-function mixedView(lang: Lang, answers: MotivationType[]): QuizView {
+function mixedView(
+  lang: Lang,
+  answers: MotivationType[],
+  saved: MotivationType | null,
+): QuizView {
   const { counts } = scoreQuiz(answers);
   const choices = MOTIVATION_TYPES.filter((type) => counts[type] >= 2);
   const embed = brandEmbed(
@@ -153,6 +157,14 @@ function mixedView(lang: Lang, answers: MotivationType[]): QuizView {
     [
       tQuiz(lang, "mixed_body"),
       countsLine(lang, counts),
+      ...(saved
+        ? [
+            tQuiz(lang, "mixed_saved", {
+              emoji: MOTIVATION_EMOJI[saved],
+              type: tQuiz(lang, `type_${saved}`),
+            }),
+          ]
+        : []),
       tQuiz(lang, "mixed_choose"),
     ].join("\n\n"),
   ).setFooter({ text: tQuiz(lang, "disclaimer") });
@@ -168,6 +180,7 @@ function mixedView(lang: Lang, answers: MotivationType[]): QuizView {
           ),
         ),
         button("start", tQuiz(lang, "retake")),
+        ...(saved ? [button("delete", tQuiz(lang, "delete"))] : []),
       ),
     ],
   };
@@ -344,7 +357,8 @@ export const quizComponents: ComponentHandler = {
       const { id, username } = interaction.user;
       const { preferred } = scoreQuiz(answers);
       if (!preferred) {
-        await interaction.update(mixedView(lang, answers));
+        const saved = await getMotivation(id);
+        await interaction.update(mixedView(lang, answers, saved));
         return;
       }
       const saved = await saveMotivation(id, username, preferred);

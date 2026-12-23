@@ -661,7 +661,12 @@ const FORGET_DAYS = 56;
 const LATER_STEPS = 2;
 
 export type Reading =
-  "early" | "better" | "worse" | "same" | "unclear" | "other_question";
+  | "early"
+  | "better"
+  | "worse"
+  | "same"
+  | "unclear"
+  | "other_question";
 
 export interface FollowUp {
   key: RuleKey;
@@ -781,7 +786,12 @@ export function planWeek(
   const isOptional = needed.length === 0;
   // A step stays for its turn until the figure is good, not only until it is
   // out of trouble: near a threshold it would come and go every week.
-  const optional = arePeopleWaiting ? [] : improvable(report);
+  // Unanswered people come first, but not halfway through a week.
+  const last = given.at(-1);
+  const isUnderway = last && age(last) < WEEK;
+  const optional = improvable(report).filter(
+    ({ key }) => !arePeopleWaiting || (isUnderway && key === last.key),
+  );
   const chosen = chooseStep(isOptional ? optional : needed, given, today);
   // The first value stays the one to compare with, also after an interruption.
   const kept = given.find(
@@ -806,7 +816,7 @@ export function planWeek(
             ...(current.question && { question: current.question }),
           }
         : null,
-    later: (isOptional && arePeopleWaiting ? improvable(report) : needed)
+    later: (isOptional && !chosen ? improvable(report) : needed)
       .filter(({ key }) => key !== chosen?.key)
       .slice(0, LATER_STEPS)
       .map(({ key }) => key),

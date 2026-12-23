@@ -15,7 +15,11 @@ export const THANKS_CATEGORIES = [
 export type ThanksCategory = (typeof THANKS_CATEGORIES)[number];
 
 export type ThanksRefusal =
-  "self" | "bot" | "not_member" | "same_person" | "daily_limit";
+  | "self"
+  | "bot"
+  | "not_member"
+  | "same_person"
+  | "daily_limit";
 
 export function isThanksCategory(value: unknown): value is ThanksCategory {
   return THANKS_CATEGORIES.includes(value as ThanksCategory);

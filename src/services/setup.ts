@@ -108,7 +108,12 @@ type ChannelSpec = (typeof CHANNEL_SPECS)[number];
 type RoleSpec = (typeof ROLE_SPECS)[number];
 
 export type SetupStatus =
-  "kept" | "linked" | "created" | "off" | "no_permission" | "failed";
+  | "kept"
+  | "linked"
+  | "created"
+  | "off"
+  | "no_permission"
+  | "failed";
 
 export type SetupResult = { status: SetupStatus; id: string | null } & (
   | {
@@ -120,7 +125,10 @@ export type SetupResult = { status: SetupStatus; id: string | null } & (
 );
 
 export type RoleProblem =
-  "no_permission" | "managed" | "too_high" | "dangerous";
+  | "no_permission"
+  | "managed"
+  | "too_high"
+  | "dangerous";
 
 const STAFF_PERMISSIONS = [
   PermissionFlagsBits.Administrator,

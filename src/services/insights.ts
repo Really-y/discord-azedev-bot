@@ -1,13 +1,19 @@
 import { generateText } from "./ai.js";
 import { db } from "./database.js";
 import { ensureUser } from "./points.js";
+import { whatIsPossible } from "./questFit.js";
 import {
   buildInsights,
   decodeStep,
   encodeStep,
   insightsFrom,
 } from "../domain/insights.js";
-import type { InsightsReport, Signal, Signals } from "../domain/insights.js";
+import type {
+  InsightsReport,
+  Possibilities,
+  Signal,
+  Signals,
+} from "../domain/insights.js";
 import { isMotivationType } from "../domain/motivation.js";
 import type { MotivationType } from "../domain/motivation.js";
 import type { Lang } from "../i18n/translate.js";
@@ -25,6 +31,7 @@ export type InsightsResult =
       access: "ok";
       report: InsightsReport;
       motivation: MotivationType | null;
+      possible: Possibilities;
     };
 
 export async function giveInsightsConsent(
@@ -47,19 +54,26 @@ export async function withdrawInsightsConsent(
   });
 }
 
-/** The member's own report. Reads activity only after consent. */
-export async function loadInsights(discordId: string): Promise<InsightsResult> {
+/**
+ * The member's own report. Reads activity only after consent. A new step is
+ * remembered only when the member is about to see it (`isShown`).
+ */
+export async function loadInsights(
+  discordId: string,
+  { isShown = false } = {},
+): Promise<InsightsResult> {
   const user = await db.user.findUnique({ where: { discordId } });
   if (user?.trackingOptOut) return { access: "opted_out" };
   if (!user?.insightsConsentAt) return { access: "no_consent" };
 
   const today = dayKey();
   const userId = user.id;
-  const [rows, first] = await Promise.all([
+  const [rows, first, possible] = await Promise.all([
     db.dailyActivity.findMany({
       where: { userId, day: { gte: insightsFrom(today) } },
     }),
     db.dailyActivity.aggregate({ where: { userId }, _min: { day: true } }),
+    whatIsPossible(userId, today),
   ]);
   const motivation = isMotivationType(user.motivationType)
     ? user.motivationType
@@ -70,15 +84,17 @@ export async function loadInsights(discordId: string): Promise<InsightsResult> {
     today,
     motivation,
     given: decodeStep(user.insightsStep),
+    possible,
   });
-  if (report.status === "ready" && report.isStepNew) {
+  // Without a new step the last one stays, so that it is not given again.
+  if (isShown && report.status === "ready" && report.isStepNew && report.step) {
     // Not when consent was withdrawn in the meantime.
     await db.user.updateMany({
       where: { id: userId, insightsConsentAt: { not: null } },
-      data: { insightsStep: report.step && encodeStep(report.step) },
+      data: { insightsStep: encodeStep(report.step) },
     });
   }
-  return { access: "ok", report, motivation };
+  return { access: "ok", report, motivation, possible };
 }
 
 /** In memory: after a restart the worst case is one early extra AI call. */

@@ -296,6 +296,10 @@ describe("the step for the week", () => {
     expect(planWeek(fair, [], TODAY).step).toMatchObject({ key: "stickiness", isOptional: true });
     expect(planWeek(fair, [], TODAY, true)).toMatchObject({ step: null, later: ["stickiness"], given: [] });
     expect(planWeek(problem("cooling"), [], TODAY, true).step?.key).toBe("cooling");
+    // Monday's step is not called off on Wednesday, but the next report is about the people.
+    const monday = (daysAgo: number): GivenStep[] => [{ key: "stickiness", value: 0.3, day: ago(daysAgo), isOptional: true }];
+    expect(planWeek(fair, monday(2), TODAY, true)).toMatchObject({ step: { key: "stickiness" }, later: [] });
+    expect(planWeek(fair, monday(7), TODAY, true).step).toBeNull();
   });
 
   it("does not go back and forth when a figure hovers at its threshold", () => {
@@ -490,6 +494,9 @@ describe("the report as text", () => {
     expect(busy.description).toContain("**Answer the messages that are waiting**");
     // A few days with one good figure prove nothing.
     expect(render("en", view({ ...excellent, historyDays: 6 }))[0].description).toContain("not enough data to judge yet");
+    const places = { welcome: "11", community: "22", daily: "", greeters: "44" };
+    const [noQuestion] = render("en", view(build({ dataStart: ago(5) }), [], { places }));
+    expect(noQuestion.description).not.toContain("daily question");
     const [unknown] = render("en", view(build({ dataStart: ago(5) })));
     expect(unknown.title).toBe("🧭 This week's step");
     expect(unknown.description).toContain("not enough data to judge yet");

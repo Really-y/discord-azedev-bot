@@ -135,7 +135,11 @@ export async function closeWaiting(
   }
   if (!repliedMessage) {
     // A greeting by name is for that newcomer only.
-    if (named.length === 0) {
+    const people = await db.user.findMany({
+      where: { discordId: { in: named } },
+      select: { joinedAt: true, firstMessageAt: true },
+    });
+    if (!people.some((person) => isNewcomer(person))) {
       closed.push({ messageId: { in: await noteGreeting(message) } });
     }
     // Two people asking one after the other are not answering each other.
@@ -182,6 +186,13 @@ function canAnswer(member: GuildMember, channelId: string): boolean {
     ]);
 }
 
+export interface OpenMessage extends WaitingEntry {
+  /** Whether it is from a newcomer. */
+  isNewcomer: boolean;
+  /** Topics of the message that the reading member offered to help with. */
+  shared: HelpTopic[];
+}
+
 /**
  * Messages this member could answer: from newcomers first, then those on a
  * topic they offered to help with (`shared`). Each member gets a
@@ -189,7 +200,8 @@ function canAnswer(member: GuildMember, channelId: string): boolean {
  */
 export async function findWaiting(
   member: GuildMember,
-): Promise<(WaitingEntry & { shared: HelpTopic[] })[]> {
+  suits: (entry: OpenMessage) => boolean = () => true,
+): Promise<OpenMessage[]> {
   const [entries, own] = await Promise.all([
     listWaiting(MIN_WAIT_MS, member.id),
     db.user.findUnique({
@@ -198,18 +210,20 @@ export async function findWaiting(
     }),
   ]);
   const known = parseTopics(own?.helpTopics ?? null);
-  const rank = ({ user, shared }: WaitingRow & { shared: HelpTopic[] }) =>
-    isNewcomer(user) ? 0 : shared.length > 0 ? 1 : 2;
-  const order = ({ messageId }: WaitingRow) =>
+  const rank = ({ isNewcomer, shared }: OpenMessage) =>
+    isNewcomer ? 0 : shared.length > 0 ? 1 : 2;
+  const order = ({ messageId }: OpenMessage) =>
     hashSeed(`${member.id}:${messageId}`);
   return entries
     .filter(({ channelId }) => canAnswer(member, channelId))
     .map((entry) => ({
       ...entry,
+      isNewcomer: isNewcomer(entry.user),
       shared: parseTopics(entry.topics).filter((topic) =>
         known.includes(topic),
       ),
     }))
+    .filter(suits)
     .sort((a, b) => rank(a) - rank(b) || order(a) - order(b))
     .slice(0, MAX_LINKS);
 }

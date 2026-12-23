@@ -1,4 +1,8 @@
-import { EmbedBuilder, type ColorResolvable } from "discord.js";
+import {
+  type APIEmbedField,
+  EmbedBuilder,
+  type ColorResolvable,
+} from "discord.js";
 
 const BRAND_COLOR: ColorResolvable = 0x57f287;
 const ERROR_COLOR: ColorResolvable = 0xed4245;
@@ -48,4 +52,24 @@ export function brandEmbed(title: string, description?: string): EmbedBuilder {
   const embed = baseEmbed(BRAND_COLOR).setTitle(title);
   if (description) embed.setDescription(description);
   return embed;
+}
+
+const MAX_FIELD_LENGTH = 1024;
+
+/** One field, or as many as it takes: Discord refuses a field that is too long. */
+export function listFields(
+  name: string,
+  items: readonly string[],
+): APIEmbedField[] {
+  const fields: APIEmbedField[] = [];
+  for (const item of items) {
+    const last = fields.at(-1);
+    if (last && last.value.length + 1 + item.length <= MAX_FIELD_LENGTH) {
+      last.value += `\n${item}`;
+    } else {
+      // The name of a field cannot be empty.
+      fields.push({ name: last ? "\u200b" : name, value: item });
+    }
+  }
+  return fields;
 }

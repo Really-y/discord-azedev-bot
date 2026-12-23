@@ -121,6 +121,12 @@ describe("/quiz", () => {
     expect((await userRow(userId))?.motivationType).toBe("connector");
     expect(buttons(chosen.last()).map((b) => b.custom_id)).toEqual(["quiz:start", "quiz:delete"]);
 
+    // Mixed answers do not touch what was saved before, and say so.
+    const again = await click("quiz:submit:hhccae", { userId });
+    expect(again.text()).toContain("Əvvəl saxladığın seçim qalır");
+    expect(buttons(again.last()).at(-1)?.custom_id).toBe("quiz:delete");
+    expect((await userRow(userId))?.motivationType).toBe("connector");
+
     const optedOut = fakeId();
     await db.user.create({ data: { discordId: optedOut, username: "", trackingOptOut: true } });
     expect((await click("quiz:pick:helper", { userId: optedOut })).text()).toContain("saxlanmadı");

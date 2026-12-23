@@ -351,6 +351,26 @@ describe("greeter alerts", () => {
     expect((await watchOf(second.id))!.repliedAt).toBeNull();
   });
 
+  it("is called off by a greeting in the thread, or one that names a member who can help", async () => {
+    const [inThread, inChannel] = [fakeUser(), fakeUser()];
+    const messageId = fakeId();
+    await firstMessage(inThread.id, new Date(), { channelId: channel.id, messageId });
+    await processMessage(fakeMessage({ channel: { ...fakeChannel(), id: messageId }, content: "Xoş gəldin!", mentions: [inThread] }) as never);
+    expect((await watchOf(inThread.id))!.repliedAt).not.toBeNull();
+
+    const waiting = { channelId: channel.id, messageId: fakeId() };
+    await firstMessage(inChannel.id, new Date(), waiting);
+    await addWaiting(inChannel.id, waiting);
+    advance(35 * MINUTE);
+    await runNewcomerAlerts(client);
+    const guide = fakeUser();
+    await db.user.create({ data: { discordId: guide.id, username: "", joinedAt: new Date("2024-01-01") } });
+    const greeting = fakeMessage({ channel, content: "Xoş gəldin! Kanalları sənə o göstərər", mentions: [guide] });
+    greeting.member.roles.cache.add(GREETERS);
+    await processMessage(greeting as never);
+    expect((await watchOf(inChannel.id))!.repliedAt).not.toBeNull();
+  });
+
   it("is over once the newcomer gets any reply, also for the helpers", async () => {
     const newcomer = fakeUser();
     const messageId = fakeId();

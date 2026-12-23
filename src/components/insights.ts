@@ -30,6 +30,7 @@ import {
 import type { InsightsResult, ReadyReport } from "../services/insights.js";
 import { getLang } from "../services/settings.js";
 import { findWaiting } from "../services/waitingMessages.js";
+import type { OpenMessage } from "../services/waitingMessages.js";
 import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { messageUrl } from "../utils/text.js";
@@ -217,6 +218,12 @@ interface Surroundings {
   liveliest: number | null;
 }
 
+/** Which waiting messages are what the step is about. */
+const SUITS: Record<string, (entry: OpenMessage) => boolean> = {
+  contribution_helper: (entry) => entry.isNewcomer,
+  curiosity_helper: (entry) => entry.shared.length === 0,
+};
+
 /**
  * Something real to start with. Where to write is the hard part of "write a
  * reply", so the step comes with a message that waits for one, or with the
@@ -226,6 +233,7 @@ async function findTarget(
   interaction: BaseInteraction,
   lang: Lang,
   signal: StepSignal,
+  suits?: (entry: OpenMessage) => boolean,
 ): Promise<Target | null> {
   if (signal === "questsCompleted") return null;
   const question = await getUnanswered(interaction.user.id);
@@ -233,15 +241,16 @@ async function findTarget(
     text: tInsights(lang, "target_question", { question: question.question }),
     questionId: question.id,
   };
-  if (signal === "dailyAnswers" && asQuestion) return asQuestion;
-  if (!interaction.inCachedGuild()) return asQuestion;
-  const [waiting] = await findWaiting(interaction.member);
-  if (!waiting) return asQuestion;
+  if (signal === "dailyAnswers") return asQuestion;
+  const inGuild = interaction.inCachedGuild() ? interaction : null;
+  const [waiting] = inGuild ? await findWaiting(inGuild.member, suits) : [];
+  // Another message would not be what the step asks for.
+  if (!inGuild || !waiting) return suits ? null : asQuestion;
   const { channelId, messageId } = waiting;
   return {
     text: tInsights(lang, "target_waiting", {
       channel: channelId,
-      url: messageUrl(interaction.guildId, channelId, messageId),
+      url: messageUrl(inGuild.guildId, channelId, messageId),
     }),
   };
 }
@@ -262,10 +271,14 @@ const SELF_DIRECTED: readonly string[] = [
 async function lookAround(
   interaction: BaseInteraction,
   lang: Lang,
-  { report, motivation }: Extract<InsightsResult, { access: "ok" }>,
+  { report, motivation, possible }: Extract<InsightsResult, { access: "ok" }>,
 ): Promise<Surroundings> {
   if (report.status === "thin") {
-    const signal = motivation ? START_ASKS_FOR[motivation] : "dailyAnswers";
+    const signal = motivation
+      ? START_ASKS_FOR[motivation]
+      : possible.hasDailyQuestion
+        ? "dailyAnswers"
+        : null;
     return {
       target: signal && (await findTarget(interaction, lang, signal)),
       liveliest: null,
@@ -278,7 +291,9 @@ async function lookAround(
   const [target, health] = await Promise.all([
     isOwnChoice
       ? null
-      : findTarget(interaction, lang, step ? stepSignal(step) : "replies"),
+      : step
+        ? findTarget(interaction, lang, stepSignal(step), SUITS[stepName(step)])
+        : findTarget(interaction, lang, "replies"),
     loadCommunityHealth(),
   ]);
   return { target, liveliest: health?.report.bestHour ?? null };
@@ -290,7 +305,7 @@ export async function showInsights(
 ): Promise<InsightsView> {
   const [lang, result] = await Promise.all([
     getLang(),
-    loadInsights(interaction.user.id),
+    loadInsights(interaction.user.id, { isShown: true }),
   ]);
   if (result.access === "no_consent") return consentView(lang);
   if (result.access === "opted_out") {
@@ -317,7 +332,11 @@ export async function showInsights(
     ? questionButtons(target.questionId, lang, false).components
     : [];
   if (report.status === "thin") {
-    const start = motivation ? (`start_${motivation}` as const) : "start";
+    const start = motivation
+      ? (`start_${motivation}` as const)
+      : result.possible.hasDailyQuestion
+        ? "start"
+        : "start_no_question";
     const embed = infoEmbed(
       tInsights(lang, "thin_title"),
       tInsights(lang, "thin_body", {

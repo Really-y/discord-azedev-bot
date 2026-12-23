@@ -41,7 +41,7 @@ const az = {
 
   enjoy_title: "🧭 Nəyi seçmisən, nə edirsən",
   enjoy_helper:
-    "`/quiz` ilə kömək etməyi seçmisən. Burada yazdığın cavab: **{replies}**, o cümlədən yeni üzvlərə: **{newcomerReplies}**.",
+    "`/quiz` ilə kömək etməyi seçmisən. Burada yazdığın cavab: **{replies}**, yeni üzvlərə cavab: **{newcomerReplies}**.",
   enjoy_connector:
     "`/quiz` ilə insanlarla söhbəti seçmisən. Burada yazdığın cavab: **{replies}**, səsli kanalda keçirdiyin dəqiqə: **{voiceMinutes}**.",
   enjoy_achiever:
@@ -123,6 +123,7 @@ const az = {
     "Bu həftə həll etdiyin bir problemi iki cümlə ilə yaz: nə işləmirdi və səbəb nə idi.",
 
   start: "Günün sualına bir cümlə ilə cavab ver. Başlamaq üçün bu bəs edir.",
+  start_no_question: "İndi nə üzərində işlədiyini bir cümlə ilə yaz.",
   start_helper: "Bir kanal aç, cavabsız qalan bir suala qısa cavab yaz.",
   start_connector: "Özünü bir cümlə ilə təqdim et və başqasına bir sual ver.",
   start_achiever: "Bu gün yalnız bir tapşırığı bitir, ən asanını seç.",
@@ -182,7 +183,7 @@ const en: Record<keyof typeof az, string> = {
 
   enjoy_title: "🧭 What you chose and what you do",
   enjoy_helper:
-    "With `/quiz` you chose helping. Replies you wrote here: **{replies}**, of those to newcomers: **{newcomerReplies}**.",
+    "With `/quiz` you chose helping. Replies you wrote here: **{replies}**, replies to newcomers: **{newcomerReplies}**.",
   enjoy_connector:
     "With `/quiz` you chose talking with people. Replies you wrote here: **{replies}**, minutes in voice: **{voiceMinutes}**.",
   enjoy_achiever:
@@ -264,6 +265,7 @@ const en: Record<keyof typeof az, string> = {
     "This week, describe a problem you solved in two sentences: what did not work, and why.",
 
   start: "Answer the daily question in one sentence. That is enough to start.",
+  start_no_question: "Write in one sentence what you are working on now.",
   start_helper:
     "Open a channel and write a short reply to an unanswered question.",
   start_connector:

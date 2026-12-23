@@ -340,7 +340,8 @@ function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
   }
   if (!canJudge(report) || report.historyDays < MIN_HISTORY_DAYS) {
     // Nothing is measured, so nothing is remembered or followed up either.
-    const { title, how } = stepLines(lang, view, "daily_question", 1);
+    const first = view.places.daily ? "daily_question" : "stickiness";
+    const { title, how } = stepLines(lang, view, first, 1);
     return brandEmbed(
       tHealth(lang, "step_title"),
       [tHealth(lang, "unknown_body"), "", title, ...how].join("\n"),

@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { Message } from "discord.js";
 import { db } from "./database.js";
 import { ensureUser } from "./points.js";
@@ -186,8 +187,7 @@ export async function noteReplyTo(targetId: string): Promise<boolean> {
 }
 
 async function markReplied(
-  where:
-    { user: { discordId: string }; channelId?: string } | { userId: string },
+  where: Prisma.NewcomerWatchWhereInput,
   repliedAt: Date,
 ): Promise<void> {
   await db.newcomerWatch.updateMany({
@@ -201,7 +201,11 @@ export async function recordReply(
   discordId: string,
   channelId?: string,
 ): Promise<void> {
-  await markReplied({ user: { discordId }, channelId }, new Date());
+  // A thread has the ID of the message it was started from.
+  const where = channelId
+    ? { OR: [{ channelId }, { messageId: channelId }] }
+    : {};
+  await markReplied({ user: { discordId }, ...where }, new Date());
 }
 
 export type IntroStatus = "available" | "already_posted" | "opted_out";
