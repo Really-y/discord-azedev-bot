@@ -157,7 +157,7 @@ describe("messages waiting for an answer", () => {
     expect(await show()).not.toContain("Cavab gözləyənlər");
     advance(HOUR);
     const shown = await show();
-    expect(shown).toContain(`https://discord.com/channels/${guild.id}/${channel.id}/${asked.id} · <t:`);
+    expect(shown).toContain(`<#${channel.id}> · [mesaja bax](https://discord.com/channels/${guild.id}/${channel.id}/${asked.id}) · <t:`);
     expect(shown).not.toContain(secret.id);
     expect(await show(author)).not.toContain(asked.id);
 

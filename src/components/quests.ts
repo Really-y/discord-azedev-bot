@@ -67,10 +67,13 @@ async function waitingLines(
   if (!interaction.inCachedGuild()) return [];
   const waiting = await findWaitingMessages(interaction.member);
   if (waiting.length === 0) return [];
-  const links = waiting.map(({ channelId, messageId, createdAt }) => {
-    const url = messageUrl(interaction.guildId, channelId, messageId);
-    return `${url} · ${time(createdAt, TimestampStyles.RelativeTime)}`;
-  });
+  const links = waiting.map(({ channelId, messageId, createdAt }) =>
+    tQuestsUi(lang, "waiting_line", {
+      channel: channelId,
+      url: messageUrl(interaction.guildId, channelId, messageId),
+      when: time(createdAt, TimestampStyles.RelativeTime),
+    }),
+  );
   return [[tQuestsUi(lang, "waiting"), ...links].join("\n")];
 }
 
