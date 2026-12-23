@@ -311,7 +311,7 @@ export async function getAchievementStats(
     ACTIVITY_METRICS.map((metric) => [metric, true]),
   ) as Record<(typeof ACTIVITY_METRICS)[number], true>;
   const [user, totals, coffeeChats] = await Promise.all([
-    db.user.findUniqueOrThrow({ where: { id: userId } }),
+    db.user.findUnique({ where: { id: userId } }),
     db.dailyActivity.aggregate({ where: { userId }, _sum: sumSelect }),
     db.coffeePair.count({
       where: {
@@ -326,8 +326,9 @@ export async function getAchievementStats(
   }
   return {
     totals: counts,
-    longestStreak: user.longestStreak,
-    level: user.level,
+    // They may have deleted their data a moment ago.
+    longestStreak: user?.longestStreak ?? 0,
+    level: user?.level ?? 1,
     coffeeChats,
   };
 }
