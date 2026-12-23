@@ -306,6 +306,13 @@ export class MockDiscord {
     }, admin);
   }
 
+  select(userId: string, channelId: string, source: any, customId: string, values: string[]) {
+    return this.interact(userId, channelId, {
+      type: 3, message: { ...this.baseMessage(channelId), ...source },
+      data: { custom_id: customId, component_type: 3, values },
+    }, false);
+  }
+
   submit(userId: string, channelId: string, source: any, modal: any, values: Record<string, string>) {
     const inputs = modal.components.flatMap((row: any) => row.components ?? [row.component]);
     for (const input of inputs) {
@@ -458,7 +465,8 @@ const ok = (body: unknown) => ({ status: 200, body });
 export const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function buttonsOf(source: any): any[] {
-  return (source?.components ?? []).flatMap((row: any) => row.components ?? []);
+  return (source?.components ?? []).flatMap((row: any) => row.components ?? [])
+    .filter((component: any) => component.type === 2);
 }
 
 /** Uploads arrive as multipart with the JSON in a payload_json part. */
@@ -495,10 +503,20 @@ function messageProblem(body: any, isEdit = false): string | null {
   const ids = new Set<string>();
   for (const row of rows) {
     if (!row.components?.length || row.components.length > 5) return "action row must have 1-5 components";
-    for (const { custom_id: id, url, label, emoji } of row.components) {
+    if (row.components.some(({ type }: any) => type === 3) && row.components.length > 1) return "a select needs its own row";
+    for (const { type, custom_id: id, url, label, emoji, ...select } of row.components) {
       if (!url && (!id || id.length > 100)) return "bad custom_id";
       if (id && ids.has(id)) return `duplicate custom_id ${id}`;
       if (id) ids.add(id);
+      if (type === 3) {
+        const { options = [], min_values: min = 1, max_values: max = 1, placeholder = "" } = select;
+        if (options.length < 1 || options.length > 25) return "select must have 1-25 options";
+        if (min > max || max > options.length) return "bad select limits";
+        if (placeholder.length > 150) return "select placeholder too long";
+        if (options.some((o: any) => !o.label || o.label.length > 100)) return "bad select option";
+        if (options.filter((o: any) => o.default).length > max) return "too many default options";
+        continue;
+      }
       if ((label?.length ?? 0) > 80) return "button label too long";
       if (!label && !emoji) return "button without label";
     }

@@ -1,4 +1,9 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+} from "discord.js";
 import type { EmbedBuilder } from "discord.js";
 import { MOTIVATION_TYPES } from "../domain/motivation.js";
 import type { MotivationType } from "../domain/motivation.js";
@@ -176,7 +181,10 @@ async function replyStale(
   interaction: ComponentInteraction,
   lang: Lang,
 ): Promise<void> {
-  await interaction.reply({ content: tQuiz(lang, "stale"), ephemeral: true });
+  await interaction.reply({
+    content: tQuiz(lang, "stale"),
+    flags: MessageFlags.Ephemeral,
+  });
 }
 
 async function shareResult(
@@ -194,7 +202,7 @@ async function shareResult(
   if (!claimShare(discordId, resultKey)) {
     await interaction.reply({
       content: tQuiz(lang, "already_shared"),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     return;
   }
@@ -205,7 +213,7 @@ async function shareResult(
     releaseShare(discordId);
     await interaction.followUp({
       content: tQuiz(lang, "share_failed"),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     return;
   }

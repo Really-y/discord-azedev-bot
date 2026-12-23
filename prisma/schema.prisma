@@ -41,6 +41,10 @@ model User {
   motivationType    String?
   motivationAt      DateTime?
 
+  /// Topics the member offered to help with, as "backend,design".
+  helpTopics  String?
+  helpAskedAt DateTime?
+
   // Re-engagement DM throttling
   lastReminderAt DateTime?
   reminderCount  Int       @default(0)
@@ -222,11 +226,15 @@ model MemberPost {
 /// that /quests can point to it. Holds no text, and is deleted once someone
 /// writes in the channel or after a week.
 model WaitingMessage {
-  messageId String   @id
+  messageId String    @id
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   channelId String
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+  /// What it seems to be about, as "backend,design".
+  topics    String?
+  /// Set once members who offered to help were asked.
+  askedAt   DateTime?
 
   @@index([channelId])
 }

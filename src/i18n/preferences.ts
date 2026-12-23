@@ -18,6 +18,12 @@ const az = {
   celebrate_off: "**Bağlıdır.** Uğurların haqqında kanalda heç nə yazılmır.",
   insights_name: "🧭 Fəaliyyət icmalı",
   insights_on: "**Razılıq vermisən.** İcmalı yalnız sən görürsən.",
+  topics_name: "🙋 Kömək mövzuları",
+  topics_on:
+    "{topics}\nBu mövzuda sual bir saat cavabsız qalsa, bot səni həmin kanalda çağıra bilər: gündə ən çoxu bir dəfə.",
+  topics_off:
+    "Seçilməyib. Bildiyin mövzuları aşağıdan seçsən, orada cavabsız qalan sual olanda bot səni çağıracaq: gündə ən çoxu bir dəfə.",
+  topics_placeholder: "Hansı mövzularda kömək edə bilərsən?",
   dm_enable: "Xatırlatmanı aç",
   dm_disable: "Xatırlatmanı bağla",
   coffee_enable: "Coffee Roulette-ə qoşul",
@@ -50,6 +56,12 @@ const en: Record<keyof typeof az, string> = {
     "**Off.** Nothing is posted in the channel about your progress.",
   insights_name: "🧭 Activity summary",
   insights_on: "**You gave consent.** Only you can see the summary.",
+  topics_name: "🙋 Topics you help with",
+  topics_on:
+    "{topics}\nWhen a question on one of these goes unanswered for an hour, the bot may mention you in that channel, once a day at most.",
+  topics_off:
+    "None. Pick the topics you know below, and the bot will mention you when a question on them goes unanswered, once a day at most.",
+  topics_placeholder: "Which topics can you help with?",
   dm_enable: "Turn reminders on",
   dm_disable: "Turn reminders off",
   coffee_enable: "Join Coffee Roulette",

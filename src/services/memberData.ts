@@ -9,6 +9,7 @@ export interface Preferences {
   dmOptIn: boolean;
   coffeeOptIn: boolean;
   levelUpNotices: boolean;
+  helpTopics: string | null;
   insightsConsentAt: Date | null;
 }
 
@@ -17,6 +18,7 @@ const PREFERENCE_COLUMNS = {
   dmOptIn: true,
   coffeeOptIn: true,
   levelUpNotices: true,
+  helpTopics: true,
   insightsConsentAt: true,
 } as const;
 
@@ -26,6 +28,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   dmOptIn: false,
   coffeeOptIn: false,
   levelUpNotices: true,
+  helpTopics: null,
   insightsConsentAt: null,
 };
 
@@ -41,7 +44,10 @@ export async function getPreferences(discordId: string): Promise<Preferences> {
 export function updatePreferences(
   member: { discordId: string; username: string },
   change: Partial<
-    Pick<Preferences, "dmOptIn" | "coffeeOptIn" | "levelUpNotices">
+    Pick<
+      Preferences,
+      "dmOptIn" | "coffeeOptIn" | "levelUpNotices" | "helpTopics"
+    >
   > & { insightsConsentAt?: null },
 ): Promise<Preferences> {
   const { discordId, username } = member;

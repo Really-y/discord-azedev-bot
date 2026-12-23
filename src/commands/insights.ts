@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from "discord.js";
+import { SlashCommandBuilder, MessageFlags } from "discord.js";
 import { insightsView } from "../components/insights.js";
 import { loadInsights } from "../services/insights.js";
 import { getLang } from "../services/settings.js";
@@ -15,6 +15,9 @@ export const insightsCommand: SlashCommand = {
       getLang(),
       loadInsights(interaction.user.id),
     ]);
-    await interaction.reply({ ...insightsView(lang, result), ephemeral: true });
+    await interaction.reply({
+      ...insightsView(lang, result),
+      flags: MessageFlags.Ephemeral,
+    });
   },
 };

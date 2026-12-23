@@ -11,6 +11,7 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 | **Yeni üzvün qarşılanması** | Tək bir asan sual və “Özünü təqdim et” düyməsi. İlk mesajına 20 dəqiqə cavab verən olmasa, “Greeter” rolu xəbərdar edilir. Təqdimatına kimsə cavab yazanda yeni üzvə bildiriş gedir | Üzv qoşulanda |
 | **Günün sualı** | AI-nin yazdığı sual (AI işləməsə, hazır suallardan biri), cavablar üçün ayrıca mövzu (thread). Heç kim cavab yazmasa, sual daha bir gün açıq qalır | Hər gün 10:00 (dəyişmək üçün: `/ayar daily-hour`) |
 | **Gündəlik tapşırıqlar** | 3 kiçik tapşırıq. Yeni üzvə asanları düşür, serverdə mümkün olmayan tapşırıq verilmir. `/quests` həm də cavab gözləyən real mesajların linkini göstərir | Hər gün |
+| **Suala kömək** | Üzv `/preferences`-də bildiyi mövzuları seçir (backend, dizayn, karyera...). O mövzuda sual bir saat cavabsız qalsa, bot iki nəfəri həmin kanala çağırır: hər kəsi gündə ən çoxu bir dəfə | 09:00–22:00 |
 | **Seriya** | Ardıcıl aktiv həftələr. Həftədə bir gün yazmaq bəsdir, bir həftə buraxanda seriya itmir | Hər həftə |
 | **Birgə hədəf** | Adi həftədən bir az aşağı, yəni çatmaq mümkün olan hədəf; töhfə verən hər kəsə eyni mükafat | Bazar ertəsi 10:30 |
 | **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Çərşənbə axşamı 12:00 – cümə axşamı 12:00 |
@@ -97,7 +98,7 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 
 - Mesajların mətni saxlanmır, loga yazılmır və AI-yə göndərilmir. AI-yə ad və ID də getmir.
 - Kimin kimə yazdığı saxlanmır, yalnız günlük saylar saxlanır.
-- Cavab gözləyən mesajın mətni yox, yalnız linki qeyd olunur: kimsə yazana qədər, ən çoxu 7 gün.
+- Cavab gözləyən mesajın mətni yox, yalnız linki və ümumi mövzusu (məsələn, “backend”) qeyd olunur: kimsə yazana qədər, ən çoxu 7 gün.
 - Fərdi icmalı yalnız üzvün özü görür. Adminə 5 nəfərdən kiçik qruplar göstərilmir.
 - Həftəlik sorğu bağlananda səsləri üzvlərlə əlaqələndirən açar silinir.
 - `/mydata delete` hər şeyi silir və bot həmin üzvü bir daha qeyd etmir. Silinənlərin izi hər gecə 04:20-də baza faylından da təmizlənir. Öz ehtiyat nüsxələrini (backup) köhnələndə özün sil.

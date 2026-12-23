@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { Harness } from "./harness.js";
 import { buttonsOf, snowflake } from "./mockDiscord.js";
+import type { MockMessage } from "./mockDiscord.js";
 import { addDays, dayKey, weekStart } from "../../src/utils/time.js";
 
 /** A week of scheduled jobs, with the bot's clock moved from one to the next. */
 const harness = new Harness();
 const { db, discord } = harness;
 const general = discord.addChannel("general");
+const quiet = discord.addChannel("suallar");
 const voice = discord.addChannel("voice", { type: 2, bitrate: 64_000, user_limit: 0 });
 const ADMIN = snowflake(Date.now() - 1e9);
 const MEMBERS = Array.from({ length: 7 }, (_, i) => snowflake(Date.now() - 9e8 + i * 1e6));
@@ -65,6 +67,23 @@ it("everyone talks, votes and spends time in voice", async () => {
   expect(spoken.map((row) => [row.user.discordId, row.voiceMinutes]).sort()).toEqual(
     [[first, 5], [second, 5]].sort(),
   );
+});
+
+it("passes an unanswered question on to a member who offered to help", async () => {
+  const panel = await discord.command(first, general.id, "preferences");
+  await discord.select(first, general.id, panel.body, "prefs:topics", ["devops"]);
+  const question = discord.say(second, quiet.id, "Docker konteyneri niyə dərhal bağlanır?") as MockMessage;
+  await harness.until("question", () => db.waitingMessage.findFirst({ where: { topics: { contains: "devops" } } }));
+  await db.waitingMessage.updateMany({ data: { createdAt: at(1, "14:03") } });
+  for (const time of ["16:03", "16:04"]) {
+    await harness.run(at(1, time), "services/helpers.js", "askAboutWaitingQuestions");
+  }
+  const asked = harness.posts(quiet.id).filter((m) => m.author.id !== second);
+  expect(asked).toHaveLength(1);
+  expect(asked[0].content).toContain(`<@${first}>`);
+  expect(asked[0].message_reference?.message_id).toBe(question.id);
+  const opened = await discord.press(second, quiet.id, asked[0], "prefs:open");
+  expect(opened.ephemeral).toBe(true);
 });
 
 it("Thursday: closes the pulse with the average and no names", async () => {

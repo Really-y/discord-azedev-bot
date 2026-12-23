@@ -1,6 +1,8 @@
 import { ChannelType, PermissionFlagsBits } from "discord.js";
 import type { GuildMember, Message } from "discord.js";
 import { db } from "./database.js";
+import { joinTopics } from "../domain/helpTopics.js";
+import type { HelpTopic } from "../domain/helpTopics.js";
 import { looksLikeQuestion } from "../domain/messageQuality.js";
 import { NEWCOMER_DAYS } from "../utils/constants.js";
 
@@ -20,18 +22,26 @@ export interface WaitingEntry {
 /** Lists a message as waiting. Does nothing for members who opted out. */
 export async function addWaiting(
   discordId: string,
-  message: Pick<WaitingEntry, "channelId" | "messageId">,
+  message: Pick<WaitingEntry, "channelId" | "messageId"> & {
+    topics?: HelpTopic[];
+  },
 ): Promise<void> {
   const user = await db.user.findFirst({
     where: { discordId, trackingOptOut: false },
     select: { id: true },
   });
   if (!user) return;
-  const { channelId, messageId } = message;
+  const { channelId, messageId, topics = [] } = message;
   await db.waitingMessage.upsert({
     where: { messageId },
     update: {},
-    create: { messageId, channelId, userId: user.id, createdAt: new Date() },
+    create: {
+      messageId,
+      channelId,
+      userId: user.id,
+      createdAt: new Date(),
+      topics: joinTopics(topics),
+    },
   });
 }
 

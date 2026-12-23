@@ -9,7 +9,7 @@ export const preferencesCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("preferences")
     .setDescription(
-      "Xatırlatma, Coffee Roulette və təbrik seçimlərin / Your preferences",
+      "Xatırlatma, Coffee Roulette, təbrik və kömək seçimlərin / Your preferences",
     ),
   async execute(interaction: ChatInputCommandInteraction): Promise<void> {
     const preferences = await getPreferences(interaction.user.id);

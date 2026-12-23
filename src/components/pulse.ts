@@ -1,4 +1,9 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+} from "discord.js";
 import type { EmbedBuilder } from "discord.js";
 import { progressBar } from "../domain/bars.js";
 import { PULSE_SCORES, comparePulse } from "../domain/pulse.js";
@@ -101,7 +106,7 @@ export const pulseComponents: ComponentHandler = {
         outcome === "ok"
           ? tPulse(lang, "voted", { score: score ?? "" })
           : tPulse(lang, "closed_vote"),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   },
 };

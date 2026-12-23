@@ -12,6 +12,7 @@ const az = {
   join: "💬 Qoşulmaq",
   join_value: [
     "`/thanks` kömək edənə təşəkkür (mesajına cavab olaraq `!təşəkkür` də olar)",
+    "🙋 Bildiyin mövzunu seç, cavabsız suallar sənə çatsın: `/preferences`",
     "`/goal` həftənin birgə hədəfi",
     "`/shop` AzC xallarını xərcləmək",
     "☕ Coffee Roulette qoşulanları hər həftə bir üzvlə tanış edir: `/preferences`",
@@ -25,7 +26,7 @@ const az = {
   ].join("\n"),
   privacy: "🔒 Məxfilik",
   privacy_value: [
-    "`/preferences` xatırlatma, Coffee Roulette və təbrik seçimlərin",
+    "`/preferences` xatırlatma, Coffee Roulette, təbrik və kömək seçimlərin",
     "`/mydata` məlumatını yükləmək (export), silmək (delete), fəaliyyətinin qeydini yenidən açmaq (resume)",
     "Bot sənin mesajlarının mətnini saxlamır.",
   ].join("\n"),
@@ -50,6 +51,7 @@ const en: Record<keyof typeof az, string> = {
   join: "💬 Take part",
   join_value: [
     "`/thanks` thank someone who helped (or reply to their message with `!thanks`)",
+    "🙋 Pick topics you know and unanswered questions will reach you: `/preferences`",
     "`/goal` this week's shared goal",
     "`/shop` spend your AzC points",
     "☕ Coffee Roulette introduces those who join to another member every week: `/preferences`",
@@ -63,7 +65,7 @@ const en: Record<keyof typeof az, string> = {
   ].join("\n"),
   privacy: "🔒 Privacy",
   privacy_value: [
-    "`/preferences` choose reminders, Coffee Roulette and celebrations",
+    "`/preferences` choose reminders, Coffee Roulette, celebrations and help topics",
     "`/mydata` download (export), delete, or start recording again (resume)",
     "The bot doesn't store the text of your messages.",
   ].join("\n"),

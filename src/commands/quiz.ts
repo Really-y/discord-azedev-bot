@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from "discord.js";
+import { SlashCommandBuilder, MessageFlags } from "discord.js";
 import { introView } from "../components/quiz.js";
 import { getMotivation } from "../services/quiz.js";
 import { getLang } from "../services/settings.js";
@@ -15,6 +15,9 @@ export const quizCommand: SlashCommand = {
       getLang(),
       getMotivation(interaction.user.id),
     ]);
-    await interaction.reply({ ...introView(lang, saved), ephemeral: true });
+    await interaction.reply({
+      ...introView(lang, saved),
+      flags: MessageFlags.Ephemeral,
+    });
   },
 };

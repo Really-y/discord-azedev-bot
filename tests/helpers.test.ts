@@ -1,0 +1,176 @@
+import { PermissionsBitField } from "discord.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { preferencesComponents } from "../src/components/preferences.js";
+import { chooseHelpers, HELP_TOPICS, joinTopics, parseTopics, topicsOf } from "../src/domain/helpTopics.js";
+import { db } from "../src/services/database.js";
+import { askAboutWaitingQuestions } from "../src/services/helpers.js";
+import { processMessage } from "../src/services/messageActivity.js";
+import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
+import { fakeChannel, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
+
+const HOUR = 3_600_000;
+const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+beforeEach(async () => {
+  // 12:00 in Baku
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-08T08:00:00Z") });
+  await db.transaction.deleteMany();
+  await db.user.deleteMany();
+  await setSetting(SETTING_KEYS.language, "az");
+});
+afterEach(() => vi.useRealTimers());
+
+describe("topics", () => {
+  it("are recognised with endings and without diacritics", () => {
+    const cases: [string, string[]][] = [
+      ["Prisma ilə SQLite-ı kim işlədib?", ["data"]],
+      ["REACT-də bu xətanı necə düzəldim?", ["frontend"]],
+      ["React Native yoxsa Flutter?", ["mobile"]],
+      ["Müsahibəyə necə hazırlaşım?", ["career"]],
+      ["musahibeye nece hazirlasim?", ["career"]],
+      ["İOS üçün hansı alət yaxşıdır?", ["mobile"]],
+      ["Logonun rəngi necədir, dizaynda kim kömək edər?", ["design"]],
+      ["Sistem dizaynını haradan öyrənim?", []],
+      ["Docker-də API niyə açılmır?", ["backend", "devops"]],
+      ["İş tapşırığını nə vaxt verək?", []],
+      ["Bu gün hava necədir, kim gəlir?", []],
+      ["Baxın: https://github.com/x kim bilir?", []],
+      ["Said necədir, rapid cavab?", []],
+      ["C# öyrənmək üçün nə məsləhətdir?", ["backend"]],
+    ];
+    for (const [text, topics] of cases) expect(topicsOf(text), text).toEqual(topics);
+  });
+
+  it("are stored as a clean list", () => {
+    expect(joinTopics(["design", "ai", "unknown", "ai"])).toBe("ai,design");
+    expect(joinTopics([])).toBeNull();
+    expect(parseTopics(null)).toEqual([]);
+    expect(parseTopics("gone,ai")).toEqual(["ai"]);
+  });
+
+  it("give everyone a turn", () => {
+    const helper = (id: string, askedAt: Date | null, topics = ["ai" as const]) => ({ id, askedAt, topics });
+    const helpers = [
+      helper("late", new Date(9)), helper("early", new Date(5)), helper("never", null),
+      { id: "other", askedAt: null, topics: ["design" as const] },
+    ];
+    expect(chooseHelpers(["ai", "data"], helpers).map(({ id }) => id)).toEqual(["never", "early"]);
+  });
+});
+
+describe("asking for help", () => {
+  const QUESTION = "Postgres-də indeksi necə seçirsiniz?";
+
+  function setup() {
+    const channel = fakeChannel();
+    const members = new Map<string, unknown>();
+    (channel as any).guild = { members: { cache: members } };
+    const client = { channels: { fetch: async () => channel } };
+    const run = () => askAboutWaitingQuestions(client as never);
+    const helper = async (helpTopics: string | null, data = {}) => {
+      const { id } = fakeUser();
+      members.set(id, { id });
+      await db.user.create({ data: { discordId: id, username: "", helpTopics, lastActive: new Date(), ...data } });
+      return id;
+    };
+    const ask = async (content = QUESTION) => {
+      const message = fakeMessage({ channel, content });
+      await processMessage(message as never);
+      return message;
+    };
+    return { channel, members, run, helper, ask };
+  }
+
+  it("mentions two members who chose the topic, once, after an hour", async () => {
+    const { channel, run, helper, ask } = setup();
+    const ids = [await helper("data"), await helper("ai,data"), await helper("data")];
+    await helper("design");
+    const { id } = await ask();
+    await run();
+    expect(channel.sent).toHaveLength(0);
+    const send = vi.spyOn(channel, "send");
+    advance(HOUR);
+    await Promise.all([run(), run()]);
+    expect(channel.sent).toHaveLength(1);
+    const [sent] = channel.sent as any[];
+    expect(sent.allowedMentions.users).toHaveLength(2);
+    for (const user of sent.allowedMentions.users) expect(ids).toContain(user);
+    expect(sent.allowedMentions.repliedUser).toBe(false);
+    expect((send.mock.calls as any)[0][0].reply.messageReference).toBe(id);
+    expect(sent.content).toContain("Verilənlər bazası");
+    expect(sent.content).not.toMatch(/\{\w+\}/);
+
+    // The third one is still free today, and after that nobody is.
+    await ask("SQL-də join necə işləyir?");
+    await ask("Redis nə vaxt lazım olur?");
+    advance(HOUR);
+    await run();
+    expect(channel.sent).toHaveLength(2);
+    expect((channel.sent[1] as any).allowedMentions.users).toHaveLength(1);
+  });
+
+  it("leaves out whoever cannot or should not be asked", async () => {
+    const { channel, members, run, helper, ask } = setup();
+    await helper("data", { trackingOptOut: true });
+    await helper("data", { leftAt: new Date() });
+    await helper("data", { lastActive: new Date(Date.now() - 20 * 24 * HOUR) });
+    members.delete(await helper("data"));
+    const asked = await ask();
+    await db.user.updateMany({ where: { discordId: asked.author.id }, data: { helpTopics: "data" } });
+    advance(HOUR);
+    await run();
+    expect(channel.sent).toHaveLength(0);
+    // Nobody was free, so the question keeps its chance.
+    await helper("data");
+    channel.permissionsFor = () => new PermissionsBitField(0n);
+    await run();
+    expect(channel.sent).toHaveLength(0);
+    channel.permissionsFor = () => new PermissionsBitField(PermissionsBitField.All);
+    await run();
+    expect(channel.sent).toHaveLength(1);
+  });
+
+  it("stays quiet at night, about answered questions and about unknown topics", async () => {
+    const { channel, run, helper, ask } = setup();
+    await helper("data");
+    await ask("Bu gün kim gəlir görüşə?");
+    advance(HOUR);
+    await run();
+    await ask();
+    vi.setSystemTime(new Date("2026-07-08T19:00:00Z"));
+    await run();
+    expect(channel.sent).toHaveLength(0);
+    await processMessage(fakeMessage({ channel, content: "Sorğuna baxıb seç" }) as never);
+    vi.setSystemTime(new Date("2026-07-09T07:00:00Z"));
+    await run();
+    expect(channel.sent).toHaveLength(0);
+  });
+});
+
+describe("choosing topics", () => {
+  it("saves the selection, shows it and can be emptied", async () => {
+    const userId = fakeUser().id;
+    const choose = async (values: string[]) => {
+      const interaction = fakeInteraction({ userId, customId: "prefs:topics", values });
+      await preferencesComponents.execute(interaction as never, ["topics"]);
+      return interaction.last();
+    };
+    const shown = await choose(["design", "ai"]);
+    expect(shown.method).toBe("update");
+    expect(JSON.stringify(shown.embeds)).toContain("🤖 Süni intellekt, 🎨 Dizayn");
+    const menu = (shown.components as any[])[1].components[0];
+    expect(menu.options).toHaveLength(HELP_TOPICS.length);
+    expect(menu.options.filter((o: any) => o.default).map((o: any) => o.value)).toEqual(["ai", "design"]);
+    const saved = () => db.user.findUniqueOrThrow({ where: { discordId: userId } });
+    expect((await saved()).helpTopics).toBe("ai,design");
+    await choose([]);
+    expect((await saved()).helpTopics).toBeNull();
+  });
+
+  it("opens privately from the button under a question", async () => {
+    const interaction = fakeInteraction({ customId: "prefs:open" });
+    await preferencesComponents.execute(interaction as never, ["open"]);
+    expect(interaction.last()).toMatchObject({ method: "reply", ephemeral: true });
+    expect(interaction.text()).toContain("Kömək mövzuları");
+  });
+});

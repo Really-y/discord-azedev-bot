@@ -53,7 +53,7 @@ describe("/preferences", () => {
       const interaction = fakeInteraction();
       await preferencesCommand.execute(interaction as never);
       expect(interaction.last().ephemeral).toBe(true);
-      expect(buttonIds(interaction.last())).toEqual(["prefs:dm:on", "prefs:coffee:on", "prefs:celebrate:off"]);
+      expect(buttonIds(interaction.last())).toEqual(["prefs:dm:on", "prefs:coffee:on", "prefs:celebrate:off", "prefs:topics"]);
       expect(await db.user.count({ where: { discordId: interaction.user.id } })).toBe(0);
     }
   });

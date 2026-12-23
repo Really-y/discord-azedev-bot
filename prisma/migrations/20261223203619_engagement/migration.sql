@@ -84,6 +84,8 @@ CREATE TABLE "WaitingMessage" (
     "userId" TEXT NOT NULL,
     "channelId" TEXT NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "topics" TEXT,
+    "askedAt" DATETIME,
     CONSTRAINT "WaitingMessage_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
@@ -187,6 +189,8 @@ CREATE TABLE "new_User" (
     "insightsConsentAt" DATETIME,
     "motivationType" TEXT,
     "motivationAt" DATETIME,
+    "helpTopics" TEXT,
+    "helpAskedAt" DATETIME,
     "lastReminderAt" DATETIME,
     "reminderCount" INTEGER NOT NULL DEFAULT 0
 );

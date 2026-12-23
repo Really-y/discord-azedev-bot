@@ -3,11 +3,26 @@ import {
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
+  MessageFlags,
+  StringSelectMenuBuilder,
 } from "discord.js";
 import type { ButtonInteraction } from "discord.js";
+import {
+  HELP_TOPICS,
+  joinTopics,
+  parseTopics,
+  TOPIC_EMOJI,
+} from "../domain/helpTopics.js";
+import type { HelpTopic } from "../domain/helpTopics.js";
+import { tHelpers } from "../i18n/helpers.js";
 import { tPreferences } from "../i18n/preferences.js";
 import type { Lang } from "../i18n/translate.js";
-import { disableReminders, updatePreferences } from "../services/memberData.js";
+import { topicLabel } from "../services/helpers.js";
+import {
+  disableReminders,
+  getPreferences,
+  updatePreferences,
+} from "../services/memberData.js";
 import type { Preferences } from "../services/memberData.js";
 import { getLang } from "../services/settings.js";
 import type { ComponentHandler } from "../types/index.js";
@@ -28,7 +43,7 @@ const TOGGLES: readonly {
  * What each button saves. IDs name the wanted state rather than "toggle", so a
  * double click cannot flip a choice back.
  */
-const CHANGES: Record<string, Parameters<typeof updatePreferences>[1]> = {
+const CHANGES: Record<string, Change> = {
   "dm:on": { dmOptIn: true },
   "dm:off": { dmOptIn: false },
   "coffee:on": { coffeeOptIn: true },
@@ -41,7 +56,10 @@ const CHANGES: Record<string, Parameters<typeof updatePreferences>[1]> = {
 export function preferencesPanel(
   preferences: Preferences,
   lang: Lang,
-): { embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] } {
+): {
+  embeds: EmbedBuilder[];
+  components: ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[];
+} {
   if (preferences.trackingOptOut) {
     const embed = infoEmbed(
       tPreferences(lang, "title"),
@@ -80,8 +98,37 @@ export function preferencesPanel(
         .setStyle(ButtonStyle.Danger),
     );
   }
-  return { embeds: [embed], components: [row] };
+  const topics = parseTopics(preferences.helpTopics);
+  embed.addFields({
+    name: tPreferences(lang, "topics_name"),
+    value: tPreferences(lang, topics.length > 0 ? "topics_on" : "topics_off", {
+      topics: topics.map((topic) => topicLabel(topic, lang)).join(", "),
+    }),
+  });
+  return { embeds: [embed], components: [row, topicMenu(topics, lang)] };
 }
+
+function topicMenu(
+  chosen: readonly HelpTopic[],
+  lang: Lang,
+): ActionRowBuilder<StringSelectMenuBuilder> {
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId("prefs:topics")
+    .setPlaceholder(tPreferences(lang, "topics_placeholder"))
+    .setMinValues(0)
+    .setMaxValues(HELP_TOPICS.length)
+    .addOptions(
+      HELP_TOPICS.map((topic) => ({
+        value: topic,
+        label: tHelpers(lang, `topic_${topic}`),
+        emoji: TOPIC_EMOJI[topic],
+        default: chosen.includes(topic),
+      })),
+    );
+  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
+}
+
+type Change = Parameters<typeof updatePreferences>[1];
 
 /** Pressed inside a direct message, where there is no guild. */
 async function stopReminders(interaction: ButtonInteraction): Promise<void> {
@@ -95,12 +142,22 @@ async function stopReminders(interaction: ButtonInteraction): Promise<void> {
 export const preferencesComponents: ComponentHandler = {
   prefix: "prefs",
   async execute(interaction, args): Promise<void> {
-    if (!interaction.isButton()) return;
-    if (args[0] === "dmoff") {
+    if (interaction.isModalSubmit()) return;
+    if (interaction.isButton() && args[0] === "open") {
+      const preferences = await getPreferences(interaction.user.id);
+      await interaction.reply({
+        ...preferencesPanel(preferences, await getLang()),
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+    if (interaction.isButton() && args[0] === "dmoff") {
       await stopReminders(interaction);
       return;
     }
-    const change = CHANGES[args.join(":")];
+    const change: Change | undefined = interaction.isStringSelectMenu()
+      ? { helpTopics: joinTopics(interaction.values) }
+      : CHANGES[args.join(":")];
     if (!change) return;
     const preferences = await updatePreferences(
       {

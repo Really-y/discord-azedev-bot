@@ -5,6 +5,7 @@ import { isOptedOut, recordHour, track } from "./progress.js";
 import type { ProgressEvent } from "./progress.js";
 import { passOnReply, repliedMessageId, replyTarget } from "./replies.js";
 import { addWaiting, asksEveryone, closeWaiting } from "./waitingMessages.js";
+import { topicsOf } from "../domain/helpTopics.js";
 import { isMeaningful, plainText } from "../domain/messageQuality.js";
 import type { MetricDelta } from "../domain/metrics.js";
 import {
@@ -93,8 +94,13 @@ export async function processMessage(
     messageId: message.id,
   });
 
-  if (isFirst || (!repeated && asksEveryone(message))) {
-    await addWaiting(discordId, { channelId, messageId: message.id });
+  const isQuestion = !repeated && asksEveryone(message);
+  if (isFirst || isQuestion) {
+    await addWaiting(discordId, {
+      channelId,
+      messageId: message.id,
+      topics: isQuestion ? topicsOf(message.content) : [],
+    });
   }
 
   const metrics: MetricDelta = {};

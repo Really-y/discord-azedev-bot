@@ -1,4 +1,9 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+} from "discord.js";
 import type { EmbedBuilder } from "discord.js";
 import { progressBar } from "../domain/bars.js";
 import { DIMENSIONS, MIN_ACTIVE_DAYS, trendOf } from "../domain/insights.js";
@@ -204,19 +209,22 @@ async function reflect(
   const result = await loadInsights(discordId);
   // Consent withdrawn, or the data aged out, since the report was shown.
   if (result.access !== "ok" || result.report.status !== "ready") {
-    await interaction.reply({ ...insightsView(lang, result), ephemeral: true });
+    await interaction.reply({
+      ...insightsView(lang, result),
+      flags: MessageFlags.Ephemeral,
+    });
     return;
   }
   const minutes = claimReflection(discordId);
   if (minutes > 0) {
     await interaction.reply({
       content: tInsights(lang, "ai_cooldown", { minutes }),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     return;
   }
 
-  await interaction.deferReply({ ephemeral: true });
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const { scores, changes } = result.report;
   const text = await generateReflection(scores, changes, lang);
   const embed = brandEmbed(
