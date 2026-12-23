@@ -1,7 +1,7 @@
 import { ChannelType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ayarCommand } from "../src/commands/ayar.js";
-import { notifyCommand, notifyComponents } from "../src/commands/notify.js";
+import { notifyCommand, notifyComponents, readyAnnouncement } from "../src/commands/notify.js";
 import { tAdmin } from "../src/i18n/admin.js";
 import { db } from "../src/services/database.js";
 import {
@@ -14,7 +14,7 @@ import {
   setSetting,
   SETTING_KEYS,
 } from "../src/services/settings.js";
-import { ensureSetup } from "../src/services/setup.js";
+import { ensureSetup, roleProblem } from "../src/services/setup.js";
 import { fakeChannel, fakeGuild, fakeId, fakeInteraction, fakeUser } from "./helpers/discord.js";
 
 interface GuildOptions {
@@ -52,7 +52,7 @@ function addChannel(guild: any, name: string, isPrivate = false) {
   return channel;
 }
 function addRole(guild: any, name: string, permissions = 0n) {
-  const role = { id: fakeId(), name, managed: false, permissions: new PermissionsBitField(permissions) };
+  const role = { id: fakeId(), name, managed: false, permissions: new PermissionsBitField(permissions), members: new Map() };
   guild.roles.cache.set(role.id, role);
   return role;
 }
@@ -164,6 +164,51 @@ describe("/ayar", () => {
     expect(roles.value).toContain(`<@&${greeters.id}>`);
   });
 
+  it("says what is wrong with each setting, and nothing when all is well", async () => {
+    const guild = setupGuild();
+    await ayar(guild, { subcommand: "setup" });
+    const shown = async () => {
+      const fields = (await ayar(guild, { subcommand: "view" })).embeds[0].fields!;
+      return `${fields[0].value}\n${fields[1].value}`;
+    };
+    expect((await shown()).match(/⚠️/g)).toHaveLength(1); // no greeters yet
+    guild.roles.cache.get(await getGreeterRoleId()).members.set("1", {});
+    expect(await shown()).not.toContain("⚠️");
+
+    const channels = await getChannelIds();
+    guild.channels.cache.delete(channels.community);
+    guild.channels.cache.get(channels.welcome).permissionsFor = () => new PermissionsBitField(0n);
+    guild.roles.cache.delete((await getRoleIds()).veteran);
+    const broken = await shown();
+    expect(broken).toMatch(/İcma .*\n⚠️ Bu kanal silinib/);
+    expect(broken).toMatch(/Yeni üzvlər.*\n⚠️ Botun bu kanalda/);
+    expect(broken).toMatch(/Veteran .*\n⚠️ Bu rol silinib/);
+    // Setup says so as well about a channel it only found.
+    expect((await ayar(guild, { subcommand: "setup" })).embeds[0].description).toMatch(/Yeni üzvlər.*\n⚠️ Botun bu kanalda/);
+  });
+
+  it("hands out a role that can only do what everyone can", () => {
+    const guild = setupGuild();
+    const { everyone } = guild.roles;
+    everyone.permissions = new PermissionsBitField(PermissionFlagsBits.MentionEveryone);
+    expect(roleProblem(guild, addRole(guild, "Active Member", PermissionFlagsBits.MentionEveryone) as never)).toBeNull();
+    expect(roleProblem(guild, addRole(guild, "Staff", PermissionFlagsBits.BanMembers) as never)).toBe("dangerous");
+    expect(roleProblem(guild, addRole(guild, "Admin", PermissionFlagsBits.Administrator) as never)).toBe("dangerous");
+    everyone.permissions = new PermissionsBitField(0n);
+    expect(roleProblem(guild, addRole(guild, "Pinger", PermissionFlagsBits.MentionEveryone) as never)).toBe("dangerous");
+  });
+
+  it("turns off roles too, and setup leaves them off", async () => {
+    const guild = setupGuild();
+    await ayar(guild, { subcommand: "setup" });
+    for (const type of ["greeter", "veteran", "ping_role"]) await ayar(guild, { subcommand: "off", type });
+    expect(await getGreeterRoleId()).toBe("");
+    expect((await getRoleIds()).veteran).toBe("");
+    const created = guild.roles.create.mock.calls.length;
+    await ayar(guild, { subcommand: "setup" });
+    expect(guild.roles.create.mock.calls.length).toBe(created);
+  });
+
   it("warns about a public report channel and refuses staff roles", async () => {
     const guild = setupGuild();
     const reply = await ayar(guild, { subcommand: "channel", type: "admin_report", channel: addChannel(guild, "x") });
@@ -261,7 +306,18 @@ describe("/notify", () => {
     for (const lang of ["az", "en"] as const) {
       await setSetting(SETTING_KEYS.language, lang);
       const { reply } = await prepare();
-      expect(reply.content).toContain(tAdmin(lang, "announcement"));
+      expect(reply.content).toContain("/quests");
+      // Features that are off are not advertised.
+      expect(reply.content).not.toMatch(/\{\w+\}|\0|\/goal|\/daily/);
+    }
+    for (const key of [SETTING_KEYS.dailyQuestionChannelId, SETTING_KEYS.coffeeRouletteChannelId, SETTING_KEYS.communityChannelId]) {
+      await setSetting(key, "1");
+    }
+    for (const lang of ["az", "en"] as const) {
+      const content = await readyAnnouncement(lang);
+      expect(content).toMatch(/daily view[^]*Roulette[^]*goal/);
+      expect(content).not.toMatch(/\{\w+\}|\0/);
+      expect(content.length).toBeLessThan(1988);
     }
   });
 });

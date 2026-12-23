@@ -71,9 +71,29 @@ export async function registerCommands(_client: Client<true>): Promise<void> {
       body,
     });
     logger.info(`Registered ${body.length} slash commands to guild ${guildId}`);
+    await removeGlobalCommands(rest, clientId);
   } else {
     await rest.put(Routes.applicationCommands(clientId), { body });
     logger.info(`Registered ${body.length} slash commands globally`);
+  }
+}
+
+/**
+ * Commands registered before DISCORD_GUILD_ID was set would be listed next to
+ * the server's own, each one twice.
+ */
+async function removeGlobalCommands(
+  rest: REST,
+  clientId: string,
+): Promise<void> {
+  const route = Routes.applicationCommands(clientId);
+  const old = (await rest.get(route)) as { id: string; name: string }[];
+  const ours = old.filter(({ name }) => getSlashCommand(name));
+  for (const { id } of ours) {
+    await rest.delete(Routes.applicationCommand(clientId, id));
+  }
+  if (ours.length > 0) {
+    logger.info(`Removed ${ours.length} global commands from an earlier setup`);
   }
 }
 

@@ -111,7 +111,11 @@ export type SetupStatus =
   "kept" | "linked" | "created" | "off" | "no_permission" | "failed";
 
 export type SetupResult = { status: SetupStatus; id: string | null } & (
-  | { kind: "channel"; type: ChannelSpec["type"] }
+  | {
+      kind: "channel";
+      type: ChannelSpec["type"];
+      problem: ChannelProblem | null;
+    }
   | { kind: "role"; type: RoleSpec["type"]; problem: RoleProblem | null }
 );
 
@@ -145,8 +149,12 @@ const STAFF_PERMISSIONS = [
  */
 export function roleProblem(guild: Guild, role: Role): RoleProblem | null {
   if (role.managed || role.id === guild.id) return "managed";
+  // A role made without a choice of permissions copies those of @everyone.
+  const { permissions: usual } = guild.roles.everyone;
   const givesPower = (permissions: Readonly<PermissionsBitField>) =>
-    STAFF_PERMISSIONS.some((flag) => permissions.has(flag));
+    STAFF_PERMISSIONS.some(
+      (flag) => permissions.has(flag, false) && !usual.has(flag, false),
+    );
   if (
     givesPower(role.permissions) ||
     overwritesOf(guild, role).some(({ allow }) => givesPower(allow))
@@ -201,6 +209,30 @@ export function isPublicChannel(
       .permissionsFor(guild.roles.everyone)
       ?.has(PermissionFlagsBits.ViewChannel) ?? false
   );
+}
+
+export type ChannelProblem = "missing" | "cannot_post" | "public";
+
+/** Why a channel does not work for what it was chosen for. */
+export function channelProblem(
+  guild: Guild,
+  channelId: string,
+  isPrivate: boolean,
+): ChannelProblem | null {
+  const channel = guild.channels.cache.get(channelId);
+  if (!channel) return "missing";
+  const { me } = guild.members;
+  const canPost =
+    me &&
+    channel
+      .permissionsFor(me)
+      .has([
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.EmbedLinks,
+      ]);
+  if (!canPost) return "cannot_post";
+  return isPrivate && isPublicChannel(guild, channel) ? "public" : null;
 }
 
 const UNKNOWN_CODES: readonly unknown[] = [
@@ -308,7 +340,15 @@ async function setupChannel(
           : undefined,
       }),
   });
-  return { kind: "channel", type: spec.type, status, id: item?.id ?? null };
+  // One that was just created may not be in the cache yet.
+  const isChecked = item && guild.channels.cache.has(item.id);
+  return {
+    kind: "channel",
+    type: spec.type,
+    status,
+    id: item?.id ?? null,
+    problem: isChecked ? channelProblem(guild, item.id, spec.private) : null,
+  };
 }
 
 /**

@@ -5,7 +5,7 @@ import { startAllCronJobs } from "../cron/index.js";
 import { runCommunityGoal } from "../cron/communityGoal.js";
 import { catchUpDailyQuestion } from "../services/dailyQuestion.js";
 import { syncAllRoles } from "../services/gamification.js";
-import { isHomeGuild, resolveHomeGuild } from "../services/homeGuild.js";
+import { homeGuildId, resolveHomeGuild } from "../services/homeGuild.js";
 import { cleanUp } from "../services/housekeeping.js";
 import { syncMembership } from "../services/newcomers.js";
 import { getLang } from "../services/settings.js";
@@ -25,9 +25,8 @@ export const readyEvent = {
     // Known commands keep working even when this fails.
     await catchUp("command registration", () => registerCommands(client));
 
-    for (const guild of client.guilds.cache.values()) {
-      if (isHomeGuild(guild.id)) await prepareGuild(guild);
-    }
+    const home = client.guilds.cache.get(homeGuildId() ?? "");
+    if (home) await prepareGuild(home);
 
     startAllCronJobs(client);
     logger.info("Cron jobs started");
@@ -37,12 +36,27 @@ export const readyEvent = {
 
     client.user.setActivity(BOT_STATUS_TEXT, { type: ActivityType.Watching });
 
-    const guildCount = client.guilds.cache.size;
-    logger.info(`Startup complete — operating in ${guildCount} guild(s)`, {
-      guildCount,
-    });
+    if (home) logger.info(`Startup complete: serving ${home.name}`);
+    else reportNoHome(client);
   },
 };
+
+/** Without this a wrong ID would look like a successful start. */
+function reportNoHome(client: Client<true>): void {
+  const known = client.guilds.cache.map(({ name, id }) => `${name} (${id})`);
+  const configured = process.env.DISCORD_GUILD_ID;
+  logger.error(
+    [
+      "The bot serves no server.",
+      configured && `DISCORD_GUILD_ID=${configured} is not one it is in.`,
+      known.length > 0
+        ? `It is in: ${known.join(", ")}`
+        : "Invite it with the link in README.md",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  );
+}
 
 /** One failed step, such as an unreachable API, must not stop the others. */
 async function catchUp(name: string, run: () => Promise<void>): Promise<void> {
@@ -71,5 +85,16 @@ async function autoSetupGuild(guild: Guild): Promise<void> {
   );
   if (changed.length > 0) {
     logger.info(`Startup setup in ${guild.id}`, { changed });
+  }
+  const broken = results.filter(
+    (result) =>
+      result.status === "no_permission" ||
+      result.status === "failed" ||
+      result.problem,
+  );
+  if (broken.length > 0) {
+    logger.warn("Some channels or roles do not work, see /ayar view", {
+      broken,
+    });
   }
 }

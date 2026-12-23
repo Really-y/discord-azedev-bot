@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { Harness } from "./harness.js";
-import { buttonsOf, pause, snowflake } from "./mockDiscord.js";
+import { buttonsOf, GUILD, pause, snowflake } from "./mockDiscord.js";
 import { addDays, dayKey } from "../../src/utils/time.js";
 
 /** What goes wrong on a real host: outages, restarts and a wrong database. */
@@ -33,6 +33,23 @@ it("waits for Discord instead of giving up", async () => {
   await harness.until("startup", () => harness.output.includes("Startup complete"), 20_000);
   const reply = await discord.command(MEMBER, general.id, "help");
   expect(reply.ephemeral).toBe(true);
+});
+
+it("does not list its commands twice after DISCORD_GUILD_ID is set", async () => {
+  await harness.stopBot();
+  discord.globalCommands = [{ id: "81", name: "daily" }, { id: "82", name: "other-app" }];
+  await harness.startBot();
+  expect(discord.globalCommands.map(({ name }) => name)).toEqual(["other-app"]);
+});
+
+it("does not call a start with a wrong server ID complete", async () => {
+  await harness.stopBot();
+  harness.launch({ DISCORD_GUILD_ID: "123" });
+  await harness.until("the error", () => harness.output.includes("DISCORD_GUILD_ID=123 is not one it is in. It is in:"), 20_000);
+  expect(harness.output).toContain(GUILD);
+  expect(harness.output).not.toContain("Startup complete");
+  await harness.stopBot();
+  await harness.startBot();
 });
 
 it("finishes a post before it stops, so that it is not repeated", async () => {

@@ -24,8 +24,8 @@ import {
 } from "../services/settings.js";
 import {
   CHANNEL_SPECS,
+  channelProblem,
   ensureSetup,
-  isPublicChannel,
   ROLE_SPECS,
   roleProblem,
 } from "../services/setup.js";
@@ -51,20 +51,51 @@ const CHANNEL_CHOICES = [
   { name: "Admin hesabatı / Admin report", value: "admin_report" },
 ];
 
+const ROLE_CHOICES = [
+  { name: "Active Member", value: "activ" },
+  { name: "Veteran", value: "veteran" },
+  { name: "Elite", value: "elit" },
+  { name: "Günün sualı bildirişi / Daily ping", value: "ping_role" },
+  { name: "Qarşılayanlar / Greeters", value: "greeter" },
+];
+
 const MAX_LISTED_ADMINS = 50;
 
-async function view(_interaction: Command, lang: Lang): Promise<EmbedBuilder> {
+async function view(interaction: Command, lang: Lang): Promise<EmbedBuilder> {
   const settings = await getAllSettings();
   const unset = `*${tAdmin(lang, "not_set")}*`;
-  const channels = CHANNEL_SPECS.map(({ type, key }) => {
-    const id = settings[key];
-    const label = tAdmin(lang, `channel_${type}`);
+  const { guild } = interaction;
+  const line = (
+    label: string,
+    id: string,
+    mention: string,
+    findProblem: () => string | null,
+  ) => {
     if (id === TURNED_OFF) return `${label}: *${tAdmin(lang, "turned_off")}*`;
-    return `${label}: ${id ? `<#${id}>` : unset}`;
+    if (!id) return `${label}: ${unset}`;
+    const problem = findProblem();
+    return `${label}: ${mention}${problem ? `\n${problem}` : ""}`;
+  };
+  const channels = CHANNEL_SPECS.map((spec) => {
+    const id = settings[spec.key];
+    const label = tAdmin(lang, `channel_${spec.type}`);
+    return line(label, id, `<#${id}>`, () => {
+      const problem = channelProblem(guild, id, spec.private);
+      return problem && tAdmin(lang, `channel_problem_${problem}`);
+    });
   });
   const roles = ROLE_SPECS.map(({ type, key }) => {
     const id = settings[key];
-    return `${tAdmin(lang, `role_${type}`)}: ${id ? `<@&${id}>` : unset}`;
+    const label = tAdmin(lang, `role_${type}`);
+    return line(label, id, `<@&${id}>`, () => {
+      const role = guild.roles.cache.get(id);
+      if (!role) return tAdmin(lang, "role_missing");
+      if (type === "greeter") {
+        return role.members.size > 0 ? null : tAdmin(lang, "greeters_none");
+      }
+      const problem = roleProblem(guild, role);
+      return problem && `⚠️ ${tAdmin(lang, `role_problem_${problem}`)}`;
+    });
   });
   return brandEmbed(
     tAdmin(lang, "view_title"),
@@ -101,20 +132,8 @@ async function setChannel(
       channel: `<#${channel.id}>`,
     }),
   ];
-  const { me } = interaction.guild.members;
-  const canPost =
-    me &&
-    channel
-      .permissionsFor(me)
-      .has([
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.SendMessages,
-        PermissionFlagsBits.EmbedLinks,
-      ]);
-  if (!canPost) lines.push(tAdmin(lang, "channel_send_warning"));
-  if (spec.private && isPublicChannel(interaction.guild, channel)) {
-    lines.push(tAdmin(lang, "channel_public_warning"));
-  }
+  const problem = channelProblem(interaction.guild, channel.id, spec.private);
+  if (problem) lines.push(tAdmin(lang, `channel_problem_${problem}`));
   return successEmbed(tAdmin(lang, "channel_set_title"), lines.join("\n"));
 }
 
@@ -123,14 +142,23 @@ async function turnOff(
   lang: Lang,
 ): Promise<EmbedBuilder> {
   const type = interaction.options.getString("type", true);
-  const spec = CHANNEL_SPECS.find((candidate) => candidate.type === type);
-  if (!spec) throw new Error(`Unknown channel type ${type}`);
+  const channel = CHANNEL_SPECS.find((spec) => spec.type === type);
+  const role = ROLE_SPECS.find((spec) => spec.type === type);
+  const spec = channel ?? role;
+  if (!spec) throw new Error(`Unknown type ${type}`);
   await setSetting(spec.key, TURNED_OFF);
   return successEmbed(
-    tAdmin(lang, "channel_off_title"),
-    tAdmin(lang, "channel_off", {
-      label: tAdmin(lang, `channel_${spec.type}`),
-    }),
+    tAdmin(lang, "off_title"),
+    channel
+      ? tAdmin(lang, "channel_off", {
+          label: tAdmin(lang, `channel_${channel.type}`),
+        })
+      : tAdmin(lang, "role_off", {
+          label: tAdmin(
+            lang,
+            `role_${(role as (typeof ROLE_SPECS)[number]).type}`,
+          ),
+        }),
   );
 }
 
@@ -174,9 +202,12 @@ function setupLine(result: SetupResult, lang: Lang): string {
     });
   }
   const line = tAdmin(lang, `setup_${result.status}`, { label, target });
-  return result.kind === "role" && result.problem
-    ? `${line}\n⚠️ ${tAdmin(lang, `role_problem_${result.problem}`)}`
-    : line;
+  if (!result.problem) return line;
+  const problem =
+    result.kind === "role"
+      ? `⚠️ ${tAdmin(lang, `role_problem_${result.problem}`)}`
+      : tAdmin(lang, `channel_problem_${result.problem}`);
+  return `${line}\n${problem}`;
 }
 
 async function setup(interaction: Command, lang: Lang): Promise<EmbedBuilder> {
@@ -186,6 +217,10 @@ async function setup(interaction: Command, lang: Lang): Promise<EmbedBuilder> {
     ({ type, status }) => type === "admin_report" && status === "created",
   );
   if (madePrivateChannel) lines.push("", tAdmin(lang, "setup_private_note"));
+  if (results.some(({ status }) => status === "created")) {
+    lines.push("", tAdmin(lang, "setup_created_note"));
+  }
+  lines.push("", tAdmin(lang, "setup_next"));
   return infoEmbed(tAdmin(lang, "setup_title"), lines.join("\n"));
 }
 
@@ -314,15 +349,13 @@ export const ayarCommand: SlashCommand = {
     .addSubcommand((sub) =>
       sub
         .setName("off")
-        .setDescription(
-          "Botun kanaldakı funksiyasını söndür / Turn off a channel feature",
-        )
+        .setDescription("Bir funksiyanı söndür / Turn a feature off")
         .addStringOption((opt) =>
           opt
             .setName("type")
-            .setDescription("Hansı kanal? / Which channel?")
+            .setDescription("Hansı kanal və ya rol? / Which channel or role?")
             .setRequired(true)
-            .addChoices(...CHANNEL_CHOICES),
+            .addChoices(...CHANNEL_CHOICES, ...ROLE_CHOICES),
         ),
     )
     .addSubcommand((sub) =>
@@ -334,16 +367,7 @@ export const ayarCommand: SlashCommand = {
             .setName("type")
             .setDescription("Hansı rol? / Which role?")
             .setRequired(true)
-            .addChoices(
-              { name: "Active Member", value: "activ" },
-              { name: "Veteran", value: "veteran" },
-              { name: "Elite", value: "elit" },
-              {
-                name: "Günün sualı bildirişi / Daily ping",
-                value: "ping_role",
-              },
-              { name: "Qarşılayanlar / Greeters", value: "greeter" },
-            ),
+            .addChoices(...ROLE_CHOICES),
         )
         .addRoleOption((opt) =>
           opt

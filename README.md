@@ -47,7 +47,7 @@ Bunlar diaqnoz və ya şəxsiyyət testi deyil: bot yalnız fəaliyyət sayları
 | `/health` | Bu həftənin addımı və icmanın vəziyyəti |
 | `/daily trigger` | Bugünkü sualı paylaşır və ya dəyişir (cavab yazan yoxdursa) |
 | `/shop add`, `/shop remove` | Rolu AzC ilə satışa çıxarmaq |
-| `/notify` | `@everyone` ilə elan (əvvəlcə ön baxış göstərilir) |
+| `/notify` | `@everyone` ilə elan (əvvəlcə ön baxış göstərilir). Mətn yazmasan, bot özü haqqında hazır elan təklif edir |
 
 ## Quraşdırma
 
@@ -73,7 +73,7 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
    npm start
    ```
    Prisma-nın yeni versiya təklifinə məhəl qoyma.
-4. Discord-da `/ayar setup` yaz. Sonra server tənzimləmələrində botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter, Daily Question) yuxarı çək.
+4. Discord-da `/ayar setup` yaz. Oxşar kanalın artıq varsa (məsələn, `#ümumi`), əvvəlcə onu `/ayar channel` ilə seç, bot ikincisini yaratmasın. Sonra server tənzimləmələrində botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter, Daily Question) yuxarı çək. `/ayar view` işləməyən tənzimləməni ⚠️ ilə göstərir.
 5. “Greeter” rolunu yeni üzvləri qarşılamaq istəyən 2-3 nəfərə ver.
 6. Bot daim işləməlidir. Server yenidən başlayanda və ya xəta olanda özü qalxsın deyə, `npm start` əvəzinə pm2 işlət:
 
@@ -86,6 +86,8 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
 
    Loglar: `pm2 logs azedev`. `--kill-timeout` vacibdir: bot dayananda başladığı paylaşımı bitirir, yoxsa eyni paylaşım iki dəfə gedə bilər.
 
+**Bir funksiyanı söndürmək:** `/ayar off` ilə onun kanalını və ya rolunu seç. Kanalı sadəcə silmə: bot günün sualı, Coffee Roulette və liderlər kanallarını növbəti dəfə işə düşəndə yenidən yaradır.
+
 ### Köhnə versiyadan keçid
 
 Əvvəlcə köhnə botu dayandır (`npm run dev` də daxil olmaqla). Eyni anda iki bot işləməsin.
@@ -94,13 +96,33 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
 cp prisma/dev.db prisma/dev.backup.db   # DATABASE_URL-dəki faylı köçür
 git pull && npm ci --include=dev
 npx prisma migrate deploy
-npm run build && npm start
+npm run build
+npm start                                # daimi işləmək üçün: yuxarıdakı pm2 bəndi
 ```
 
 - `P3005` xətası çıxsa, bir dəfə `npx prisma migrate resolve --applied 20260708144254_init` yaz, sonra `npx prisma migrate deploy` əmrini təkrarla.
 - `.env` faylını yeni `.env.example` ilə müqayisə et və çatışmayan sətirləri əlavə et.
 
-**Geri qayıtmaq lazım olsa:** botu dayandır, `prisma/dev.db-journal` faylı varsa, sil, sonra `cp prisma/dev.backup.db prisma/dev.db`, `git checkout 0809ceb` və `npm ci` yaz, botu əvvəlki əmrlə işə sal. Yenilənmədən sonra yığılan xallar itir.
+**Bot işə düşəndən sonra:**
+
+1. Oxşar kanalların varsa, `/ayar channel` ilə seç, sonra `/ayar setup` yaz. Bunsuz qarşılama, birgə hədəf, sorğu və admin hesabatı işləmir.
+2. `/ayar view` yaz və ⚠️ ilə başlayan sətirləri düzəlt.
+3. “Greeter” rolunu 2-3 nəfərə ver.
+4. “Active Member”, “Veteran” və “Elite” rollarını indi hər üzv qeyd (ping) edə bilir. Server ayarlarında bu üç rolda **Allow anyone to @mention this role** seçimini söndür. “Greeter” rolunda açıq qalsın.
+5. “Canlı görüş yarat” düyməsi üçün botun roluna **Create Events** icazəsi ver. Görüş gizli səsli kanalda olacaqsa, bot həmin kanalı görməli və ona qoşula bilməlidir (**View Channel**, **Connect**).
+6. Yeni üzvləri başqa bot da salamlayırsa, birini söndür.
+7. Üzvlərə `/notify` ilə xəbər ver.
+
+**Geri qayıtmaq lazım olsa:** botu dayandır və yaz:
+
+```bash
+rm -f prisma/dev.db-journal
+cp prisma/dev.backup.db prisma/dev.db
+git checkout 0809ceb && npm ci
+rm -rf dist && npm run dev               # köhnə versiya yalnız belə işə düşür
+```
+
+Yenilənmədən sonra yığılan xallar itir. Yenidən yeniləmək üçün əvvəlcə `git checkout master` yaz.
 
 Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 
@@ -110,8 +132,6 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 - Mesaj və səsli kanal XP-si birlikdə gündə 150 ilə məhdudlaşır, yəni çox yazmaq üstünlük vermir.
 - `/profile` və `/leaderboard` yalnız yazan üzvə görünür, istəsə “Kanalda paylaş” düyməsini basır. Kanalda yalnız yeni rol və kömək nailiyyətləri təbrik olunur.
 - `/daily` indi `/daily view` və `/daily trigger` əmrlərinə bölünüb.
-- “Active Member”, “Veteran” və “Elite” rollarını indi hər üzv qeyd (ping) edə bilir. Server ayarlarında bu üç rolda **Allow anyone to @mention this role** seçimini söndür. “Greeter” rolunda açıq qalsın.
-- “Canlı görüş yarat” düyməsi üçün botun roluna **Create Events** icazəsi ver. Görüş gizli səsli kanalda olacaqsa, bot həmin kanalı görməli və ona qoşula bilməlidir (**View Channel**, **Connect**).
 - Yeni kanallar (`welcome`, `community`, `admin-report`) yalnız `/ayar setup` yazandan sonra yaranır. O, “Daily Question” rolunu da yaradır: bu rolu yalnız günün sualının altındakı düyməni basan üzv alır və yalnız o, bildiriş görür.
 
 ## Məxfilik

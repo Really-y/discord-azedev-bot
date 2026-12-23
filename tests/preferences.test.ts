@@ -47,6 +47,21 @@ async function mydata(userId: string, subcommand: string) {
 }
 
 describe("/preferences", () => {
+  beforeEach(() => setSetting(SETTING_KEYS.coffeeRouletteChannelId, "7"));
+
+  it("offers no pairing where it is turned off, but lets members leave", async () => {
+    await setSetting(SETTING_KEYS.coffeeRouletteChannelId, "off");
+    const { id } = fakeUser();
+    const open = async () => {
+      const interaction = fakeInteraction({ userId: id });
+      await preferencesCommand.execute(interaction as never);
+      return JSON.stringify(interaction.last());
+    };
+    expect(await open()).not.toContain("prefs:coffee");
+    await db.user.create({ data: { discordId: id, username: "", coffeeOptIn: true } });
+    expect(await open()).toContain("prefs:coffee:off");
+  });
+
   it("shows private defaults without storing anything", async () => {
     for (const lang of ["en", "az"]) {
       await setSetting(SETTING_KEYS.language, lang);

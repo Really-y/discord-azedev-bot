@@ -56,6 +56,8 @@ export class MockDiscord {
   readonly members = new Map<string, any>();
   readonly events: any[] = [];
   commands: any[] = [];
+  /** Registered for every server, as a bot without DISCORD_GUILD_ID does. */
+  globalCommands: any[] = [];
   /** Drops every connection, like a network outage. */
   down = false;
   /** How long answers take to arrive after they took effect. */
@@ -365,6 +367,11 @@ export class MockDiscord {
         url: this.gatewayUrl, shards: 1,
         session_start_limit: { total: 1000, remaining: 1000, reset_after: 0, max_concurrency: 1 },
       });
+    }
+    if ((match = path.match(/^\/applications\/\d+\/commands(?:\/(\w+))?$/)) && request.method !== "PUT") {
+      if (request.method === "GET") return ok(this.globalCommands);
+      this.globalCommands = this.globalCommands.filter(({ id }) => id !== match![1]);
+      return { status: 204 };
     }
     if (request.method === "PUT" && path.endsWith("/commands")) {
       this.commands = body;

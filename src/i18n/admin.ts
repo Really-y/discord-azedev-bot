@@ -35,16 +35,20 @@ const az = {
   turned_off: "söndürülüb",
   language_name: "Azərbaycan dili",
   view_hint:
-    "Dəyişmək üçün: `/ayar channel`, `/ayar role`, `/ayar daily-hour`, `/ayar language`. Kanalı söndürmək üçün: `/ayar off`. `/ayar setup` çatışmayan kanal və rolları yaradır.",
+    "Dəyişmək üçün: `/ayar channel`, `/ayar role`, `/ayar daily-hour`, `/ayar language`. Nəyisə söndürmək üçün: `/ayar off`. `/ayar setup` çatışmayan kanal və rolları yaradır.",
 
   channel_set_title: "Kanal təyin olundu",
   channel_set: "{label}: {channel}",
-  channel_off_title: "Kanal söndürüldü",
+  off_title: "Söndürüldü",
   channel_off:
     "{label}: söndürüldü. Kanalın özü silinmədi. Yenidən açmaq üçün `/ayar channel`.",
-  channel_public_warning:
+  role_off:
+    "{label}: söndürüldü. Rolun özü və onu alanlar yerində qalır. Yenidən açmaq üçün `/ayar role`.",
+  channel_problem_missing:
+    "⚠️ Bu kanal silinib. Başqasını seç (`/ayar channel`) və ya yenisini yarat (`/ayar setup`).",
+  channel_problem_public:
     "⚠️ Bu kanalı bütün üzvlər görür. Hesabatlar üçün gizli kanal seçmək daha yaxşıdır.",
-  channel_send_warning:
+  channel_problem_cannot_post:
     "⚠️ Botun bu kanalda mesaj yazmaq və ya embed göndərmək icazəsi yoxdur.",
   role_set_title: "Rol təyin olundu",
   role_set: "{label}: {role}",
@@ -55,7 +59,11 @@ const az = {
   role_problem_too_high:
     "Bu rol botun rolundan yuxarıdadır. Server tənzimləmələrində botun rolunu ondan yuxarı qaldır.",
   role_problem_dangerous:
-    "Bu rolun idarəetmə icazələri var. Bot belə rolları avtomatik paylamır.",
+    "Bu rolun idarəetmə icazələri var, bot belə rolu paylamır. Server Settings → Roles bölməsində bu rolun, sonra kanal tənzimləmələrində ona verilmiş idarəetmə icazələrini söndür.",
+  role_missing:
+    "⚠️ Bu rol silinib. Başqasını seç (`/ayar role`) və ya yenisini yarat (`/ayar setup`).",
+  greeters_none:
+    "⚠️ Bu rolda heç kim yoxdur, ona görə yeni üzvlər haqqında bildiriş getmir. Rolu 2-3 nəfərə ver.",
   role_problem_private:
     "Bu rol bəzi kanal və ya icazələri dəyişir. Onu yalnız serverdə **Manage Roles** icazəsi olan admin seçə bilər.",
 
@@ -70,13 +78,24 @@ const az = {
   setup_kept: "✅ {label}: {target} (artıq hazırdır)",
   setup_linked: "🔗 {label}: mövcud {target} istifadə olunur",
   setup_created: "🆕 {label}: {target} yaradıldı",
-  setup_off: "⏸️ {label}: söndürülüb, açmaq üçün `/ayar channel`",
+  setup_off:
+    "⏸️ {label}: söndürülüb, açmaq üçün `/ayar channel` və ya `/ayar role`",
   setup_no_channels: "❌ {label}: botun **Manage Channels** icazəsi yoxdur",
   setup_no_roles: "❌ {label}: botun **Manage Roles** icazəsi yoxdur",
   setup_failed:
     "❌ {label}: alınmadı. Botun icazələrini yoxla və yenidən cəhd et",
   setup_private_note:
     "Admin hesabatı kanalını yalnız administratorlar və bot görür. Başqalarına girişi kanalın öz tənzimləmələrindən verə bilərsən.",
+
+  setup_created_note:
+    "Yaradılanlardan birinə oxşar öz kanalın və ya rolun varsa, `/ayar channel` və ya `/ayar role` ilə onu seç, sonra botun yaratdığını silə bilərsən.",
+  setup_next: [
+    "**Növbəti addımlar**",
+    "1. ⚠️ və ❌ ilə başlayan sətirləri düzəlt, sonra `/ayar view` ilə yoxla.",
+    "2. “Greeter” rolunu 2-3 nəfərə ver: yeni üzv cavabsız qalanda bot onları çağırır.",
+    "3. `/health` yaz: bu həftənin addımını göstərir. Hesabat hər bazar ertəsi saat 09:00-da özü gəlir.",
+    "4. Üzvlərə xəbər ver: `/notify` mətnsiz yazılanda hazır elan təklif edir.",
+  ].join("\n"),
 
   admins_title: "Bot adminləri",
   admins_none:
@@ -113,15 +132,21 @@ const az = {
   notify_failed:
     "Botun {channel} kanalında yazmaq icazəsini yoxla, sonra yenidən **Göndər** düyməsini bas.",
   notify_author: "Göndərən",
+  announce_daily:
+    "📅 **Günün sualı:** hər gün yeni mövzu, cavab yazana xal. `/daily view`",
+  announce_coffee:
+    "☕ **Coffee Roulette:** hər həftə təsadüfi bir üzvlə qısa söhbət. Qoşulmaq üçün: `/preferences`",
+  announce_goal:
+    "🤝 **Birgə hədəf:** həftəlik hədəfə hamımız birlikdə çatırıq. `/goal`",
   announcement: [
     "**Azedev botu yeniləndi. Nə dəyişdi?**",
     "",
     "🎯 **Tapşırıqlar:** hər gün 3 kiçik tapşırıq, birini dəyişmək olar. `/quests`",
     "🔥 **Seriya:** həftədə bir gün yazmaq bəsdir. Bir həftə buraxsan da, seriyan qalır.",
     "🙏 **Təşəkkür:** kömək edənin mesajına `!təşəkkür` ilə cavab ver və ya `/thanks` yaz.",
-    "📅 **Günün sualı:** hər gün yeni mövzu, cavab yazana xal. `/daily view`",
-    "☕ **Coffee Roulette:** hər həftə təsadüfi bir üzvlə qısa söhbət. Qoşulmaq üçün: `/preferences`",
-    "🤝 **Birgə hədəf:** həftəlik hədəfə hamımız birlikdə çatırıq. `/goal`",
+    "{daily}",
+    "{coffee}",
+    "{goal}",
     "🏆 **Liderlər:** həftəlik siyahı hər bazar ertəsi sıfırlanır. `/leaderboard`",
     "🛍️ **Mağaza:** AzC xallarını rollara xərclə. `/shop view`",
     "",
@@ -169,16 +194,20 @@ const en: Record<keyof typeof az, string> = {
   turned_off: "turned off",
   language_name: "English",
   view_hint:
-    "To change them: `/ayar channel`, `/ayar role`, `/ayar daily-hour`, `/ayar language`. To turn a channel off: `/ayar off`. `/ayar setup` creates missing channels and roles.",
+    "To change them: `/ayar channel`, `/ayar role`, `/ayar daily-hour`, `/ayar language`. To turn something off: `/ayar off`. `/ayar setup` creates missing channels and roles.",
 
   channel_set_title: "Channel set",
   channel_set: "{label}: {channel}",
-  channel_off_title: "Channel turned off",
+  off_title: "Turned off",
   channel_off:
     "{label}: turned off. The channel itself was not deleted. Use `/ayar channel` to turn it back on.",
-  channel_public_warning:
+  role_off:
+    "{label}: off. The role itself and the members who have it stay. Turn it back on with `/ayar role`.",
+  channel_problem_missing:
+    "⚠️ This channel was deleted. Choose another (`/ayar channel`) or create a new one (`/ayar setup`).",
+  channel_problem_public:
     "⚠️ Every member can see this channel. A private one is better for reports.",
-  channel_send_warning:
+  channel_problem_cannot_post:
     "⚠️ The bot isn't allowed to send messages or embeds in this channel.",
   role_set_title: "Role set",
   role_set: "{label}: {role}",
@@ -189,7 +218,11 @@ const en: Record<keyof typeof az, string> = {
   role_problem_too_high:
     "This role is above the bot's role. Move the bot's role higher in the server settings.",
   role_problem_dangerous:
-    "This role has moderation or management permissions. The bot doesn't hand those out automatically.",
+    "This role has management permissions, so the bot does not hand it out. Turn them off for the role in Server Settings → Roles, and where channel settings give it some.",
+  role_missing:
+    "⚠️ This role was deleted. Choose another (`/ayar role`) or create a new one (`/ayar setup`).",
+  greeters_none:
+    "⚠️ Nobody has this role, so nobody is told about new members. Give it to 2-3 people.",
   role_problem_private:
     "This role changes channels or permissions. Only an admin with the **Manage Roles** permission in this server can choose it.",
 
@@ -204,7 +237,8 @@ const en: Record<keyof typeof az, string> = {
   setup_kept: "✅ {label}: {target} (already in place)",
   setup_linked: "🔗 {label}: using the existing {target}",
   setup_created: "🆕 {label}: created {target}",
-  setup_off: "⏸️ {label}: turned off, use `/ayar channel` to turn it on",
+  setup_off:
+    "⏸️ {label}: turned off, use `/ayar channel` or `/ayar role` to turn it on",
   setup_no_channels:
     "❌ {label}: the bot lacks the **Manage Channels** permission",
   setup_no_roles: "❌ {label}: the bot lacks the **Manage Roles** permission",
@@ -212,6 +246,16 @@ const en: Record<keyof typeof az, string> = {
     "❌ {label}: didn't work. Check the bot's permissions and try again",
   setup_private_note:
     "Only administrators and the bot can see the admin report channel. Give others access in the channel's own settings.",
+
+  setup_created_note:
+    "If you already have a channel or role like one of the new ones, choose yours with `/ayar channel` or `/ayar role`, then delete the bot's.",
+  setup_next: [
+    "**Next steps**",
+    "1. Fix the lines with ⚠️ or ❌, then check with `/ayar view`.",
+    "2. Give the “Greeter” role to 2-3 people: the bot calls them when a new member gets no reply.",
+    "3. Type `/health`: it shows this week's step. The report arrives by itself every Monday at 09:00.",
+    "4. Tell the members: `/notify` without a text offers a ready announcement.",
+  ].join("\n"),
 
   admins_title: "Bot admins",
   admins_none:
@@ -247,15 +291,20 @@ const en: Record<keyof typeof az, string> = {
   notify_failed:
     "Check that the bot may write in {channel}, then press **Send** again.",
   notify_author: "Sent by",
+  announce_daily:
+    "📅 **Daily question:** a new topic every day, points for every answer. `/daily view`",
+  announce_coffee:
+    "☕ **Coffee Roulette:** a short chat with a random member every week. Join with `/preferences`",
+  announce_goal: "🤝 **Shared goal:** a weekly goal we reach together. `/goal`",
   announcement: [
     "**The Azedev bot has been updated. What's new?**",
     "",
     "🎯 **Quests:** three small ones every day, and you can swap one. `/quests`",
     "🔥 **Streaks:** one active day a week is enough, and missing one week does not end it.",
     "🙏 **Thanks:** reply `!thanks` to someone who helped you, or use `/thanks`.",
-    "📅 **Daily question:** a new topic every day, points for every answer. `/daily view`",
-    "☕ **Coffee Roulette:** a short chat with a random member every week. Join with `/preferences`",
-    "🤝 **Shared goal:** a weekly goal we reach together. `/goal`",
+    "{daily}",
+    "{coffee}",
+    "{goal}",
     "🏆 **Leaderboard:** the weekly board restarts every Monday. `/leaderboard`",
     "🛍️ **Shop:** spend AzC points on roles. `/shop view`",
     "",

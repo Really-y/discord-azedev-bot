@@ -23,8 +23,8 @@ export const SETTING_KEYS = {
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
 
 /**
- * Stored when an admin turns a channel off. Unlike an empty value it is not
- * replaced by .env, and startup setup does not recreate the channel.
+ * Stored when an admin turns a channel or role off. Unlike an empty value it is not
+ * replaced by .env, and setup does not recreate it.
  */
 export const TURNED_OFF = "off";
 
@@ -93,6 +93,8 @@ export async function getAllSettings(): Promise<Record<SettingKey, string>> {
   return result;
 }
 
+const active = (id: string) => (id === TURNED_OFF ? "" : id);
+
 export async function getChannelIds(): Promise<{
   dailyQuestion: string;
   coffeeRoulette: string;
@@ -116,7 +118,6 @@ export async function getChannelIds(): Promise<{
     getSetting(SETTING_KEYS.communityChannelId),
     getSetting(SETTING_KEYS.adminReportChannelId),
   ]);
-  const active = (id: string) => (id === TURNED_OFF ? "" : id);
   return {
     dailyQuestion: active(dailyQuestion),
     coffeeRoulette: active(coffeeRoulette),
@@ -137,15 +138,19 @@ export async function getRoleIds(): Promise<{
     getSetting(SETTING_KEYS.veteranRoleId),
     getSetting(SETTING_KEYS.elitRoleId),
   ]);
-  return { activ, veteran, elit };
+  return {
+    activ: active(activ),
+    veteran: active(veteran),
+    elit: active(elit),
+  };
 }
 
 export async function getPingRoleId(): Promise<string> {
-  return getSetting(SETTING_KEYS.pingRoleId);
+  return active(await getSetting(SETTING_KEYS.pingRoleId));
 }
 
 export async function getGreeterRoleId(): Promise<string> {
-  return getSetting(SETTING_KEYS.greeterRoleId);
+  return active(await getSetting(SETTING_KEYS.greeterRoleId));
 }
 
 function parseIds(list: string | undefined): string[] {

@@ -15,7 +15,7 @@ import type {
 import { tAdmin } from "../i18n/admin.js";
 import type { Lang } from "../i18n/translate.js";
 import { isBotAdmin } from "../services/permissions.js";
-import { getLang } from "../services/settings.js";
+import { getChannelIds, getLang } from "../services/settings.js";
 import type { ComponentHandler, SlashCommand } from "../types/index.js";
 import {
   brandEmbed,
@@ -68,6 +68,20 @@ function draftButtons(id: string, lang: Lang) {
   );
 }
 
+/** News about the bot, without the features this server does not use. */
+export async function readyAnnouncement(lang: Lang): Promise<string> {
+  const { dailyQuestion, coffeeRoulette, community } = await getChannelIds();
+  const OFF = "\0";
+  return tAdmin(lang, "announcement", {
+    daily: dailyQuestion ? tAdmin(lang, "announce_daily") : OFF,
+    coffee: coffeeRoulette ? tAdmin(lang, "announce_coffee") : OFF,
+    goal: community ? tAdmin(lang, "announce_goal") : OFF,
+  })
+    .split("\n")
+    .filter((line) => line !== OFF)
+    .join("\n");
+}
+
 export const notifyCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("notify")
@@ -105,7 +119,7 @@ export const notifyCommand: SlashCommand = {
 
     const message =
       interaction.options.getString("message")?.trim() ||
-      tAdmin(lang, "announcement");
+      (await readyAnnouncement(lang));
     const content = EVERYONE + message;
     if (content.length > MAX_CONTENT_LENGTH) {
       await refuse(

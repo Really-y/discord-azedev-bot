@@ -24,7 +24,7 @@ import {
   updatePreferences,
 } from "../services/memberData.js";
 import type { Preferences } from "../services/memberData.js";
-import { getLang } from "../services/settings.js";
+import { getChannelIds, getLang } from "../services/settings.js";
 import type { ComponentHandler } from "../types/index.js";
 import { infoEmbed } from "../utils/embedBuilder.js";
 
@@ -53,13 +53,27 @@ const CHANGES: Record<string, Change> = {
   "insights:off": { insightsConsentAt: null },
 };
 
-export function preferencesPanel(
-  preferences: Preferences,
-  lang: Lang,
-): {
+interface PreferencesPanel {
   embeds: EmbedBuilder[];
   components: ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[];
-} {
+}
+
+/** The panel for this server: a pairing that is turned off is not offered. */
+export async function showPreferences(
+  preferences: Preferences,
+): Promise<PreferencesPanel> {
+  const [lang, { coffeeRoulette }] = await Promise.all([
+    getLang(),
+    getChannelIds(),
+  ]);
+  return preferencesPanel(preferences, lang, coffeeRoulette !== "");
+}
+
+function preferencesPanel(
+  preferences: Preferences,
+  lang: Lang,
+  hasCoffee: boolean,
+): PreferencesPanel {
   if (preferences.trackingOptOut) {
     const embed = infoEmbed(
       tPreferences(lang, "title"),
@@ -75,6 +89,8 @@ export function preferencesPanel(
   const row = new ActionRowBuilder<ButtonBuilder>();
   for (const { key, isOn } of TOGGLES) {
     const on = isOn(preferences);
+    // Whoever joined can still leave.
+    if (key === "coffee" && !hasCoffee && !on) continue;
     embed.addFields({
       name: tPreferences(lang, `${key}_name`),
       value: tPreferences(lang, on ? `${key}_on` : `${key}_off`),
@@ -146,7 +162,7 @@ export const preferencesComponents: ComponentHandler = {
     if (interaction.isButton() && args[0] === "open") {
       const preferences = await getPreferences(interaction.user.id);
       await interaction.reply({
-        ...preferencesPanel(preferences, await getLang()),
+        ...(await showPreferences(preferences)),
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -167,6 +183,6 @@ export const preferencesComponents: ComponentHandler = {
       },
       change,
     );
-    await interaction.update(preferencesPanel(preferences, await getLang()));
+    await interaction.update(await showPreferences(preferences));
   },
 };
