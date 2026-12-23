@@ -10,8 +10,10 @@ import type { Lang } from "../i18n/translate.js";
 import { isBotAdmin, mayOffer } from "../services/permissions.js";
 import {
   addAdminUserId,
+  DAILY_HOURS,
   getAdminUserIds,
   getAllSettings,
+  getDailyHour,
   getLang,
   removeAdminUserId,
   setSetting,
@@ -34,6 +36,7 @@ import {
   successEmbed,
   warningEmbed,
 } from "../utils/embedBuilder.js";
+import { clock } from "../utils/time.js";
 
 type Command = ChatInputCommandInteraction<"cached">;
 
@@ -73,6 +76,10 @@ async function view(_interaction: Command, lang: Lang): Promise<EmbedBuilder> {
   ).addFields(
     { name: tAdmin(lang, "view_channels"), value: channels.join("\n") },
     { name: tAdmin(lang, "view_roles"), value: roles.join("\n") },
+    {
+      name: tAdmin(lang, "view_daily_hour"),
+      value: clock(await getDailyHour()),
+    },
     {
       name: tAdmin(lang, "view_language"),
       value: tAdmin(lang, "language_name"),
@@ -260,6 +267,18 @@ async function setLanguage(interaction: Command): Promise<EmbedBuilder> {
   );
 }
 
+async function setDailyHour(
+  interaction: Command,
+  lang: Lang,
+): Promise<EmbedBuilder> {
+  const hour = interaction.options.getInteger("hour", true);
+  await setSetting(SETTING_KEYS.dailyQuestionHour, String(hour));
+  return successEmbed(
+    tAdmin(lang, "daily_hour_title"),
+    tAdmin(lang, "daily_hour_set", { time: clock(hour) }),
+  );
+}
+
 const SUBCOMMANDS: Record<
   string,
   (interaction: Command, lang: Lang) => Promise<EmbedBuilder>
@@ -270,6 +289,7 @@ const SUBCOMMANDS: Record<
   role: setRole,
   setup,
   admin: manageAdmins,
+  "daily-hour": setDailyHour,
   language: setLanguage,
 };
 
@@ -370,6 +390,21 @@ export const ayarCommand: SlashCommand = {
             .setDescription(
               "Üzv (əlavə etmək və ya silmək üçün) / Member (to add or remove)",
             ),
+        ),
+    )
+    .addSubcommand((sub) =>
+      sub
+        .setName("daily-hour")
+        .setDescription(
+          "Günün sualının saatı / When the daily question is posted",
+        )
+        .addIntegerOption((opt) =>
+          opt
+            .setName("hour")
+            .setDescription("Saat (8-20) / Hour (8-20)")
+            .setRequired(true)
+            .setMinValue(DAILY_HOURS.min)
+            .setMaxValue(DAILY_HOURS.max),
         ),
     )
     .addSubcommand((sub) =>

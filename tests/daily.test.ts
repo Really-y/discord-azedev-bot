@@ -18,7 +18,7 @@ import {
 } from "../src/services/dailyQuestion.js";
 import { db } from "../src/services/database.js";
 import { processMessage } from "../src/services/messageActivity.js";
-import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
+import { getDailyHour, SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { DAILY_PARTICIPATION_POINTS } from "../src/utils/constants.js";
 import { addDays, dayKeyToDate } from "../src/utils/time.js";
 import { fakeChannel, fakeGuild, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
@@ -213,7 +213,7 @@ describe("posting", () => {
   it("catches up only between 10:00 and 20:00", async () => {
     const env = setup();
     await setSetting(SETTING_KEYS.dailyQuestionChannelId, env.channel.id);
-    for (const time of ["2026-07-08T05:59:00Z", "2026-07-08T16:00:00Z"]) {
+    for (const time of ["2026-07-08T05:59:00Z", "2026-07-08T18:00:00Z"]) {
       vi.setSystemTime(new Date(time));
       await catchUpDailyQuestion(env.client);
     }
@@ -222,6 +222,22 @@ describe("posting", () => {
     await catchUpDailyQuestion(env.client);
     await catchUpDailyQuestion(env.client);
     expect(env.channel.sent).toHaveLength(1);
+  });
+
+  it("waits for the hour an admin chose, and ignores a broken one", async () => {
+    const env = setup();
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, env.channel.id);
+    await setSetting(SETTING_KEYS.dailyQuestionHour, "19");
+    vi.setSystemTime(new Date("2026-07-08T14:00:00Z"));
+    await catchUpDailyQuestion(env.client);
+    expect(env.channel.sent).toHaveLength(0);
+    vi.setSystemTime(new Date("2026-07-08T15:00:00Z"));
+    await catchUpDailyQuestion(env.client);
+    expect(env.channel.sent).toHaveLength(1);
+    for (const broken of ["25", "x", "3", ""]) {
+      await setSetting(SETTING_KEYS.dailyQuestionHour, broken);
+      expect(await getDailyHour()).toBe(10);
+    }
   });
 
   it("works without thread permission: answers become replies", async () => {

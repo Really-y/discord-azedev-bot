@@ -41,7 +41,7 @@ const az = {
     "Bu suala düymə ilə artıq bir neçə cavab yazmısan. Davamını birbaşa mövzuda (thread) yaz. Mətnin:\n\n{answer}",
   none_title: "Hələ sual yoxdur",
   none_body:
-    "Bugünkü sual hələ paylaşılmayıb. Yeni sual hər gün saat 10:00-da gəlir.",
+    "Bugünkü sual hələ paylaşılmayıb. Yeni sualın vaxtı: **{time}**.",
   none_channel: "Günün sualı bu serverdə hələ açılmayıb.",
   no_permission_title: "İcazə yoxdur",
   no_permission_body: "Günün sualını yalnız adminlər dəyişə bilər.",
@@ -109,7 +109,7 @@ const en: Record<keyof typeof az, string> = {
     "You've already posted several answers with the button. Continue directly in the thread. Your text:\n\n{answer}",
   none_title: "No question yet",
   none_body:
-    "Today's question has not been posted yet. A new one arrives every day at 10:00.",
+    "Today's question has not been posted yet. New questions arrive at **{time}**.",
   none_channel: "The daily question is not set up on this server yet.",
   no_permission_title: "No permission",
   no_permission_body: "Only admins can change the question of the day.",

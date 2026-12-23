@@ -117,7 +117,7 @@ skips overlapping runs.
 
 | Job | Runs | How it avoids duplicates and catches up |
 |---|---|---|
-| `dailyQuestion` | hourly 10–19 | One row per day, written after sending. Skips a day when nobody answered yesterday's |
+| `dailyQuestion` | hourly 8–21, from `/ayar daily-hour` (default 10) | One row per day, written after sending. Skips a day when nobody answered yesterday's |
 | `communityGoal` | every hour at :30 | One row per ISO week |
 | `pulse` | hourly | One row per ISO week; opens Tue 12:00, closes Thu 12:00 |
 | `coffeeRoulette` | Fri hourly 12–20 | `onceAWeek`; `CoffeePair.threadId` records how far each pair got. With nobody to pair, one invitation in four weeks |

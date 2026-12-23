@@ -28,12 +28,13 @@ const az = {
   view_title: "Bot tənzimləmələri",
   view_channels: "Kanallar",
   view_roles: "Rollar",
+  view_daily_hour: "Günün sualının vaxtı",
   view_language: "Dil",
   not_set: "təyin olunmayıb",
   turned_off: "söndürülüb",
   language_name: "Azərbaycan dili",
   view_hint:
-    "Dəyişmək üçün: `/ayar channel`, `/ayar role`, `/ayar language`. Kanalı söndürmək üçün: `/ayar off`. `/ayar setup` çatışmayan kanal və rolları yaradır, günün sualı bildirişi rolunu isə özün seçirsən.",
+    "Dəyişmək üçün: `/ayar channel`, `/ayar role`, `/ayar daily-hour`, `/ayar language`. Kanalı söndürmək üçün: `/ayar off`. `/ayar setup` çatışmayan kanal və rolları yaradır, günün sualı bildirişi rolunu isə özün seçirsən.",
 
   channel_set_title: "Kanal təyin olundu",
   channel_set: "{label}: {channel}",
@@ -56,6 +57,10 @@ const az = {
     "Bu rolun idarəetmə icazələri var. Bot belə rolları avtomatik paylamır.",
   role_problem_private:
     "Bu rol gizli kanalları açır. Onu yalnız serverdə **Manage Roles** icazəsi olan admin seçə bilər.",
+
+  daily_hour_title: "Vaxt dəyişdi",
+  daily_hour_set:
+    "Günün sualının yeni vaxtı: **{time}**. Bugünkü sual artıq paylaşılıbsa, dəyişiklik sabahdan görünəcək. Üzvlərin ən aktiv olduğu saatları `/health` göstərir.",
 
   language_set_title: "Dil dəyişdi",
   language_set: "Bot bundan sonra Azərbaycan dilində yazacaq.",
@@ -154,12 +159,13 @@ const en: Record<keyof typeof az, string> = {
   view_title: "Bot settings",
   view_channels: "Channels",
   view_roles: "Roles",
+  view_daily_hour: "Daily question time",
   view_language: "Language",
   not_set: "not set",
   turned_off: "turned off",
   language_name: "English",
   view_hint:
-    "To change them: `/ayar channel`, `/ayar role`, `/ayar language`. To turn a channel off: `/ayar off`. `/ayar setup` creates missing channels and roles; you choose the daily question ping role yourself.",
+    "To change them: `/ayar channel`, `/ayar role`, `/ayar daily-hour`, `/ayar language`. To turn a channel off: `/ayar off`. `/ayar setup` creates missing channels and roles; you choose the daily question ping role yourself.",
 
   channel_set_title: "Channel set",
   channel_set: "{label}: {channel}",
@@ -182,6 +188,10 @@ const en: Record<keyof typeof az, string> = {
     "This role has moderation or management permissions. The bot doesn't hand those out automatically.",
   role_problem_private:
     "This role opens private channels. Only an admin with the **Manage Roles** permission in this server can choose it.",
+
+  daily_hour_title: "Time changed",
+  daily_hour_set:
+    "The daily question will be posted at **{time}** from now on. If today's is already out, the change shows tomorrow. `/health` shows when members are most active.",
 
   language_set_title: "Language changed",
   language_set: "The bot will write in English from now on.",

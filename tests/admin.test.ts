@@ -148,6 +148,12 @@ describe("/ayar", () => {
     expect((await ayar(setupGuild(), { subcommand: "view" })).embeds[0].title).toBe("Bot settings");
   });
 
+  it("changes when the daily question is posted", async () => {
+    await ayar(setupGuild(), { subcommand: "daily-hour", hour: 9 });
+    expect(JSON.stringify(await ayar(setupGuild(), { subcommand: "view" }))).toContain("09:00");
+    await setSetting(SETTING_KEYS.dailyQuestionHour, "");
+  });
+
   it("sets channels and roles and shows them as mentions", async () => {
     const guild = setupGuild();
     const community = addChannel(guild, "general");

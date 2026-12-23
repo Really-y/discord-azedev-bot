@@ -15,6 +15,7 @@ export const SETTING_KEYS = {
   communityChannelId: "COMMUNITY_CHANNEL_ID",
   adminReportChannelId: "ADMIN_REPORT_CHANNEL_ID",
   greeterRoleId: "GREETER_ROLE_ID",
+  dailyQuestionHour: "DAILY_QUESTION_HOUR",
   // Not LANGUAGE, which Linux systems set themselves.
   language: "BOT_LANGUAGE",
 } as const;
@@ -64,6 +65,16 @@ export function clearSettingsCache(): void {
 export async function getLang(): Promise<Lang> {
   const value = await getSetting(SETTING_KEYS.language);
   return value === "en" ? "en" : "az";
+}
+
+/** Local hours in which an admin may have the daily question posted. */
+export const DAILY_HOURS = { min: 8, max: 20, default: 10 } as const;
+
+export async function getDailyHour(): Promise<number> {
+  const hour = Number(await getSetting(SETTING_KEYS.dailyQuestionHour));
+  const valid =
+    Number.isInteger(hour) && hour >= DAILY_HOURS.min && hour <= DAILY_HOURS.max;
+  return valid ? hour : DAILY_HOURS.default;
 }
 
 export async function getAllSettings(): Promise<

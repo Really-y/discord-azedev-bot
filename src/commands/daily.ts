@@ -13,7 +13,7 @@ import {
 } from "../services/dailyQuestion.js";
 import type { PostResult } from "../services/dailyQuestion.js";
 import { isBotAdmin } from "../services/permissions.js";
-import { getChannelIds, getLang } from "../services/settings.js";
+import { getChannelIds, getDailyHour, getLang } from "../services/settings.js";
 import { tDaily } from "../i18n/daily.js";
 import type { Lang } from "../i18n/translate.js";
 import type { SlashCommand } from "../types/index.js";
@@ -24,6 +24,7 @@ import {
   warningEmbed,
 } from "../utils/embedBuilder.js";
 import { messageUrl } from "../utils/text.js";
+import { clock } from "../utils/time.js";
 
 async function view(interaction: ChatInputCommandInteraction): Promise<void> {
   const [lang, question] = await Promise.all([getLang(), getOpenQuestion()]);
@@ -33,7 +34,9 @@ async function view(interaction: ChatInputCommandInteraction): Promise<void> {
       embeds: [
         infoEmbed(
           tDaily(lang, "none_title"),
-          tDaily(lang, dailyQuestion ? "none_body" : "none_channel"),
+          tDaily(lang, dailyQuestion ? "none_body" : "none_channel", {
+            time: clock(await getDailyHour()),
+          }),
         ),
       ],
       flags: MessageFlags.Ephemeral,

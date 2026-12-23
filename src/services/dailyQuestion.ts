@@ -17,7 +17,12 @@ import { generateDailyQuestion } from "./ai.js";
 import { db } from "./database.js";
 import { ensureUser } from "./points.js";
 import { isOptedOut } from "./progress.js";
-import { getChannelIds, getLang, getPingRoleId } from "./settings.js";
+import {
+  getChannelIds,
+  getDailyHour,
+  getLang,
+  getPingRoleId,
+} from "./settings.js";
 import {
   cleanQuestion,
   isLightDay,
@@ -44,8 +49,8 @@ const RECENT_FOR_AI = 14;
 /** Questions checked so that a fallback is not repeated. */
 const RECENT_FOR_FALLBACK = 60;
 
-/** Local hours in which a missed question is still worth posting. */
-const CATCH_UP_HOURS = { from: 10, until: 20 };
+/** A missed question is still worth posting until this local hour. */
+const LAST_POST_HOUR = 21;
 
 /**
  * A question is current until the next one arrives, so yesterday's still
@@ -306,7 +311,7 @@ async function postLocked(
 /** Posts today's question if it was missed and the day is not over yet. */
 export async function catchUpDailyQuestion(client: Client): Promise<void> {
   const hour = localHour();
-  if (hour < CATCH_UP_HOURS.from || hour >= CATCH_UP_HOURS.until) return;
+  if (hour < (await getDailyHour()) || hour > LAST_POST_HOUR) return;
   const { status } = await postDailyQuestion(client);
   if (status === "no_channel") {
     logger.warn("Daily question: channel is not set or not reachable");
