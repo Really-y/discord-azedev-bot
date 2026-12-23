@@ -1,7 +1,8 @@
+import "./env.js";
 import { Client, GatewayIntentBits, Partials } from "discord.js";
-import { registerEvents } from "./events";
-import { db } from "./services/database";
-import { logger } from "./utils/logger";
+import { registerEvents } from "./events/index.js";
+import { db } from "./services/database.js";
+import { logger } from "./utils/logger.js";
 
 const REQUIRED_ENV_VARS = [
   "DISCORD_TOKEN",
@@ -28,10 +29,19 @@ const client = new Client({
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMessageReactions,
+    GatewayIntentBits.GuildVoiceStates,
     GatewayIntentBits.MessageContent,
     GatewayIntentBits.DirectMessages,
   ],
-  partials: [Partials.Channel, Partials.Message, Partials.User],
+  // GuildMember is needed to hear about uncached members leaving.
+  partials: [
+    Partials.Channel,
+    Partials.Message,
+    Partials.User,
+    Partials.Reaction,
+    Partials.GuildMember,
+  ],
 });
 
 const shutdown = async (signal: string): Promise<void> => {

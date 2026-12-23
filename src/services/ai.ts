@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { Groq } from "groq-sdk";
-import { logger } from "../utils/logger";
+import { logger } from "../utils/logger.js";
+import type { Lang } from "../i18n/translate.js";
 
 export class AIServiceError extends Error {
   constructor(
@@ -16,18 +17,30 @@ export class AIServiceError extends Error {
 const GEMINI_TIMEOUT_MS = 15_000;
 const GROQ_TIMEOUT_MS = 10_000;
 
-const SYSTEM_PROMPT_BASE = [
-  "Respond in English language only",
-  "Tone: professional, realistic, direct",
-  "Avoid motivational clichés, toxic positivity, and generic encouragement",
-  "Keep responses concise and substantive",
-].join("\n");
+// Overridable because both providers retire models regularly.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
 
-const DAILY_QUESTION_PROMPT_SUFFIX = [
-  "Generate a discussion question about software development, startups, or technology",
-  "The question should spark debate or critical thinking",
+// Reasoning models spend part of this budget before they write the answer.
+const MAX_OUTPUT_TOKENS = 1500;
+
+function systemPrompt(lang: Lang): string {
+  return [
+    lang === "az"
+      ? "Respond in natural, grammatically correct Azerbaijani (Latin script) only. Do not mix in Turkish words"
+      : "Respond in English only",
+    "Tone: professional, realistic, direct",
+    "Avoid motivational clichés, toxic positivity, and generic encouragement",
+    "Keep responses concise and substantive",
+  ].join("\n");
+}
+
+const DAILY_QUESTION_RULES = [
+  "Generate a discussion question for a Discord community of developers and startup people",
+  "Anyone from a beginner to a senior must be able to answer from their own experience in one or two sentences",
+  "It should invite different opinions, not have one correct answer",
   "Do NOT include an answer — only the question",
-  "One question only, no preamble",
+  "One question only, at most 40 words, no preamble, no quotation marks",
 ].join("\n");
 
 let geminiClient: GoogleGenAI | null = null;
@@ -52,93 +65,85 @@ function getGroqClient(): Groq {
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(`Timeout after ${ms}ms`)), ms),
-    ),
-  ]);
+  let timer: NodeJS.Timeout;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Timeout after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-async function tryGemini(prompt: string): Promise<string> {
-  const client = getGeminiClient();
-  try {
-    const response = await withTimeout(
-      client.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: {
-          systemInstruction: SYSTEM_PROMPT_BASE,
-          temperature: 0.8,
-        },
-      }),
-      GEMINI_TIMEOUT_MS,
-    );
-    const text = response.text;
-    if (!text) throw new Error("Gemini returned empty response");
-    return text.trim();
-  } catch (error) {
-    logger.warn("Gemini failed, attempting retry", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    const response = await withTimeout(
-      client.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: {
-          systemInstruction: SYSTEM_PROMPT_BASE,
-          temperature: 0.8,
-        },
-      }),
-      GEMINI_TIMEOUT_MS,
-    );
-    const text = response.text;
-    if (!text) throw new Error("Gemini returned empty response on retry");
-    return text.trim();
-  }
-}
-
-async function tryGroq(prompt: string): Promise<string> {
-  const client = getGroqClient();
+async function callGemini(prompt: string, lang: Lang): Promise<string> {
   const response = await withTimeout(
-    client.chat.completions.create({
-      model: "llama-3-8b-instruct",
+    getGeminiClient().models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+      config: { systemInstruction: systemPrompt(lang), temperature: 0.8 },
+    }),
+    GEMINI_TIMEOUT_MS,
+  );
+  const text = response.text?.trim();
+  if (!text) throw new Error("Gemini returned empty response");
+  return text;
+}
+
+async function callGroq(prompt: string, lang: Lang): Promise<string> {
+  const response = await withTimeout(
+    getGroqClient().chat.completions.create({
+      model: GROQ_MODEL,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT_BASE },
+        { role: "system", content: systemPrompt(lang) },
         { role: "user", content: prompt },
       ],
       temperature: 0.8,
-      max_tokens: 256,
+      max_tokens: MAX_OUTPUT_TOKENS,
     }),
     GROQ_TIMEOUT_MS,
   );
-  const text = response.choices[0]?.message?.content;
+  const text = response.choices[0]?.message?.content?.trim();
   if (!text) throw new Error("Groq returned empty response");
-  return text.trim();
+  return text;
 }
 
-async function generate(prompt: string): Promise<string | null> {
-  try {
-    return await tryGemini(prompt);
-  } catch (geminiError) {
-    logger.warn("Gemini failed, falling back to Groq", {
-      error: geminiError instanceof Error ? geminiError.message : String(geminiError),
-    });
+/**
+ * Generates text, trying Gemini twice and then Groq. Returns null when every
+ * provider fails, so callers must have a fallback.
+ *
+ * Never pass member names, IDs or message text in `prompt`: Discord's developer
+ * policy and the bot's own privacy promise both rule it out.
+ */
+export async function generateText(
+  prompt: string,
+  lang: Lang,
+): Promise<string | null> {
+  const attempts = [
+    { provider: "gemini", call: callGemini },
+    { provider: "gemini", call: callGemini },
+    { provider: "groq", call: callGroq },
+  ];
+  for (const { provider, call } of attempts) {
     try {
-      return await tryGroq(prompt);
-    } catch (groqError) {
-      logger.error("Both AI providers failed", {
-        gemini: geminiError instanceof Error ? geminiError.message : String(geminiError),
-        groq: groqError instanceof Error ? groqError.message : String(groqError),
+      return await call(prompt, lang);
+    } catch (error) {
+      logger.warn(`AI provider ${provider} failed`, {
+        error: error instanceof Error ? error.message : String(error),
       });
-      return null;
     }
   }
+  logger.error("All AI providers failed");
+  return null;
 }
 
-export async function generateDailyQuestion(topic?: string): Promise<string | null> {
-  const prompt = topic
-    ? `${DAILY_QUESTION_PROMPT_SUFFIX}\nTopic: ${topic}`
-    : DAILY_QUESTION_PROMPT_SUFFIX;
-  return generate(prompt);
+/** `recent` are earlier questions that the new one should not repeat. */
+export async function generateDailyQuestion(
+  lang: Lang,
+  topic: string,
+  recent: readonly string[] = [],
+): Promise<string | null> {
+  const parts = [DAILY_QUESTION_RULES, `Topic: ${topic}`];
+  if (recent.length > 0) {
+    parts.push(
+      `Do not repeat or rephrase any of these:\n${recent.map((q) => `- ${q}`).join("\n")}`,
+    );
+  }
+  return generateText(parts.join("\n\n"), lang);
 }

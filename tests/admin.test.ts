@@ -1,0 +1,261 @@
+import { ChannelType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ayarCommand } from "../src/commands/ayar.js";
+import { notifyCommand, notifyComponents } from "../src/commands/notify.js";
+import { tAdmin } from "../src/i18n/admin.js";
+import { db } from "../src/services/database.js";
+import {
+  clearSettingsCache,
+  getAdminUserIds,
+  getChannelIds,
+  getGreeterRoleId,
+  getLang,
+  getRoleIds,
+  setSetting,
+  SETTING_KEYS,
+} from "../src/services/settings.js";
+import { ensureSetup } from "../src/services/setup.js";
+import { fakeChannel, fakeGuild, fakeId, fakeInteraction, fakeUser } from "./helpers/discord.js";
+
+interface GuildOptions {
+  permissions?: bigint[];
+}
+
+function setupGuild({ permissions = [PermissionFlagsBits.Administrator] }: GuildOptions = {}) {
+  const guild: any = fakeGuild();
+  const fetchFrom = (cache: Map<string, unknown>, code: number) =>
+    vi.fn(async (id: string) => {
+      if (cache.has(id)) return cache.get(id);
+      throw Object.assign(new Error("Unknown"), { code });
+    });
+  const { channels, roles } = guild;
+  channels.fetch = fetchFrom(channels.cache, 10003);
+  roles.fetch = fetchFrom(roles.cache, 10011);
+  roles.everyone = { id: guild.id };
+  channels.create = vi.fn(async (input: any) => addChannel(guild, input.name, Boolean(input.permissionOverwrites)));
+  roles.create = vi.fn(async (input: any) => addRole(guild, input.name));
+  guild.members.me = {
+    id: "bot",
+    permissions: new PermissionsBitField(permissions),
+    roles: { highest: { comparePositionTo: () => 1 } },
+  };
+  return guild;
+}
+function addChannel(guild: any, name: string, isPrivate = false) {
+  const channel = fakeChannel();
+  Object.assign(channel, {
+    name,
+    type: ChannelType.GuildText,
+    permissionsFor: (target: { id: string }) =>
+      new PermissionsBitField(target.id === guild.id && isPrivate ? 0n : PermissionsBitField.All),
+  });
+  guild.channels.cache.set(channel.id, channel);
+  return channel;
+}
+function addRole(guild: any, name: string, permissions = 0n) {
+  const role = { id: fakeId(), name, managed: false, permissions: new PermissionsBitField(permissions) };
+  guild.roles.cache.set(role.id, role);
+  return role;
+}
+
+beforeEach(async () => {
+  await db.setting.deleteMany();
+  clearSettingsCache();
+  delete process.env.ADMIN_USER_IDS;
+});
+
+async function ayar(guild: unknown, options: Record<string, unknown>, who: { userId?: string; admin?: boolean } = { admin: true }) {
+  const interaction = fakeInteraction({ guild, options, ...who });
+  await ayarCommand.execute(interaction as never);
+  expect(interaction.text()).not.toMatch(/\{\w+\}/);
+  expect(interaction.sent[0]).toMatchObject({ method: "deferReply", ephemeral: true });
+  return interaction.last();
+}
+
+describe("setup", () => {
+  it("creates only the original items at startup", async () => {
+    const guild = setupGuild();
+    await ensureSetup(guild, "core", "az");
+    expect(guild.channels.create.mock.calls.map(([input]: any) => input.name)).toEqual([
+      "daily-question", "coffee-roulette", "leaderboard",
+    ]);
+    expect(guild.roles.create.mock.calls.map(([input]: any) => input.name)).toEqual([
+      "Active Member", "Veteran", "Elite",
+    ]);
+    expect(guild.channels.create.mock.calls[0][0].topic).toBe(tAdmin("az", "topic_daily"));
+    expect((await getChannelIds()).community).toBe("");
+  });
+
+  it("adds the rest with /ayar setup and creates nothing twice", async () => {
+    const guild = setupGuild();
+    await ensureSetup(guild, "core", "az");
+    await Promise.all([ayar(guild, { subcommand: "setup" }), ayar(guild, { subcommand: "setup" })]);
+    await ayar(guild, { subcommand: "setup" });
+    expect(guild.channels.create).toHaveBeenCalledTimes(6);
+    expect(guild.roles.create).toHaveBeenCalledTimes(4);
+    const report = guild.channels.create.mock.calls.find(([input]: any) => input.name === "admin-report")[0];
+    expect(report.permissionOverwrites[0]).toMatchObject({ id: guild.id, deny: [PermissionFlagsBits.ViewChannel] });
+    expect(report.permissionOverwrites[1].id).toBe("bot");
+    expect(await getGreeterRoleId()).not.toBe("");
+  });
+
+  it("adopts same-named items, but no public report channel or staff role", async () => {
+    const guild = setupGuild();
+    const welcome = addChannel(guild, "welcome");
+    const report = addChannel(guild, "admin-report");
+    const veteran = addRole(guild, "Veteran");
+    const elite = addRole(guild, "Elite", PermissionFlagsBits.Administrator);
+    await ayar(guild, { subcommand: "setup" });
+    const channels = await getChannelIds();
+    const roles = await getRoleIds();
+    expect(channels.welcome).toBe(welcome.id);
+    expect(channels.adminReport).not.toBe(report.id);
+    expect(roles.veteran).toBe(veteran.id);
+    expect(roles.elit).not.toBe(elite.id);
+  });
+
+  it("replaces deleted items but not ones it merely failed to look up", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const guild = setupGuild();
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, "deleted");
+    await ensureSetup(guild, "core", "en");
+    expect(guild.channels.create).toHaveBeenCalledTimes(3);
+    guild.channels.fetch = vi.fn(async () => Promise.reject(new Error("timeout")));
+    const results = await ensureSetup(guild, "core", "en");
+    expect(guild.channels.create).toHaveBeenCalledTimes(3);
+    expect(results[0].status).toBe("failed");
+  });
+
+  it("reports missing permissions", async () => {
+    const guild = setupGuild({ permissions: [] });
+    const reply = await ayar(guild, { subcommand: "setup" });
+    expect(reply.embeds[0].description).toContain("Manage Channels");
+    expect(reply.embeds[0].description).toContain("Manage Roles");
+    expect(guild.channels.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("/ayar", () => {
+  it("is for admins", async () => {
+    const reply = await ayar(setupGuild(), { subcommand: "language", language: "en" }, {});
+    expect(reply.embeds[0].title).toContain("İcazə yoxdur");
+    expect(await getLang()).toBe("az");
+  });
+
+  it("switches language and answers in the new one", async () => {
+    const reply = await ayar(setupGuild(), { subcommand: "language", language: "en" });
+    expect(reply.embeds[0].title).toContain("Language changed");
+    expect((await ayar(setupGuild(), { subcommand: "view" })).embeds[0].title).toBe("Bot settings");
+  });
+
+  it("sets channels and roles and shows them as mentions", async () => {
+    const guild = setupGuild();
+    const community = addChannel(guild, "general");
+    const greeters = addRole(guild, "Helpers");
+    await ayar(guild, { subcommand: "channel", type: "community", channel: community });
+    await ayar(guild, { subcommand: "role", type: "greeter", role: greeters });
+    const [channels, roles] = (await ayar(guild, { subcommand: "view" })).embeds[0].fields!;
+    expect(channels.value).toContain(`<#${community.id}>`);
+    expect(roles.value).toContain(`<@&${greeters.id}>`);
+  });
+
+  it("warns about a public report channel and refuses staff roles", async () => {
+    const guild = setupGuild();
+    const reply = await ayar(guild, { subcommand: "channel", type: "admin_report", channel: addChannel(guild, "x") });
+    expect(reply.embeds[0].description).toContain("bütün üzvlər görür");
+    await ayar(guild, { subcommand: "role", type: "ping_role", role: addRole(guild, "Mod", PermissionFlagsBits.ManageGuild) });
+    expect(await db.setting.findUnique({ where: { key: "PING_ROLE_ID" } })).toBeNull();
+  });
+
+  it("lets only Administrators and env admins change the admin list", async () => {
+    const guild = setupGuild();
+    const change = (action: string, id: string, who: object) =>
+      ayar(guild, { subcommand: "admin", action, user: fakeUser(id, id) }, who);
+    process.env.ADMIN_USER_IDS = "owner";
+    await change("add", "helper", { userId: "owner" });
+    expect(await getAdminUserIds()).toContain("helper");
+    await change("add", "friend", { userId: "helper" });
+    expect(await getAdminUserIds()).not.toContain("friend");
+    await change("remove", "owner", { admin: true });
+    expect(await getAdminUserIds()).toContain("owner");
+    await change("remove", "helper", { admin: true });
+    expect(await getAdminUserIds()).not.toContain("helper");
+    expect((await ayar(guild, { subcommand: "admin", action: "list" })).embeds[0].description).toContain("<@owner>");
+  });
+});
+
+describe("/notify", () => {
+  const prepare = async (options: Record<string, unknown> = {}, admin = true) => {
+    const guild = setupGuild();
+    const channel = addChannel(guild, "news");
+    const interaction = fakeInteraction({ guild, admin, options: { channel, ...options } });
+    await notifyCommand.execute(interaction as never);
+    const reply = interaction.last();
+    const ids = reply.components.flatMap((row) =>
+      (row as { components: { custom_id: string }[] }).components.map((b) => b.custom_id),
+    );
+    return { channel, reply, send: ids[0], cancel: ids[1] };
+  };
+  const press = async (customId: string) => {
+    const interaction = fakeInteraction({ customId });
+    await notifyComponents.execute(interaction as never, customId.split(":").slice(1));
+    return interaction;
+  };
+
+  it("previews without pinging and sends once", async () => {
+    const { channel, reply, send } = await prepare({ message: "Salam" });
+    expect(reply).toMatchObject({ ephemeral: true, allowedMentions: { parse: [] } });
+    expect(channel.sent).toHaveLength(0);
+    const [first] = await Promise.all([press(send), press(send)]);
+    expect(channel.sent).toHaveLength(1);
+    expect(channel.sent[0]).toMatchObject({
+      content: "@everyone\n\nSalam", allowedMentions: { parse: ["everyone"] },
+    });
+    expect(first.last().embeds[0].title).toContain("Elan göndərildi");
+  });
+
+  it("sends nothing when cancelled, expired or refused", async () => {
+    const cancelled = await prepare();
+    await press(cancelled.cancel);
+    expect((await press(cancelled.send)).last().embeds[0].title).toContain("vaxtı bitib");
+    expect(cancelled.channel.sent).toHaveLength(0);
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const expired = await prepare();
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+    await press(expired.send);
+    expect(expired.channel.sent).toHaveLength(0);
+    vi.useRealTimers();
+
+    expect((await prepare({}, false)).reply.components).toEqual([]);
+  });
+
+  it("reports a failed send and allows another try", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { channel, send } = await prepare({ message: "Salam" });
+    const original = channel.send;
+    channel.send = vi.fn(async () => Promise.reject(new Error("Missing Access")));
+    expect((await press(send)).last().embeds[0].title).toContain("alınmadı");
+    channel.send = original;
+    await press(send);
+    expect(channel.sent).toHaveLength(1);
+  });
+
+  it("checks the length, and the default text fits in both languages", async () => {
+    expect((await prepare({ message: "a".repeat(1990) })).reply.embeds[0].title).toContain("çox uzundur");
+    expect((await prepare({ message: "a".repeat(1989) })).send).toBeDefined();
+    for (const lang of ["az", "en"] as const) {
+      await setSetting(SETTING_KEYS.language, lang);
+      const { reply } = await prepare();
+      expect(reply.content).toContain(tAdmin(lang, "announcement"));
+    }
+  });
+});
+
+describe("command definitions", () => {
+  it("are accepted by Discord's builders", () => {
+    for (const command of [ayarCommand, notifyCommand]) {
+      expect(() => command.data.toJSON()).not.toThrow();
+    }
+  });
+});

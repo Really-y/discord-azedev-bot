@@ -1,22 +1,41 @@
 import { REST } from "discord.js";
 import { Routes } from "discord.js";
 import type { Client } from "discord.js";
-import type { SlashCommand, PrefixCommand } from "../types";
-import { logger } from "../utils/logger";
+import type { SlashCommand, PrefixCommand } from "../types/index.js";
+import { logger } from "../utils/logger.js";
 
-import { profileCommand } from "./profile";
-import { leaderboardCommand } from "./leaderboard";
-import { helpCommand } from "./help";
-import { dailyCommand } from "./daily";
-import { thanksCommand } from "./thanks";
-import { ayarCommand } from "./ayar";
-import { notifyCommand } from "./notify";
+import { achievementsCommand } from "./achievements.js";
+import { ayarCommand } from "./ayar.js";
+import { dailyCommand } from "./daily.js";
+import { goalCommand } from "./goal.js";
+import { healthCommand } from "./health.js";
+import { helpCommand } from "./help.js";
+import { insightsCommand } from "./insights.js";
+import { leaderboardCommand } from "./leaderboard.js";
+import { myDataCommand } from "./mydata.js";
+import { notifyCommand } from "./notify.js";
+import { preferencesCommand } from "./preferences.js";
+import { profileCommand } from "./profile.js";
+import { questsCommand } from "./quests.js";
+import { quizCommand } from "./quiz.js";
+import { shopCommand } from "./shop.js";
+import { thanksCommand, thanksSlashCommand } from "./thanks.js";
 
 export const slashCommands: SlashCommand[] = [
-  profileCommand,
-  leaderboardCommand,
   helpCommand,
+  profileCommand,
+  questsCommand,
+  achievementsCommand,
+  leaderboardCommand,
+  goalCommand,
   dailyCommand,
+  thanksSlashCommand,
+  quizCommand,
+  insightsCommand,
+  shopCommand,
+  preferencesCommand,
+  myDataCommand,
+  healthCommand,
   ayarCommand,
   notifyCommand,
 ];

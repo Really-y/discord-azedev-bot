@@ -1,7 +1,7 @@
-import { db } from "./database";
-import { getRoleIds } from "./settings";
-import { logger } from "../utils/logger";
-import { XP_VALUES, ROLE_THRESHOLDS } from "../utils/constants";
+import { db } from "./database.js";
+import { getRoleIds } from "./settings.js";
+import { logger } from "../utils/logger.js";
+import { ROLE_THRESHOLDS } from "../utils/constants.js";
 import type { Guild, GuildMember } from "discord.js";
 
 export function levelFromXp(totalXp: number): number {
@@ -19,62 +19,19 @@ export async function awardXp(
 ): Promise<{ leveledUp: boolean; newLevel: number }> {
   const user = await db.user.upsert({
     where: { discordId },
-    update: {},
-    create: { discordId, username },
+    update: { xp: { increment: amount } },
+    create: { discordId, username, xp: amount },
   });
 
-  const oldLevel = user.level;
-  const newXp = user.xp + amount;
-  const newLevel = levelFromXp(newXp);
+  const newLevel = levelFromXp(user.xp);
+  if (newLevel === user.level) return { leveledUp: false, newLevel };
 
-  await db.user.update({
-    where: { discordId },
-    data: { xp: newXp, level: newLevel, username },
-  });
-
-  const leveledUp = newLevel > oldLevel;
+  await db.user.update({ where: { discordId }, data: { level: newLevel } });
+  const leveledUp = newLevel > user.level;
   if (leveledUp) {
-    logger.info(`User ${discordId} leveled up: ${oldLevel} → ${newLevel}`);
+    logger.info(`User ${discordId} leveled up: ${user.level} → ${newLevel}`);
   }
-
   return { leveledUp, newLevel };
-}
-
-const xpCooldowns = new Map<string, number>();
-
-export async function awardMessageXp(
-  discordId: string,
-  username: string,
-): Promise<{ leveledUp: boolean; newLevel: number } | null> {
-  const now = Date.now();
-  const last = xpCooldowns.get(discordId);
-  if (last && now - last < 60_000) {
-    return null;
-  }
-  xpCooldowns.set(discordId, now);
-
-  return awardXp(discordId, username, XP_VALUES.message);
-}
-
-export async function awardThanksXp(
-  discordId: string,
-  username: string,
-): Promise<{ leveledUp: boolean; newLevel: number }> {
-  return awardXp(discordId, username, XP_VALUES.thanksReceived);
-}
-
-export async function awardDailyParticipationXp(
-  discordId: string,
-  username: string,
-): Promise<{ leveledUp: boolean; newLevel: number }> {
-  return awardXp(discordId, username, XP_VALUES.dailyParticipation);
-}
-
-export async function awardCoffeeRouletteXp(
-  discordId: string,
-  username: string,
-): Promise<{ leveledUp: boolean; newLevel: number }> {
-  return awardXp(discordId, username, XP_VALUES.coffeeRoulette);
 }
 
 export async function roleForLevel(
@@ -116,12 +73,4 @@ async function assignRole(
       error: error instanceof Error ? error.message : String(error),
     });
   }
-}
-
-export async function updateLastActive(discordId: string): Promise<void> {
-  await db.user.update({
-    where: { discordId },
-    data: { lastActive: new Date() },
-  }).catch(() => {
-  });
 }

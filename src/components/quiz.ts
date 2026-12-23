@@ -1,0 +1,283 @@
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
+import type { EmbedBuilder } from "discord.js";
+import { MOTIVATION_TYPES } from "../domain/motivation.js";
+import type { MotivationType } from "../domain/motivation.js";
+import {
+  QUIZ_LENGTH,
+  QUIZ_OPTIONS,
+  decodeAnswers,
+  encodeAnswers,
+  scoreQuiz,
+} from "../domain/quiz.js";
+import { MOTIVATION_EMOJI, tQuiz } from "../i18n/quiz.js";
+import type { QuizKey } from "../i18n/quiz.js";
+import type { Lang } from "../i18n/translate.js";
+import {
+  claimShare,
+  deleteMotivation,
+  getMotivation,
+  releaseShare,
+  saveMotivation,
+} from "../services/quiz.js";
+import { getLang } from "../services/settings.js";
+import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
+import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
+import { logger } from "../utils/logger.js";
+
+const PREFIX = "quiz";
+const LETTERS = ["A", "B", "C", "D"] as const;
+
+interface QuizView {
+  embeds: EmbedBuilder[];
+  components: ActionRowBuilder<ButtonBuilder>[];
+}
+
+function button(
+  id: string,
+  label: string,
+  style: ButtonStyle = ButtonStyle.Secondary,
+): ButtonBuilder {
+  return new ButtonBuilder()
+    .setCustomId(`${PREFIX}:${id}`)
+    .setLabel(label)
+    .setStyle(style);
+}
+
+function row(...buttons: ButtonBuilder[]): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
+}
+
+export function introView(lang: Lang, saved: MotivationType | null): QuizView {
+  const body = [tQuiz(lang, "intro_body")];
+  const buttons = [button("start", tQuiz(lang, "start"), ButtonStyle.Primary)];
+  if (saved) {
+    const type = tQuiz(lang, `type_${saved}`);
+    body.push(tQuiz(lang, "intro_current", { type }));
+    buttons.push(button("delete", tQuiz(lang, "delete")));
+  }
+  return {
+    embeds: [
+      infoEmbed(tQuiz(lang, "intro_title"), body.join("\n\n")).setFooter({
+        text: tQuiz(lang, "disclaimer"),
+      }),
+    ],
+    components: [row(...buttons)],
+  };
+}
+
+/** The question after `answers`, or the submit screen once all are answered. */
+function questionView(lang: Lang, answers: MotivationType[]): QuizView {
+  const previous = answers.slice(0, -1);
+  const back =
+    previous.length > 0 ? `answer:${encodeAnswers(previous)}` : "start";
+  const backButton = button(back, tQuiz(lang, "back"));
+
+  if (answers.length === QUIZ_LENGTH) {
+    const submit = `submit:${encodeAnswers(answers)}`;
+    return {
+      embeds: [
+        infoEmbed(tQuiz(lang, "review_title"), tQuiz(lang, "review_body")),
+      ],
+      components: [
+        row(
+          button(submit, tQuiz(lang, "submit"), ButtonStyle.Success),
+          backButton,
+        ),
+      ],
+    };
+  }
+
+  const number = answers.length + 1;
+  const options = QUIZ_OPTIONS[answers.length];
+  const lines = options.map(
+    (type, i) =>
+      `**${LETTERS[i]}.** ${tQuiz(lang, `q${number}_${type}` as QuizKey)}`,
+  );
+  const buttons = options.map((type, i) =>
+    button(
+      `answer:${encodeAnswers([...answers, type])}`,
+      LETTERS[i],
+      ButtonStyle.Primary,
+    ),
+  );
+  if (answers.length > 0) buttons.push(backButton);
+  return {
+    embeds: [
+      infoEmbed(
+        tQuiz(lang, "progress", { number, total: QUIZ_LENGTH }),
+        `**${tQuiz(lang, `q${number}` as QuizKey)}**\n\n${lines.join("\n\n")}`,
+      ),
+    ],
+    components: [row(...buttons)],
+  };
+}
+
+type ResultState = "saved" | "shared" | "not_saved";
+
+function resultView(
+  lang: Lang,
+  answers: MotivationType[],
+  state: ResultState,
+): QuizView {
+  const { primary, secondary, counts } = scoreQuiz(answers);
+  const body = [tQuiz(lang, `about_${primary}`)];
+  if (secondary) {
+    body.push(
+      tQuiz(lang, "secondary", {
+        emoji: MOTIVATION_EMOJI[secondary],
+        type: tQuiz(lang, `type_${secondary}`),
+      }),
+    );
+  }
+  body.push(
+    tQuiz(lang, "counts", {
+      counts: MOTIVATION_TYPES.map(
+        (type) => `${tQuiz(lang, `type_${type}`)} ${counts[type]}`,
+      ).join(" · "),
+    }),
+  );
+  if (state === "shared") body.push(tQuiz(lang, "shared"));
+
+  const ways = tQuiz(lang, `ways_${primary}`)
+    .split("\n")
+    .map((way, i) => `${i + 1}. ${way}`)
+    .join("\n");
+  const embed = brandEmbed(
+    tQuiz(lang, "result_title", {
+      emoji: MOTIVATION_EMOJI[primary],
+      type: tQuiz(lang, `type_${primary}`),
+    }),
+    body.join("\n\n"),
+  )
+    .addFields(
+      { name: tQuiz(lang, "ways_title"), value: ways },
+      {
+        name: tQuiz(lang, "changes_title"),
+        value: tQuiz(lang, state === "not_saved" ? "not_saved" : "changes_body"),
+      },
+    )
+    .setFooter({ text: tQuiz(lang, "disclaimer") });
+
+  const buttons = [button("start", tQuiz(lang, "retake"))];
+  if (state !== "not_saved") {
+    buttons.push(button("delete", tQuiz(lang, "delete"), ButtonStyle.Danger));
+  }
+  if (state === "saved") {
+    const share = `share:${encodeAnswers(answers)}`;
+    buttons.unshift(button(share, tQuiz(lang, "share"), ButtonStyle.Primary));
+  }
+  return { embeds: [embed], components: [row(...buttons)] };
+}
+
+async function replyStale(
+  interaction: ComponentInteraction,
+  lang: Lang,
+): Promise<void> {
+  await interaction.reply({ content: tQuiz(lang, "stale"), ephemeral: true });
+}
+
+async function shareResult(
+  interaction: ComponentInteraction,
+  answers: MotivationType[],
+  lang: Lang,
+): Promise<void> {
+  const { id: discordId } = interaction.user;
+  const { primary } = scoreQuiz(answers);
+  // Deleted, or replaced by a newer result in another message.
+  if ((await getMotivation(discordId)) !== primary) {
+    return replyStale(interaction, lang);
+  }
+  const resultKey = `${interaction.message?.id}:${encodeAnswers(answers)}`;
+  if (!claimShare(discordId, resultKey)) {
+    await interaction.reply({
+      content: tQuiz(lang, "already_shared"),
+      ephemeral: true,
+    });
+    return;
+  }
+
+  await interaction.deferUpdate();
+  const posted = await postResult(interaction, primary, lang);
+  if (!posted) {
+    releaseShare(discordId);
+    await interaction.followUp({
+      content: tQuiz(lang, "share_failed"),
+      ephemeral: true,
+    });
+    return;
+  }
+  await interaction.editReply(resultView(lang, answers, "shared"));
+}
+
+async function postResult(
+  interaction: ComponentInteraction,
+  type: MotivationType,
+  lang: Lang,
+): Promise<boolean> {
+  const { channel } = interaction;
+  if (!channel?.isSendable()) return false;
+  const embed = brandEmbed(
+    "🧭",
+    tQuiz(lang, "public_body", {
+      user: `<@${interaction.user.id}>`,
+      emoji: MOTIVATION_EMOJI[type],
+      type: tQuiz(lang, `type_${type}`),
+      line: tQuiz(lang, `line_${type}`),
+    }),
+  ).setFooter({ text: tQuiz(lang, "public_footer") });
+  try {
+    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+    return true;
+  } catch (error) {
+    logger.warn("Could not share quiz result", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}
+
+export const quizComponents: ComponentHandler = {
+  prefix: PREFIX,
+  async execute(interaction, [action, code]) {
+    if (!interaction.isButton()) return;
+    const lang = await getLang();
+
+    if (action === "start") {
+      await interaction.update(questionView(lang, []));
+      return;
+    }
+    if (action === "delete") {
+      await deleteMotivation(interaction.user.id);
+      await interaction.update({
+        embeds: [
+          infoEmbed(tQuiz(lang, "deleted_title"), tQuiz(lang, "deleted_body")),
+        ],
+        components: [row(button("start", tQuiz(lang, "retake")))],
+      });
+      return;
+    }
+
+    const answers = decodeAnswers(code);
+    if (!answers) return replyStale(interaction, lang);
+    if (action === "answer") {
+      await interaction.update(questionView(lang, answers));
+      return;
+    }
+    if (answers.length !== QUIZ_LENGTH) return replyStale(interaction, lang);
+
+    if (action === "submit") {
+      const { id, username } = interaction.user;
+      const saved = await saveMotivation(
+        id,
+        username,
+        scoreQuiz(answers).primary,
+      );
+      await interaction.update(
+        resultView(lang, answers, saved ? "saved" : "not_saved"),
+      );
+      return;
+    }
+    if (action === "share") return shareResult(interaction, answers, lang);
+    return replyStale(interaction, lang);
+  },
+};

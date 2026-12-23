@@ -1,0 +1,62 @@
+import { TIMEZONE } from "./constants.js";
+
+const DAY_MS = 86_400_000;
+
+const dayFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIMEZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const hourFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TIMEZONE,
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Calendar day in the community timezone, as "YYYY-MM-DD". */
+export function dayKey(date: Date = new Date()): string {
+  return dayFormatter.format(date);
+}
+
+/** Hour of day (0-23) in the community timezone. */
+export function localHour(date: Date = new Date()): number {
+  return parseInt(hourFormatter.format(date), 10);
+}
+
+/** UTC midnight of a day key. Used for DateTime columns that mean "a day". */
+export function dayKeyToDate(day: string): Date {
+  return new Date(`${day}T00:00:00.000Z`);
+}
+
+export function addDays(day: string, amount: number): string {
+  return new Date(dayKeyToDate(day).getTime() + amount * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Whole days from `from` to `to`; negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round(
+    (dayKeyToDate(to).getTime() - dayKeyToDate(from).getTime()) / DAY_MS,
+  );
+}
+
+/** Day of week of a day key, Monday = 0 … Sunday = 6. */
+export function weekdayIndex(day: string): number {
+  return (dayKeyToDate(day).getUTCDay() + 6) % 7;
+}
+
+/** Monday of the week that contains `day`. */
+export function weekStart(day: string): string {
+  return addDays(day, -weekdayIndex(day));
+}
+
+/** ISO week id such as "2026-W28". */
+export function isoWeek(day: string): string {
+  const thursday = addDays(weekStart(day), 3);
+  const year = thursday.slice(0, 4);
+  const week = 1 + Math.floor(daysBetween(`${year}-01-01`, thursday) / 7);
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}

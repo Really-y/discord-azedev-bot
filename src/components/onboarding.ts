@@ -1,0 +1,239 @@
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  escapeMarkdown,
+} from "discord.js";
+import type {
+  ButtonInteraction,
+  EmbedBuilder,
+  ModalSubmitInteraction,
+} from "discord.js";
+import { tOnboarding } from "../i18n/onboarding.js";
+import type { Lang } from "../i18n/translate.js";
+import { applyLevelRoles, progressLines } from "../services/celebrations.js";
+import {
+  claimIntro,
+  introStatus,
+  noteIntro,
+  releaseIntro,
+} from "../services/newcomers.js";
+import type { IntroStatus } from "../services/newcomers.js";
+import { track } from "../services/progress.js";
+import { getChannelIds, getLang } from "../services/settings.js";
+import type { ComponentHandler } from "../types/index.js";
+import { XP_VALUES } from "../utils/constants.js";
+import { brandEmbed, infoEmbed, successEmbed } from "../utils/embedBuilder.js";
+import { logger } from "../utils/logger.js";
+
+/** Escaping can double the length, and a field holds 1024 characters. */
+const ANSWER_MAX = 400;
+
+const INTRO_FIELDS = [
+  { id: "doing", required: true },
+  { id: "learning", required: true },
+  { id: "fun", required: false },
+] as const;
+
+export function welcomeButtons(lang: Lang): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId("welcome:intro")
+      .setLabel(tOnboarding(lang, "intro_button"))
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId("welcome:about")
+      .setLabel(tOnboarding(lang, "about_button"))
+      .setStyle(ButtonStyle.Secondary),
+  );
+}
+
+function introModal(lang: Lang): ModalBuilder {
+  return new ModalBuilder()
+    .setCustomId("welcome:submit")
+    .setTitle(tOnboarding(lang, "modal_title"))
+    .addComponents(
+      INTRO_FIELDS.map(({ id, required }) =>
+        new ActionRowBuilder<TextInputBuilder>().addComponents(
+          new TextInputBuilder()
+            .setCustomId(id)
+            .setLabel(tOnboarding(lang, `${id}_label`))
+            .setPlaceholder(tOnboarding(lang, `${id}_placeholder`))
+            .setStyle(TextInputStyle.Short)
+            .setMaxLength(ANSWER_MAX)
+            .setRequired(required),
+        ),
+      ),
+    );
+}
+
+async function aboutEmbed(lang: Lang): Promise<EmbedBuilder> {
+  const channels = await getChannelIds();
+  const where = (channel: string) =>
+    channel ? tOnboarding(lang, "where", { channel }) : "";
+  return infoEmbed(tOnboarding(lang, "about_title")).addFields(
+    {
+      name: tOnboarding(lang, "about_daily_name"),
+      value: tOnboarding(lang, "about_daily", {
+        where: where(channels.dailyQuestion),
+      }),
+    },
+    {
+      name: tOnboarding(lang, "about_quests_name"),
+      value: tOnboarding(lang, "about_quests"),
+    },
+    {
+      name: tOnboarding(lang, "about_coffee_name"),
+      value: tOnboarding(lang, "about_coffee", {
+        where: where(channels.coffeeRoulette),
+      }),
+    },
+    {
+      name: tOnboarding(lang, "about_dm_name"),
+      value: tOnboarding(lang, "about_dm"),
+    },
+  );
+}
+
+function introEmbed(
+  interaction: ModalSubmitInteraction,
+  lang: Lang,
+): EmbedBuilder {
+  const { user } = interaction;
+  const embed = brandEmbed(
+    tOnboarding(lang, "intro_title", {
+      name: escapeMarkdown(user.displayName),
+    }),
+    `<@${user.id}>`,
+  )
+    .setThumbnail(user.displayAvatarURL())
+    .setFooter({ text: tOnboarding(lang, "intro_nudge") });
+  for (const { id } of INTRO_FIELDS) {
+    const answer = interaction.fields.getTextInputValue(id).trim();
+    if (!answer) continue;
+    embed.addFields({
+      name: tOnboarding(lang, `intro_${id}`),
+      value: escapeMarkdown(answer, { maskedLink: true }),
+    });
+  }
+  return embed;
+}
+
+type IntroProblem = Exclude<IntroStatus, "available"> | "failed";
+
+function problemEmbed(lang: Lang, reason: IntroProblem): EmbedBuilder {
+  return infoEmbed(
+    tOnboarding(lang, "modal_title"),
+    tOnboarding(lang, `intro_${reason}`),
+  );
+}
+
+/** Checked before the form opens, so nobody fills it in for nothing. */
+async function openIntro(
+  interaction: ButtonInteraction,
+  lang: Lang,
+): Promise<void> {
+  const status = await introStatus(interaction.user.id);
+  if (status === "available") {
+    await interaction.showModal(introModal(lang));
+    return;
+  }
+  await interaction.reply({
+    embeds: [problemEmbed(lang, status)],
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+async function submitIntro(
+  interaction: ModalSubmitInteraction,
+  lang: Lang,
+): Promise<void> {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const { channel, guild } = interaction;
+  const { id: discordId, username } = interaction.user;
+  const say = (reason: IntroProblem) =>
+    interaction.editReply({ embeds: [problemEmbed(lang, reason)] });
+
+  if (!guild || !channel?.isSendable()) {
+    await say("failed");
+    return;
+  }
+  const claim = await claimIntro(discordId, username);
+  if (claim.status !== "claimed") {
+    await say(claim.status);
+    return;
+  }
+
+  let messageId: string;
+  try {
+    const posted = await channel.send({
+      embeds: [introEmbed(interaction, lang)],
+      allowedMentions: { parse: [] },
+    });
+    messageId = posted.id;
+  } catch (error) {
+    logger.warn("Could not post introduction", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    await releaseIntro(claim.entryId);
+    await say("failed");
+    return;
+  }
+
+  await noteIntro({
+    discordId,
+    username,
+    joinedAt: interaction.inCachedGuild() ? interaction.member.joinedAt : null,
+    channelId: channel.id,
+    messageId,
+  });
+  const events = await track({
+    discordId,
+    username,
+    metrics: { messages: 1 },
+    passiveXp: XP_VALUES.message,
+  });
+  await applyLevelRoles(guild, discordId, events);
+  await interaction.editReply({
+    embeds: [
+      successEmbed(
+        tOnboarding(lang, "intro_done_title"),
+        [
+          tOnboarding(lang, "intro_done_body"),
+          ...progressLines(events, lang),
+        ].join("\n"),
+      ),
+    ],
+  });
+}
+
+async function pressButton(
+  interaction: ButtonInteraction,
+  action: string,
+  lang: Lang,
+): Promise<void> {
+  if (action === "intro") {
+    await openIntro(interaction, lang);
+  } else if (action === "about") {
+    await interaction.reply({
+      embeds: [await aboutEmbed(lang)],
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+}
+
+export const onboardingComponents: ComponentHandler = {
+  prefix: "welcome",
+  async execute(interaction, [action]): Promise<void> {
+    const lang = await getLang();
+    if (interaction.isButton()) {
+      await pressButton(interaction, action, lang);
+    } else if (interaction.isModalSubmit()) {
+      await submitIntro(interaction, lang);
+    }
+  },
+};

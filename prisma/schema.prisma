@@ -8,21 +8,52 @@ datasource db {
 }
 
 model User {
-  id             String              @id @default(uuid())
-  discordId      String              @unique
-  username       String
-  azcPoints      Int                 @default(0)
-  xp             Int                 @default(0)
-  level          Int                 @default(1)
-  lastActive     DateTime?
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
-  transactions   Transaction[]
-  participations DailyParticipation[]
-  coffeePairsAsUser1 CoffeePair[] @relation("CoffeePairUser1")
-  coffeePairsAsUser2 CoffeePair[] @relation("CoffeePairUser2")
+  id                 String               @id @default(uuid())
+  discordId          String               @unique
+  username           String
+  azcPoints          Int                  @default(0)
+  xp                 Int                  @default(0)
+  level              Int                  @default(1)
+  lastActive         DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  transactions       Transaction[]
+  participations     DailyParticipation[]
+  coffeePairsAsUser1 CoffeePair[]         @relation("CoffeePairUser1")
+  coffeePairsAsUser2 CoffeePair[]         @relation("CoffeePairUser2")
+
+  // Membership lifecycle
+  joinedAt       DateTime?
+  leftAt         DateTime?
+  firstMessageAt DateTime?
+
+  // Streaks. Days are "YYYY-MM-DD" in the community timezone.
+  currentStreak Int     @default(0)
+  longestStreak Int     @default(0)
+  lastStreakDay String?
+  streakFreezes Int     @default(1)
+
+  // Preferences. Anything that contacts or analyses a member is opt-in.
+  dmOptIn           Boolean   @default(false)
+  coffeeOptOut      Boolean   @default(false)
+  levelUpNotices    Boolean   @default(true)
+  trackingOptOut    Boolean   @default(false)
+  insightsConsentAt DateTime?
+  motivationType    String?
+  motivationAt      DateTime?
+
+  // Re-engagement DM throttling
+  lastReminderAt DateTime?
+  reminderCount  Int       @default(0)
+
+  activity     DailyActivity[]
+  quests       UserQuest[]
+  achievements UserAchievement[]
+  newcomer     NewcomerWatch?
+  purchases    Purchase[]
 
   @@index([azcPoints])
+  @@index([lastActive])
 }
 
 model Transaction {
@@ -43,6 +74,9 @@ model DailyQuestion {
   date           DateTime             @unique
   createdBy      String
   createdAt      DateTime             @default(now())
+  channelId      String?
+  messageId      String?
+  threadId       String?
   participations DailyParticipation[]
 }
 
@@ -74,7 +108,145 @@ model CoffeePair {
   pairedAt DateTime @default(now())
   week     String
 
+  threadId       String?
+  user1Confirmed Boolean   @default(false)
+  user2Confirmed Boolean   @default(false)
+  completedAt    DateTime?
+
   @@index([user1Id])
   @@index([user2Id])
   @@index([week])
+}
+
+/// Per-member daily counters. Holds numbers only: never message text, and never
+/// who a member interacted with.
+model DailyActivity {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String
+
+  messages        Int @default(0)
+  replies         Int @default(0)
+  peopleReached   Int @default(0)
+  channelsUsed    Int @default(0)
+  reactionsGiven  Int @default(0)
+  thanksGiven     Int @default(0)
+  thanksReceived  Int @default(0)
+  newcomerReplies Int @default(0)
+  dailyAnswers    Int @default(0)
+  voiceMinutes    Int @default(0)
+  questsCompleted Int @default(0)
+  messageXp       Int @default(0)
+  xpEarned        Int @default(0)
+  pointsEarned    Int @default(0)
+
+  @@unique([userId, day])
+  @@index([day])
+}
+
+/// Server-wide message volume by hour. Deliberately has no member reference.
+model HourlyActivity {
+  day      String
+  hour     Int
+  messages Int    @default(0)
+
+  @@id([day, hour])
+}
+
+/// Quest assignments. Progress is derived from DailyActivity.
+model UserQuest {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day         String
+  questKey    String
+  slot        Int
+  rerolled    Boolean   @default(false)
+  completedAt DateTime?
+
+  @@unique([userId, day, questKey])
+  @@unique([userId, day, slot])
+  @@index([day])
+}
+
+model UserAchievement {
+  id       String   @id @default(uuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key      String
+  earnedAt DateTime @default(now())
+
+  @@unique([userId, key])
+}
+
+/// Weekly cooperative goal. Progress is derived from DailyActivity.
+model CommunityGoal {
+  week        String    @id
+  metric      String
+  target      Int
+  startDay    String
+  endDay      String
+  channelId   String?
+  messageId   String?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+/// Tracks whether a newcomer's first message got a human reply.
+model NewcomerWatch {
+  userId    String    @id
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channelId String
+  messageId String
+  createdAt DateTime  @default(now())
+  repliedAt DateTime?
+  alertedAt DateTime?
+
+  @@index([messageId])
+}
+
+/// Weekly anonymous check-in. `secret` keys the voter hashes and is erased when
+/// the pulse closes, so votes can no longer be tied to anyone.
+model Pulse {
+  id        String          @id @default(uuid())
+  week      String          @unique
+  dimension String
+  secret    String?
+  channelId String?
+  messageId String?
+  openedAt  DateTime        @default(now())
+  closedAt  DateTime?
+  responses PulseResponse[]
+}
+
+model PulseResponse {
+  id       String @id @default(uuid())
+  pulseId  String
+  pulse    Pulse  @relation(fields: [pulseId], references: [id], onDelete: Cascade)
+  voterKey String
+  score    Int
+
+  @@unique([pulseId, voterKey])
+}
+
+/// Admin-defined rewards that members can buy with AzC Points.
+model ShopItem {
+  id        String   @id @default(uuid())
+  name      String
+  price     Int
+  roleId    String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Purchase {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemKey   String
+  price     Int
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }

@@ -1,110 +1,246 @@
-import type { Message } from "discord.js";
-import type { PrefixCommand } from "../types";
-import { awardPoints, ensureUser } from "../services/points";
-import { awardThanksXp, syncRoles } from "../services/gamification";
-import { successEmbed, errorEmbed, warningEmbed } from "../utils/embedBuilder";
-import { handleError } from "../utils/errorHandler";
+import { MessageFlags, SlashCommandBuilder, escapeMarkdown } from "discord.js";
+import type {
+  ChatInputCommandInteraction,
+  EmbedBuilder,
+  Guild,
+  Message,
+  User,
+} from "discord.js";
 import {
-  THANKS_POINTS,
-  THANKS_COOLDOWN_MS,
-  USER_FACING_ERRORS,
-} from "../utils/constants";
-import { logger } from "../utils/logger";
+  THANKS_PER_DAY,
+  THANKS_REASON_MAX,
+  isThanksCategory,
+} from "../domain/kudos.js";
+import type { ThanksCategory, ThanksRefusal } from "../domain/kudos.js";
+import { tKudos } from "../i18n/kudos.js";
+import type { Lang } from "../i18n/translate.js";
+import {
+  applyLevelRoles,
+  celebrate,
+  progressLines,
+  publicEvents,
+} from "../services/celebrations.js";
+import { db } from "../services/database.js";
+import { giveThanks } from "../services/kudos.js";
+import type { ThanksResult } from "../services/kudos.js";
+import type { ProgressEvent } from "../services/progress.js";
+import { getLang } from "../services/settings.js";
+import type { PrefixCommand, SlashCommand } from "../types/index.js";
+import { THANKS_POINTS, XP_VALUES } from "../utils/constants.js";
+import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 
-const cooldowns = new Map<string, number>();
+type Accepted = Extract<ThanksResult, { status: "ok" }>;
+
+async function thank(
+  guild: Guild,
+  giver: User,
+  target: User,
+): Promise<ThanksResult> {
+  const member = await guild.members.fetch(target.id).catch(() => null);
+  return giveThanks({
+    giver: { id: giver.id, username: giver.username },
+    receiver: {
+      id: target.id,
+      username: target.username,
+      bot: target.bot,
+      isMember: member !== null,
+    },
+  });
+}
+
+function refusalEmbed(
+  lang: Lang,
+  reason: ThanksRefusal | "no_target",
+): EmbedBuilder {
+  return infoEmbed(
+    tKudos(lang, "refused_title"),
+    tKudos(lang, reason, { limit: THANKS_PER_DAY }),
+  );
+}
+
+/** Milestones of the receiver, unless they keep theirs private. */
+async function milestoneLines(
+  receiverId: string,
+  events: ProgressEvent[],
+  lang: Lang,
+): Promise<string[]> {
+  const visible = publicEvents(events);
+  if (visible.length === 0) return [];
+  const user = await db.user.findUnique({
+    where: { discordId: receiverId },
+    select: { levelUpNotices: true },
+  });
+  return user?.levelUpNotices ? progressLines(visible, lang) : [];
+}
+
+async function thanksEmbed(input: {
+  lang: Lang;
+  giver: User;
+  target: User;
+  result: Accepted;
+  category?: ThanksCategory;
+  reason?: string;
+}): Promise<EmbedBuilder> {
+  const { lang, giver, target, result, category, reason } = input;
+  const lines = [
+    tKudos(lang, "body", {
+      giver: `<@${giver.id}>`,
+      receiver: `<@${target.id}>`,
+    }),
+  ];
+  if (category) lines.push(tKudos(lang, category));
+  if (reason) {
+    lines.push(`> ${escapeMarkdown(reason, { maskedLink: true })}`);
+  }
+  if (result.rewarded) {
+    lines.push(
+      "",
+      tKudos(lang, "reward", {
+        points: THANKS_POINTS,
+        xp: XP_VALUES.thanksReceived,
+      }),
+      ...(await milestoneLines(target.id, result.receiverEvents, lang)),
+    );
+  }
+  return brandEmbed(tKudos(lang, "title"), lines.join("\n"));
+}
+
+async function celebrateBoth(
+  guild: Guild,
+  channel: ChatInputCommandInteraction["channel"],
+  giver: User,
+  target: User,
+  result: Accepted,
+  lang: Lang,
+): Promise<void> {
+  await applyLevelRoles(guild, target.id, result.receiverEvents);
+  if (channel?.isSendable()) {
+    await celebrate(guild, channel, giver.id, result.giverEvents, lang);
+  } else {
+    await applyLevelRoles(guild, giver.id, result.giverEvents);
+  }
+}
+
+/**
+ * An explicitly written mention wins over the author of the replied message:
+ * Discord lists both under `mentions`.
+ */
+async function findTarget(
+  message: Message,
+  args: string[],
+): Promise<User | null> {
+  const mentioned = args
+    .map((arg) => /<@!?(\d+)>/.exec(arg)?.[1])
+    .find((id) => id !== undefined);
+  if (mentioned) {
+    const users = [...message.mentions.users.values()];
+    return users.find((user) => user.id === mentioned) ?? null;
+  }
+  if (!message.reference?.messageId) return null;
+  if (message.mentions.repliedUser) return message.mentions.repliedUser;
+  const original = await message.fetchReference().catch(() => null);
+  return original?.author ?? null;
+}
 
 export const thanksCommand: PrefixCommand = {
   name: "thanks",
-  aliases: [],
-  description: "Award 10 AzC Points to a user",
-  async execute(message: Message, _args: string[]): Promise<void> {
-    try {
-      if (message.guild === null) {
-        await message.reply({
-          embeds: [warningEmbed("Server Only", "This command only works in a server.")],
-        });
-        return;
-      }
+  aliases: ["təşəkkür", "tesekkur", "sağol", "sagol"],
+  description: "Üzvə təşəkkür et / Thank a member",
+  async execute(message: Message, args: string[]): Promise<void> {
+    if (!message.guild) return;
+    const lang = await getLang();
+    const quiet = { parse: [], repliedUser: false };
 
-      const target = message.mentions.users.first();
-      if (!target) {
-        await message.reply({
-          embeds: [errorEmbed("User Not Mentioned", USER_FACING_ERRORS.noMention)],
-        });
-        return;
-      }
-
-      if (target.id === message.author.id) {
-        await message.reply({
-          embeds: [warningEmbed("Not Yourself", USER_FACING_ERRORS.selfThanks)],
-        });
-        return;
-      }
-
-      if (target.bot) {
-        await message.reply({
-          embeds: [warningEmbed("Not Bots", USER_FACING_ERRORS.botThanks)],
-        });
-        return;
-      }
-
-      const cooldownKey = `${message.author.id}:${target.id}`;
-      const lastUsed = cooldowns.get(cooldownKey);
-      if (lastUsed && Date.now() - lastUsed < THANKS_COOLDOWN_MS) {
-        const remaining = Math.ceil((THANKS_COOLDOWN_MS - (Date.now() - lastUsed)) / 60_000);
-        await message.reply({
-          embeds: [
-            warningEmbed(
-              "Cooldown",
-              `You need to wait about ${remaining} minute(s) before thanking this user again.`,
-            ),
-          ],
-        });
-        return;
-      }
-      cooldowns.set(cooldownKey, Date.now());
-
-      await ensureUser(target.id, target.username);
-      await ensureUser(message.author.id, message.author.username);
-
-      await awardPoints(
-        target.id,
-        THANKS_POINTS,
-        `Thanked by ${message.author.username}`,
-      );
-
-      const { leveledUp, newLevel } = await awardThanksXp(
-        target.id,
-        target.username,
-      );
-
-      if (leveledUp) {
-        await syncRoles(message.guild, target.id, newLevel);
-      }
-
-      const embed = successEmbed(
-        "Thanks Recorded",
-        `${target} received **${THANKS_POINTS} AzC Points**! Thanked by ${message.author}.`,
-      );
-
-      if (leveledUp) {
-        embed.addFields({
-          name: "Level Up!",
-          value: `${target} is now **level ${newLevel}**! 🎉`,
-          inline: false,
-        });
-      }
-
-      await message.reply({ embeds: [embed] });
-    } catch (error) {
-      const msg = handleError("thanksCommand", error);
-      logger.error("thanksCommand failed", {
-        error: error instanceof Error ? error.message : String(error),
-      });
+    const target = await findTarget(message, args);
+    const result = target
+      ? await thank(message.guild, message.author, target)
+      : null;
+    if (!target || !result || result.status === "refused") {
+      const reason = result?.status === "refused" ? result.reason : "no_target";
       await message.reply({
-        embeds: [errorEmbed("Error", msg)],
-      }).catch(() => {
+        embeds: [refusalEmbed(lang, reason)],
+        allowedMentions: quiet,
       });
+      return;
     }
+
+    const giver = message.author;
+    await message.reply({
+      embeds: [await thanksEmbed({ lang, giver, target, result })],
+      allowedMentions: quiet,
+    });
+    await celebrateBoth(
+      message.guild,
+      message.channel,
+      giver,
+      target,
+      result,
+      lang,
+    );
+  },
+};
+
+export const thanksSlashCommand: SlashCommand = {
+  data: new SlashCommandBuilder()
+    .setName("thanks")
+    .setDescription("Kömək edən üzvə təşəkkür et / Thank a member who helped")
+    .addUserOption((opt) =>
+      opt.setName("user").setDescription("Kimə? / Who?").setRequired(true),
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName("category")
+        .setDescription("Nəyə görə? / What for?")
+        .addChoices(
+          { name: "Kömək etdi / Helped", value: "helped" },
+          { name: "Öyrətdi / Taught", value: "taught" },
+          { name: "İlham verdi / Inspired", value: "inspired" },
+          { name: "Komanda işi / Teamwork", value: "teamwork" },
+        ),
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName("reason")
+        .setDescription(
+          "Bir cümlə ilə (hamı görəcək) / In one sentence (public)",
+        )
+        .setMaxLength(THANKS_REASON_MAX),
+    ) as SlashCommandBuilder,
+  async execute(interaction: ChatInputCommandInteraction): Promise<void> {
+    if (!interaction.guild) return;
+    const lang = await getLang();
+    const giver = interaction.user;
+    const target = interaction.options.getUser("user", true);
+    const result = await thank(interaction.guild, giver, target);
+    if (result.status === "refused") {
+      await interaction.reply({
+        embeds: [refusalEmbed(lang, result.reason)],
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    const category = interaction.options.getString("category");
+    const embed = await thanksEmbed({
+      lang,
+      giver,
+      target,
+      result,
+      category: isThanksCategory(category) ? category : undefined,
+      reason: interaction.options.getString("reason")?.trim() || undefined,
+    });
+    await interaction.reply({
+      content: `<@${target.id}>`,
+      embeds: [embed],
+      allowedMentions: { users: [target.id] },
+    });
+    await celebrateBoth(
+      interaction.guild,
+      interaction.channel,
+      giver,
+      target,
+      result,
+      lang,
+    );
   },
 };

@@ -1,0 +1,79 @@
+import { createTranslator } from "./translate.js";
+
+const az = {
+  title: "Nə etmək istəyirsən?",
+  intro: "Yaz, cavab ver, kömək et: xallar bununla yığılır.",
+  start: "🌱 Başlamaq",
+  start_value: [
+    "`/quests` bugünkü 3 kiçik tapşırıq",
+    "`/daily` günün sualı",
+    "`/quiz` sənə uyğun iştirak üsulunu tap (6 qısa sual)",
+  ].join("\n"),
+  join: "💬 Qoşulmaq",
+  join_value: [
+    "`/thanks` kömək edənə təşəkkür (mesajına cavab olaraq `!təşəkkür` də olar)",
+    "`/goal` həftənin birgə hədəfi",
+    "`/shop` AzC xallarını xərcləmək",
+    "☕ Coffee Roulette hər həftə səni bir üzvlə tanış edir",
+  ].join("\n"),
+  progress: "📈 İrəliləyişim",
+  progress_value: [
+    "`/profile` səviyyə, seriya və ən yaxın hədəf",
+    "`/achievements` nailiyyətlər",
+    "`/leaderboard` həftənin siyahısı",
+    "`/insights` yalnız sənin gördüyün fəaliyyət icmalı (razılığınla)",
+  ].join("\n"),
+  privacy: "🔒 Məxfilik",
+  privacy_value: [
+    "`/preferences` hansı bildirişləri almaq istədiyin",
+    "`/mydata` məlumatını yükləmək (export), silmək (delete), izləməni yenidən açmaq (resume)",
+    "Bot mesajlarının mətnini saxlamır.",
+  ].join("\n"),
+  admin: "🛠️ Admin",
+  admin_value: [
+    "`/ayar` kanallar, rollar, dil, ilkin quraşdırma",
+    "`/notify` hamıya elan (əvvəlcə ön baxış)",
+    "`/health` icmanın ümumi vəziyyəti",
+    "`/shop add`, `/shop remove` mağazadakı rollar",
+  ].join("\n"),
+};
+
+const en: Record<keyof typeof az, string> = {
+  title: "What would you like to do?",
+  intro: "Write, reply, help out: that's how points add up.",
+  start: "🌱 Get started",
+  start_value: [
+    "`/quests` three small quests for today",
+    "`/daily` the daily question",
+    "`/quiz` find the way of taking part that suits you (6 short questions)",
+  ].join("\n"),
+  join: "💬 Take part",
+  join_value: [
+    "`/thanks` thank someone who helped (or reply to their message with `!təşəkkür`)",
+    "`/goal` this week's shared goal",
+    "`/shop` spend your AzC points",
+    "☕ Coffee Roulette introduces you to another member every week",
+  ].join("\n"),
+  progress: "📈 My progress",
+  progress_value: [
+    "`/profile` level, streak and your nearest goal",
+    "`/achievements` what you've earned",
+    "`/leaderboard` this week's board",
+    "`/insights` a look at your own activity that only you see (with your consent)",
+  ].join("\n"),
+  privacy: "🔒 Privacy",
+  privacy_value: [
+    "`/preferences` choose which notices you get",
+    "`/mydata` download (export), delete, or start tracking again (resume)",
+    "The bot doesn't store the text of your messages.",
+  ].join("\n"),
+  admin: "🛠️ Admin",
+  admin_value: [
+    "`/ayar` channels, roles, language, first setup",
+    "`/notify` announce to everyone (with a preview first)",
+    "`/health` how the community is doing overall",
+    "`/shop add`, `/shop remove` roles in the shop",
+  ].join("\n"),
+};
+
+export const tHelp = createTranslator({ az, en });

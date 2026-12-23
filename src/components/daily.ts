@@ -1,0 +1,229 @@
+import {
+  ActionRowBuilder,
+  MessageFlags,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+} from "discord.js";
+import type { ButtonInteraction, ModalSubmitInteraction } from "discord.js";
+import { applyLevelRoles, progressLines } from "../services/celebrations.js";
+import {
+  claimAnswer,
+  countAnswers,
+  getQuestion,
+  postAnswer,
+} from "../services/dailyQuestion.js";
+import type { ClaimResult } from "../services/dailyQuestion.js";
+import { track } from "../services/progress.js";
+import type { ProgressEvent } from "../services/progress.js";
+import { getLang, getPingRoleId } from "../services/settings.js";
+import { tDaily } from "../i18n/daily.js";
+import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
+import { DAILY_PARTICIPATION_POINTS, XP_VALUES } from "../utils/constants.js";
+import {
+  errorEmbed,
+  successEmbed,
+  warningEmbed,
+} from "../utils/embedBuilder.js";
+import { logger } from "../utils/logger.js";
+
+const MIN_ANSWER_LENGTH = 10;
+const MAX_ANSWER_LENGTH = 1000;
+const PLACEHOLDER_LIMIT = 100;
+
+/** Below this, "how many answered" discourages more than it encourages. */
+const MIN_COUNT_SHOWN = 3;
+
+const CLAIM_TEXT = {
+  claimed: "answered_reward",
+  already: "answered_already",
+  closed: "answered_closed",
+  untracked: "answered_untracked",
+} as const satisfies Record<ClaimResult, string>;
+
+async function openAnswerModal(
+  interaction: ButtonInteraction,
+  questionId: string,
+): Promise<void> {
+  const [lang, question] = await Promise.all([
+    getLang(),
+    getQuestion(questionId),
+  ]);
+  if (!question) {
+    await interaction.reply({
+      embeds: [
+        warningEmbed(tDaily(lang, "gone_title"), tDaily(lang, "gone_body")),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+  const input = new TextInputBuilder()
+    .setCustomId("answer")
+    .setLabel(tDaily(lang, "modal_label"))
+    .setPlaceholder(question.question.slice(0, PLACEHOLDER_LIMIT))
+    .setStyle(TextInputStyle.Paragraph)
+    .setMinLength(MIN_ANSWER_LENGTH)
+    .setMaxLength(MAX_ANSWER_LENGTH)
+    .setRequired(true);
+  await interaction.showModal(
+    new ModalBuilder()
+      .setCustomId(`daily:submit:${question.id}`)
+      .setTitle(tDaily(lang, "modal_title"))
+      .addComponents(
+        new ActionRowBuilder<TextInputBuilder>().addComponents(input),
+      ),
+  );
+}
+
+async function submitAnswer(
+  interaction: ModalSubmitInteraction,
+  questionId: string,
+): Promise<void> {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lang = await getLang();
+  const { id: discordId, username } = interaction.user;
+  const text = interaction.fields.getTextInputValue("answer").trim();
+
+  // Discord checks the length too, but counts surrounding spaces.
+  if (text.length < MIN_ANSWER_LENGTH) {
+    await interaction.editReply({
+      embeds: [
+        warningEmbed(
+          tDaily(lang, "too_short_title"),
+          tDaily(lang, "too_short_body", { min: MIN_ANSWER_LENGTH }),
+        ),
+      ],
+    });
+    return;
+  }
+  const question = await getQuestion(questionId);
+  if (!question) {
+    await interaction.editReply({
+      embeds: [
+        warningEmbed(tDaily(lang, "gone_title"), tDaily(lang, "gone_body")),
+      ],
+    });
+    return;
+  }
+
+  // Posted before claiming, so a failed post does not use up the first answer.
+  const channelId = await postAnswer(
+    interaction.client,
+    question,
+    discordId,
+    text,
+  );
+  if (!channelId) {
+    await interaction.editReply({
+      embeds: [
+        errorEmbed(
+          tDaily(lang, "answer_failed_title"),
+          tDaily(lang, "answer_failed_body", { answer: text }),
+        ),
+      ],
+    });
+    return;
+  }
+
+  const claim = await claimAnswer(question, discordId, username);
+  let events: ProgressEvent[] = [];
+  if (claim === "claimed") {
+    events = await track({
+      discordId,
+      username,
+      metrics: { dailyAnswers: 1 },
+      xp: XP_VALUES.dailyParticipation,
+      points: {
+        amount: DAILY_PARTICIPATION_POINTS,
+        reason: "Daily question answer",
+      },
+    });
+    if (interaction.guild) {
+      await applyLevelRoles(interaction.guild, discordId, events);
+    }
+  }
+
+  const count = await countAnswers(question.id);
+  const lines = [
+    tDaily(lang, "answered_where", { channel: `<#${channelId}>` }),
+    tDaily(lang, CLAIM_TEXT[claim], {
+      points: DAILY_PARTICIPATION_POINTS,
+      xp: XP_VALUES.dailyParticipation,
+    }),
+    ...progressLines(events, lang),
+  ];
+  if (count >= MIN_COUNT_SHOWN) {
+    lines.push(tDaily(lang, "answered_count", { count }));
+  }
+  await interaction.editReply({
+    embeds: [successEmbed(tDaily(lang, "answered_title"), lines.join("\n"))],
+  });
+}
+
+async function togglePing(interaction: ButtonInteraction): Promise<void> {
+  if (!interaction.inCachedGuild()) return;
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const [lang, roleId] = await Promise.all([getLang(), getPingRoleId()]);
+  if (!roleId) {
+    await interaction.editReply({
+      embeds: [
+        warningEmbed(
+          tDaily(lang, "ping_none_title"),
+          tDaily(lang, "ping_none_body"),
+        ),
+      ],
+    });
+    return;
+  }
+
+  const { roles } = interaction.member;
+  const hadRole = roles.cache.has(roleId);
+  try {
+    await (hadRole ? roles.remove(roleId) : roles.add(roleId));
+  } catch (error) {
+    logger.warn("Could not change the ping role", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    await interaction.editReply({
+      embeds: [
+        errorEmbed(
+          tDaily(lang, "ping_failed_title"),
+          tDaily(lang, "ping_failed_body"),
+        ),
+      ],
+    });
+    return;
+  }
+  const state = hadRole ? "off" : "on";
+  await interaction.editReply({
+    embeds: [
+      successEmbed(
+        tDaily(lang, `ping_${state}_title`),
+        tDaily(lang, `ping_${state}_body`),
+      ),
+    ],
+  });
+}
+
+export const dailyComponents: ComponentHandler = {
+  prefix: "daily",
+  async execute(interaction: ComponentInteraction, args: string[]) {
+    const [action, questionId = ""] = args;
+    if (interaction.isModalSubmit()) {
+      if (action === "submit") await submitAnswer(interaction, questionId);
+      return;
+    }
+    if (!interaction.isButton()) return;
+    if (action === "answer") await openAnswerModal(interaction, questionId);
+    if (action === "ping") await togglePing(interaction);
+  },
+};
+
+/** The notification button on questions posted before custom IDs had prefixes. */
+export const legacyDailyPing: ComponentHandler = {
+  prefix: "daily_ping_toggle",
+  async execute(interaction: ComponentInteraction) {
+    if (interaction.isButton()) await togglePing(interaction);
+  },
+};

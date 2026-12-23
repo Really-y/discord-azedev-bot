@@ -1,0 +1,206 @@
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+} from "discord.js";
+import type { ButtonInteraction } from "discord.js";
+import {
+  applyLevelRoles,
+  celebrate,
+  progressLines,
+} from "../services/celebrations.js";
+import { track } from "../services/progress.js";
+import type { ProgressEvent } from "../services/progress.js";
+import {
+  CONFIRM_DAYS,
+  confirmMeeting,
+  setCoffeeOptOut,
+} from "../services/roulette.js";
+import type { ConfirmResult } from "../services/roulette.js";
+import { getLang } from "../services/settings.js";
+import { tCoffee } from "../i18n/coffee.js";
+import type { Lang } from "../i18n/translate.js";
+import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
+import {
+  COFFEE_ROULETTE_POINTS,
+  ROULETTE_ACTIVE_WINDOW_DAYS,
+  XP_VALUES,
+} from "../utils/constants.js";
+import {
+  infoEmbed,
+  successEmbed,
+  warningEmbed,
+} from "../utils/embedBuilder.js";
+import { logger } from "../utils/logger.js";
+
+const REWARD = {
+  points: COFFEE_ROULETTE_POINTS,
+  xp: XP_VALUES.coffeeRoulette,
+};
+
+/** Tells the partner, in the pair's own thread only. */
+async function postInThread(
+  interaction: ButtonInteraction,
+  content: string,
+  pingUserIds: string[] = [],
+): Promise<void> {
+  const { channel } = interaction;
+  if (!channel?.isThread()) return;
+  try {
+    await channel.send({ content, allowedMentions: { users: pingUserIds } });
+  } catch (error) {
+    logger.warn("Coffee roulette: could not post in a thread", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+async function reward(
+  interaction: ButtonInteraction,
+  members: Extract<ConfirmResult, { status: "completed" }>["members"],
+  lang: Lang,
+): Promise<void> {
+  const results = await Promise.all(
+    members.map(async ({ discordId, username }) => ({
+      discordId,
+      events: await track({
+        discordId,
+        username,
+        xp: REWARD.xp,
+        points: { amount: REWARD.points, reason: "Coffee Roulette" },
+      }),
+    })),
+  );
+  const own: ProgressEvent[] = [];
+  for (const { discordId, events } of results) {
+    if (discordId === interaction.user.id) {
+      own.push(...events);
+      if (interaction.guild) {
+        await applyLevelRoles(interaction.guild, discordId, events);
+      }
+    } else if (interaction.guild && interaction.channel?.isSendable()) {
+      // The partner is not looking at this reply, so theirs goes to the channel.
+      await celebrate(
+        interaction.guild,
+        interaction.channel,
+        discordId,
+        events,
+        lang,
+      );
+    }
+  }
+  await interaction.editReply({
+    embeds: [
+      successEmbed(
+        tCoffee(lang, "complete_title"),
+        [
+          tCoffee(lang, "complete_body", REWARD),
+          ...progressLines(own, lang),
+        ].join("\n"),
+      ),
+    ],
+  });
+  const [user1, user2] = members.map((member) => `<@${member.discordId}>`);
+  await postInThread(
+    interaction,
+    tCoffee(lang, "complete_thread", { user1, user2, ...REWARD }),
+  );
+}
+
+async function confirm(
+  interaction: ButtonInteraction,
+  week: string,
+): Promise<void> {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lang = await getLang();
+  const result = await confirmMeeting(interaction.user.id, week);
+  switch (result.status) {
+    case "completed":
+      await reward(interaction, result.members, lang);
+      return;
+    case "waiting": {
+      const partner = `<@${result.partnerId}>`;
+      await interaction.editReply({
+        embeds: [
+          infoEmbed(
+            tCoffee(lang, "waiting_title"),
+            tCoffee(lang, "waiting_body", { user: partner }),
+          ),
+        ],
+      });
+      if (result.first) {
+        await postInThread(
+          interaction,
+          tCoffee(lang, "waiting_thread", {
+            user: `<@${interaction.user.id}>`,
+            partner,
+          }),
+          [result.partnerId],
+        );
+      }
+      return;
+    }
+    case "already_complete":
+      await interaction.editReply({
+        embeds: [
+          successEmbed(
+            tCoffee(lang, "already_title"),
+            tCoffee(lang, "already_body"),
+          ),
+        ],
+      });
+      return;
+    case "not_member":
+    case "expired":
+      await interaction.editReply({
+        embeds: [
+          warningEmbed(
+            tCoffee(lang, `${result.status}_title`),
+            tCoffee(lang, `${result.status}_body`, { days: CONFIRM_DAYS }),
+          ),
+        ],
+      });
+  }
+}
+
+/**
+ * Leaving always leaves and joining always joins, so a double click cannot undo
+ * the choice. The reply to leaving carries the button that reverses it.
+ */
+async function setParticipation(
+  interaction: ButtonInteraction,
+  joining: boolean,
+): Promise<void> {
+  const { id, username } = interaction.user;
+  await setCoffeeOptOut(id, username, !joining);
+  const lang = await getLang();
+  const state = joining ? "joined" : "left";
+  const join = new ButtonBuilder()
+    .setCustomId("coffee:join")
+    .setLabel(tCoffee(lang, "button_join"))
+    .setStyle(ButtonStyle.Secondary);
+  await interaction.reply({
+    embeds: [
+      infoEmbed(
+        tCoffee(lang, `${state}_title`),
+        tCoffee(lang, `${state}_body`, { days: ROULETTE_ACTIVE_WINDOW_DAYS }),
+      ),
+    ],
+    components: joining
+      ? []
+      : [new ActionRowBuilder<ButtonBuilder>().addComponents(join)],
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+export const coffeeComponents: ComponentHandler = {
+  prefix: "coffee",
+  async execute(interaction: ComponentInteraction, args: string[]) {
+    if (!interaction.isButton()) return;
+    const [action, week = ""] = args;
+    if (action === "done") await confirm(interaction, week);
+    if (action === "leave") await setParticipation(interaction, false);
+    if (action === "join") await setParticipation(interaction, true);
+  },
+};

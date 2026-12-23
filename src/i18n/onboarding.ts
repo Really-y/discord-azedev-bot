@@ -1,0 +1,88 @@
+import { createTranslator } from "./translate.js";
+
+const az = {
+  welcome:
+    "👋 {user}, xoş gəldin! Başlamaq üçün bir cümlə bəsdir: hazırda nə üzərində işləyirsən və ya nə öyrənirsən?",
+  intro_button: "Özünü təqdim et",
+  about_button: "Burada nə var?",
+  modal_title: "Özünü təqdim et",
+  doing_label: "Nə ilə məşğulsan?",
+  doing_placeholder: "Məsələn: frontend yazıram, bir startapda işləyirəm",
+  learning_label: "Nə öyrənmək istəyirsən?",
+  learning_placeholder: "Məsələn: sistem dizaynı, ilk müştərini necə tapmaq",
+  fun_label: "Maraqlı bir fakt (istəyə bağlı)",
+  fun_placeholder: "Məsələn: həftəsonları dağa çıxıram",
+  intro_title: "👋 {name} ilə tanış ol",
+  intro_doing: "Nə ilə məşğuldur",
+  intro_learning: "Nə öyrənmək istəyir",
+  intro_fun: "Maraqlı fakt",
+  intro_nudge: "Ortaq nəsə gördün? Bu mesaja cavab yaz.",
+  intro_done_title: "Təqdimatın paylaşıldı",
+  intro_done_body: "Cavab yazanlar olanda söhbətə buradan davam edə bilərsən.",
+  intro_already_posted:
+    "Sən artıq özünü təqdim etmisən. Yeni xəbərin varsa, birbaşa kanalda yaz.",
+  intro_opted_out:
+    "Bot sənin haqqında qeyd aparmır, ona görə təqdimatı onun vasitəsilə paylaşmaq olmur. Özün haqqında birbaşa kanalda yaza bilərsən.",
+  intro_failed:
+    "Bot bu kanala yaza bilmədi. Bir az sonra yenidən cəhd et və ya birbaşa kanalda yaz.",
+  about_title: "Üç rahat başlanğıc",
+  about_daily_name: "💬 Günün sualı",
+  about_daily: "Hər gün bir sual. Bir cümləlik cavab da kifayətdir.{where}",
+  about_quests_name: "🎯 Gündəlik tapşırıqlar",
+  about_quests:
+    "Hər gün üç kiçik tapşırıq, məsələn, kiməsə cavab yazmaq. Baxmaq üçün: `/quests`",
+  about_coffee_name: "☕ Coffee Roulette",
+  about_coffee:
+    "Həftədə bir dəfə başqa bir üzvlə qısa söhbət üçün cütləşirsən.{where} İstəmirsənsə, `/preferences` ilə çıxa bilərsən.",
+  about_dm_name: "✉️ Xatırlatma istəyirsən?",
+  about_dm:
+    "Bot sənə özbaşına şəxsi mesaj yazmır. İstəsən, `/preferences` ilə aça bilərsən.",
+  where: " Yeri: <#{channel}>.",
+  alert:
+    "<@&{role}> yeni üzvümüz ilk mesajını yazıb. Kim salam verib söhbəti davam etdirmək istəyir?",
+};
+
+const en: Record<keyof typeof az, string> = {
+  welcome:
+    "👋 Welcome, {user}! One sentence is enough to start: what are you working on or learning right now?",
+  intro_button: "Introduce yourself",
+  about_button: "What's here?",
+  modal_title: "Introduce yourself",
+  doing_label: "What do you do?",
+  doing_placeholder: "For example: I write frontend, I work at a startup",
+  learning_label: "What do you want to learn?",
+  learning_placeholder: "For example: system design, finding a first customer",
+  fun_label: "A fun fact (optional)",
+  fun_placeholder: "For example: I go hiking on weekends",
+  intro_title: "👋 Meet {name}",
+  intro_doing: "What they do",
+  intro_learning: "What they want to learn",
+  intro_fun: "Fun fact",
+  intro_nudge: "Something in common? Reply to this message.",
+  intro_done_title: "Your introduction is posted",
+  intro_done_body:
+    "When people reply, you can carry on the conversation right here.",
+  intro_already_posted:
+    "You've already introduced yourself. If you have news, just write in the channel.",
+  intro_opted_out:
+    "The bot records nothing about you, so it can't post an introduction for you. You can write about yourself in the channel directly.",
+  intro_failed:
+    "The bot couldn't write in this channel. Try again in a moment, or write in the channel directly.",
+  about_title: "Three easy ways to start",
+  about_daily_name: "💬 Daily question",
+  about_daily: "One question a day. A one-sentence answer is plenty.{where}",
+  about_quests_name: "🎯 Daily quests",
+  about_quests:
+    "Three small quests a day, such as replying to someone. See yours: `/quests`",
+  about_coffee_name: "☕ Coffee Roulette",
+  about_coffee:
+    "Once a week you're paired with another member for a short chat.{where} Not for you? Leave it with `/preferences`.",
+  about_dm_name: "✉️ Want reminders?",
+  about_dm:
+    "The bot never messages you privately on its own. You can turn reminders on with `/preferences`.",
+  where: " Find it in <#{channel}>.",
+  alert:
+    "<@&{role}> a new member has posted their first message. Who'd like to say hi and keep the conversation going?",
+};
+
+export const tOnboarding = createTranslator({ az, en });

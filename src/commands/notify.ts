@@ -1,143 +1,245 @@
 import {
-  SlashCommandBuilder,
-  PermissionFlagsBits,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
-  TextChannel,
+  MessageFlags,
+  PermissionFlagsBits,
+  SlashCommandBuilder,
 } from "discord.js";
 import type {
-  ChatInputCommandInteraction,
-  GuildMember,
+  ButtonInteraction,
+  EmbedBuilder,
+  SendableChannels,
 } from "discord.js";
-import type { SlashCommand } from "../types";
+import { tAdmin } from "../i18n/admin.js";
+import type { Lang } from "../i18n/translate.js";
+import { isBotAdmin } from "../services/permissions.js";
+import { getLang } from "../services/settings.js";
+import type { ComponentHandler, SlashCommand } from "../types/index.js";
 import {
-  getAdminUserIds,
-} from "../services/settings";
-import {
-  successEmbed,
-  errorEmbed,
-  warningEmbed,
   brandEmbed,
-} from "../utils/embedBuilder";
-import { handleError } from "../utils/errorHandler";
-import { USER_FACING_ERRORS } from "../utils/constants";
+  errorEmbed,
+  infoEmbed,
+  successEmbed,
+  warningEmbed,
+} from "../utils/embedBuilder.js";
+import { logger } from "../utils/logger.js";
 
-const DEFAULT_ANNOUNCEMENT = [
-  "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
-  "",
-  "📢 **Azedev OS — Bot Features / Bot Funksiyaları**",
-  "",
-  "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
-  "",
-  "⭐ **AzC Points**",
-  "  EN: Earn points by helping others and participating in discussions.",
-  "  AZ: Kömək etdikcə və müzakirələrdə iştirak etdikcə xal qazanın.",
-  "",
-  "📈 **XP & Levels / Səviyyələr**",
-  "  EN: Gain XP from messages and activities. Level up to unlock roles!",
-  "  AZ: Mesaj və aktivliklə XP qazanın. Səviyyə atlayıb rollar açın!",
-  "  • Level 5 → @Active Member",
-  "  • Level 10 → @Veteran",
-  "  • Level 20 → @Elite",
-  "",
-  "☕ **Coffee Roulette**",
-  "  EN: Random pairings every Friday. Meet new people!",
-  "  AZ: Hər cümə təsadüfi cütlüklər. Yeni insanlarla tanış olun!",
-  "",
-  "📅 **Daily Question / Günün Sualı**",
-  "  EN: AI-powered discussion topic every day at 10:00.",
-  "  AZ: Hər gün saat 10:00-da AI ilə müzakirə mövzusu.",
-  "  🔔 Click the button to toggle daily ping notifications!",
-  "",
-  "💬 **Commands / Əmrlər**",
-  "  `/profile` — View your stats / Statistikaya bax",
-  "  `/leaderboard` — Top contributors / Liderlik tablosu",
-  "  `/daily` — Daily question / Günün sualı",
-  "  `!thanks @user` — Award 10 AzC Points / 10 xal ver",
-  "",
-  "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
-  "",
-  "Welcome to the community! / İcmaya xoş gəldiniz! 🎉",
-].join("\n");
+const MAX_CONTENT_LENGTH = 2000;
+const DRAFT_LIFETIME_MS = 15 * 60 * 1000;
+const EVERYONE = "@everyone\n\n";
+
+interface Draft {
+  content: string;
+  channel: SendableChannels;
+  expiresAt: number;
+  /** Set by the first press on "send"; later presses do nothing. */
+  sent: boolean;
+}
+
+/**
+ * Announcements waiting for confirmation. In memory on purpose: after a
+ * restart an old button must not ping the whole server.
+ */
+const drafts = new Map<string, Draft>();
+
+function saveDraft(
+  id: string,
+  draft: Pick<Draft, "content" | "channel">,
+): void {
+  const now = Date.now();
+  for (const [key, { expiresAt }] of drafts) {
+    if (expiresAt <= now) drafts.delete(key);
+  }
+  drafts.set(id, { ...draft, expiresAt: now + DRAFT_LIFETIME_MS, sent: false });
+}
+
+function draftButtons(id: string, lang: Lang) {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`notify:send:${id}`)
+      .setLabel(tAdmin(lang, "notify_send"))
+      .setStyle(ButtonStyle.Danger),
+    new ButtonBuilder()
+      .setCustomId(`notify:cancel:${id}`)
+      .setLabel(tAdmin(lang, "notify_cancel"))
+      .setStyle(ButtonStyle.Secondary),
+  );
+}
 
 export const notifyCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("notify")
-    .setDescription("Send @everyone announcement (admin) / Duyuru göndər (admin)")
+    .setDescription(
+      "Hamıya elan göndər / Send an @everyone announcement (admin)",
+    )
     .addStringOption((opt) =>
       opt
         .setName("message")
-        .setDescription("Custom message (optional) / İstəyə bağlı mətn")
-        .setRequired(false),
+        .setDescription(
+          "Öz mətnin (boş: botun yenilikləri) / Your text (empty: bot news)",
+        ),
     )
     .addChannelOption((opt) =>
       opt
         .setName("channel")
-        .setDescription("Target channel / Hədəf kanal (default: current)")
-        .setRequired(false)
+        .setDescription(
+          "Hədəf kanal (boş: bu kanal) / Target channel (empty: this one)",
+        )
         .addChannelTypes(ChannelType.GuildText),
     ) as SlashCommandBuilder,
-  async execute(interaction: ChatInputCommandInteraction): Promise<void> {
-    try {
-      if (!interaction.guild) {
-        await interaction.reply({
-          embeds: [warningEmbed("Server Only / Yalnız serverdə", "This command only works in a server.")],
-          ephemeral: true,
-        });
-        return;
-      }
 
-      const member = interaction.member as GuildMember | null;
-      const isAdminUser = (await getAdminUserIds()).includes(interaction.user.id);
-      const hasAdminPerm = member
-        ? member.permissions.has(PermissionFlagsBits.Administrator)
-        : false;
+  async execute(interaction) {
+    if (!interaction.inCachedGuild()) return;
+    const lang = await getLang();
+    const refuse = (embed: EmbedBuilder) =>
+      interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
 
-      if (!isAdminUser && !hasAdminPerm) {
-        await interaction.reply({
-          embeds: [errorEmbed("Permission Denied / İcazə yoxdur", USER_FACING_ERRORS.noPermission)],
-          ephemeral: true,
-        });
-        return;
-      }
-
-      const customMessage = interaction.options.getString("message");
-      const message = customMessage ?? DEFAULT_ANNOUNCEMENT;
-
-      const targetChannel =
-        (interaction.options.getChannel("channel") as TextChannel | null) ??
-        (interaction.channel as TextChannel | null);
-
-      if (!targetChannel || !(targetChannel instanceof TextChannel)) {
-        await interaction.reply({
-          embeds: [errorEmbed("Channel Error / Kanal xətası", "Could not find the target channel.")],
-          ephemeral: true,
-        });
-        return;
-      }
-
-      const embed = brandEmbed("📢 Azedev OS").addFields({
-        name: "Sent by / Göndərən",
-        value: `${interaction.user}`,
-        inline: false,
-      }).setTimestamp();
-
-      await interaction.reply({
-        embeds: [successEmbed("Sent / Göndərildi", `Announcement posted to ${targetChannel}.`)],
-        ephemeral: true,
-      });
-
-      await targetChannel.send({
-        content: `@everyone\n\n${message}`,
-        embeds: [embed],
-        allowedMentions: { parse: ["everyone"] },
-      });
-    } catch (error) {
-      const msg = handleError("notifyCommand", error);
-      const alreadyReplied = interaction.deferred || interaction.replied;
-      await interaction[alreadyReplied ? "followUp" : "reply"]({
-        embeds: [errorEmbed("Error / Xəta", msg)],
-        ephemeral: true,
-      });
+    if (!(await isBotAdmin(interaction))) {
+      await refuse(
+        errorEmbed(tAdmin(lang, "denied_title"), tAdmin(lang, "denied_body")),
+      );
+      return;
     }
+
+    const message =
+      interaction.options.getString("message")?.trim() ||
+      tAdmin(lang, "announcement");
+    const content = EVERYONE + message;
+    if (content.length > MAX_CONTENT_LENGTH) {
+      await refuse(
+        warningEmbed(
+          tAdmin(lang, "notify_too_long_title"),
+          tAdmin(lang, "notify_too_long", {
+            length: message.length,
+            max: MAX_CONTENT_LENGTH - EVERYONE.length,
+          }),
+        ),
+      );
+      return;
+    }
+
+    const channel =
+      interaction.options.getChannel("channel", false, [
+        ChannelType.GuildText,
+      ]) ?? interaction.channel;
+    if (!channel?.isSendable()) {
+      await refuse(
+        warningEmbed(
+          tAdmin(lang, "notify_channel_title"),
+          tAdmin(lang, "notify_channel"),
+        ),
+      );
+      return;
+    }
+
+    saveDraft(interaction.id, { content, channel });
+    const { me } = interaction.guild.members;
+    const canPingEveryone =
+      me && channel.permissionsFor(me).has(PermissionFlagsBits.MentionEveryone);
+    const notes = [
+      tAdmin(lang, "notify_preview", { channel: `<#${channel.id}>` }),
+      ...(canPingEveryone ? [] : [tAdmin(lang, "notify_no_everyone")]),
+    ];
+    await interaction.reply({
+      content,
+      embeds: [
+        infoEmbed(tAdmin(lang, "notify_preview_title"), notes.join("\n\n")),
+      ],
+      components: [draftButtons(interaction.id, lang)],
+      allowedMentions: { parse: [] },
+      flags: MessageFlags.Ephemeral,
+    });
+  },
+};
+
+async function sendDraft(
+  interaction: ButtonInteraction,
+  id: string,
+  lang: Lang,
+): Promise<void> {
+  await interaction.deferUpdate();
+  const draft = drafts.get(id);
+  if (draft?.sent) return;
+  if (!draft || draft.expiresAt <= Date.now()) {
+    await interaction.editReply({
+      content: "",
+      embeds: [
+        warningEmbed(
+          tAdmin(lang, "notify_expired_title"),
+          tAdmin(lang, "notify_expired"),
+        ),
+      ],
+      components: [],
+    });
+    return;
+  }
+
+  draft.sent = true;
+  const channel = `<#${draft.channel.id}>`;
+  try {
+    await draft.channel.send({
+      content: draft.content,
+      embeds: [
+        brandEmbed("📢 Azedev OS").addFields({
+          name: tAdmin(lang, "notify_author"),
+          value: `<@${interaction.user.id}>`,
+        }),
+      ],
+      allowedMentions: { parse: ["everyone"] },
+    });
+  } catch (error) {
+    logger.error("Could not send announcement", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    draft.sent = false;
+    await interaction.editReply({
+      embeds: [
+        errorEmbed(
+          tAdmin(lang, "notify_failed_title"),
+          tAdmin(lang, "notify_failed", { channel }),
+        ),
+      ],
+    });
+    return;
+  }
+  await interaction.editReply({
+    content: "",
+    embeds: [
+      successEmbed(
+        tAdmin(lang, "notify_sent_title"),
+        tAdmin(lang, "notify_sent", { channel }),
+      ),
+    ],
+    components: [],
+  });
+}
+
+export const notifyComponents: ComponentHandler = {
+  prefix: "notify",
+  // The preview is ephemeral, so only the admin who wrote it can press these.
+  async execute(interaction, [action, id]) {
+    if (!interaction.isButton()) return;
+    const lang = await getLang();
+    if (action === "send") {
+      await sendDraft(interaction, id, lang);
+      return;
+    }
+    if (drafts.get(id)?.sent) {
+      await interaction.deferUpdate();
+      return;
+    }
+    drafts.delete(id);
+    await interaction.update({
+      content: "",
+      embeds: [
+        infoEmbed(
+          tAdmin(lang, "notify_cancelled_title"),
+          tAdmin(lang, "notify_cancelled"),
+        ),
+      ],
+      components: [],
+    });
   },
 };

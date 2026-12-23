@@ -1,0 +1,146 @@
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  RESTJSONErrorCodes,
+} from "discord.js";
+import type { Client, EmbedBuilder } from "discord.js";
+import type { Prisma } from "@prisma/client";
+import { getTodaysQuestion } from "./dailyQuestion.js";
+import { db } from "./database.js";
+import { disableReminders } from "./memberData.js";
+import { getLang } from "./settings.js";
+import {
+  MAX_REMINDERS_PER_ABSENCE,
+  pickReminderTopic,
+  reminderWindow,
+} from "../domain/reengagement.js";
+import type { PostedItem, ReminderTopic } from "../domain/reengagement.js";
+import { tReengagement } from "../i18n/reengagement.js";
+import type { Lang } from "../i18n/translate.js";
+import { infoEmbed } from "../utils/embedBuilder.js";
+import { logger } from "../utils/logger.js";
+import { dayKey } from "../utils/time.js";
+
+/** Spacing between DMs. Discord flags bots that open many of them at once. */
+const SEND_DELAY_MS = 3_000;
+
+const pause = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function dueMembers(now: Date): Prisma.UserWhereInput {
+  const { activeSince, inactiveSince, remindedBefore } = reminderWindow(now);
+  return {
+    dmOptIn: true,
+    trackingOptOut: false,
+    leftAt: null,
+    lastActive: { gte: activeSince, lte: inactiveSince },
+    reminderCount: { lt: MAX_REMINDERS_PER_ABSENCE },
+    OR: [{ lastReminderAt: null }, { lastReminderAt: { lte: remindedBefore } }],
+  };
+}
+
+/** Where a post can be opened, or null when its channel is gone. */
+async function locate(
+  client: Client,
+  post: { channelId: string | null; messageId: string | null } | null,
+): Promise<PostedItem | null> {
+  if (!post?.channelId || !post.messageId) return null;
+  const channel = await client.channels.fetch(post.channelId).catch(() => null);
+  if (!channel || !("guildId" in channel) || !channel.guildId) return null;
+  return {
+    guildId: channel.guildId,
+    channelId: post.channelId,
+    messageId: post.messageId,
+  };
+}
+
+async function findTopic(client: Client): Promise<ReminderTopic | null> {
+  const today = dayKey();
+  const [question, goal] = await Promise.all([
+    getTodaysQuestion(),
+    db.communityGoal.findFirst({
+      where: {
+        startDay: { lte: today },
+        endDay: { gte: today },
+        completedAt: null,
+      },
+    }),
+  ]);
+  const questionPost = await locate(client, question);
+  return pickReminderTopic({
+    question:
+      question && questionPost
+        ? { ...questionPost, text: question.question }
+        : null,
+    goal: await locate(client, goal),
+  });
+}
+
+function reminderMessage(
+  topic: ReminderTopic,
+  lang: Lang,
+): { embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] } {
+  const embed = infoEmbed(
+    tReengagement(lang, `${topic.kind}_title`),
+    topic.kind === "question"
+      ? tReengagement(lang, "question_body", { question: topic.question })
+      : tReengagement(lang, "goal_body"),
+  ).setFooter({ text: tReengagement(lang, "why") });
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setStyle(ButtonStyle.Link)
+      .setURL(topic.url)
+      .setLabel(tReengagement(lang, `${topic.kind}_button`)),
+    new ButtonBuilder()
+      .setStyle(ButtonStyle.Secondary)
+      .setCustomId("prefs:dmoff")
+      .setLabel(tReengagement(lang, "stop_button")),
+  );
+  return { embeds: [embed], components: [row] };
+}
+
+function isDmClosed(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    error.code === RESTJSONErrorCodes.CannotSendMessagesToThisUser
+  );
+}
+
+/** Sends the reminders that are due now and returns how many arrived. */
+export async function sendReminders(
+  client: Client,
+  wait: (ms: number) => Promise<void> = pause,
+): Promise<number> {
+  const members = await db.user.findMany({
+    where: dueMembers(new Date()),
+    select: { discordId: true },
+  });
+  if (members.length === 0) return 0;
+  const topic = await findTopic(client);
+  if (!topic) return 0;
+  const message = reminderMessage(topic, await getLang());
+
+  let sent = 0;
+  for (const { discordId } of members) {
+    // Same conditions again: they may have returned or opted out meanwhile.
+    const claimed = await db.user.updateMany({
+      where: { ...dueMembers(new Date()), discordId },
+      data: { reminderCount: { increment: 1 }, lastReminderAt: new Date() },
+    });
+    if (claimed.count === 0) continue;
+    try {
+      const user = await client.users.fetch(discordId);
+      await user.send(message);
+      sent += 1;
+    } catch (error) {
+      if (isDmClosed(error)) await disableReminders(discordId);
+      logger.warn("Could not send reminder", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    await wait(SEND_DELAY_MS);
+  }
+  return sent;
+}

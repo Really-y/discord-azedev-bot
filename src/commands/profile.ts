@@ -1,64 +1,204 @@
-import { SlashCommandBuilder } from "discord.js";
-import type { ChatInputCommandInteraction } from "discord.js";
-import type { SlashCommand } from "../types";
-import { db } from "../services/database";
-import { getBalance, getRank } from "../services/points";
-import { xpForNextLevel } from "../services/gamification";
-import { profileEmbed, errorEmbed } from "../utils/embedBuilder";
-import { handleError } from "../utils/errorHandler";
-import { USER_FACING_ERRORS } from "../utils/constants";
+import { MessageFlags, SlashCommandBuilder } from "discord.js";
+import type { ChatInputCommandInteraction, User } from "discord.js";
+import type { User as MemberRow } from "@prisma/client";
+import { ACHIEVEMENTS, closestAchievements } from "../domain/achievements.js";
+import type {
+  AchievementKey,
+  AchievementStats,
+} from "../domain/achievements.js";
+import { nearestGoal, progressBar } from "../domain/bars.js";
+import { standingOf } from "../domain/leaderboard.js";
+import { nextMilestone, visibleStreak } from "../domain/streak.js";
+import { tAchievement } from "../i18n/achievements.js";
+import { tProfile } from "../i18n/profile.js";
+import type { Lang } from "../i18n/translate.js";
+import { db } from "../services/database.js";
+import { levelFromXp, xpForNextLevel } from "../services/gamification.js";
+import { getBoard } from "../services/leaderboard.js";
+import { getAchievementStats } from "../services/progress.js";
+import { getLang } from "../services/settings.js";
+import type { SlashCommand } from "../types/index.js";
+import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
+import { dayKey } from "../utils/time.js";
+
+/** XP inside the current level: a total like 5030/5200 would hide progress. */
+function levelProgress(xp: number) {
+  const level = levelFromXp(xp);
+  const base = xpForNextLevel(level - 1);
+  return { level, current: xp - base, target: xpForNextLevel(level) - base };
+}
+
+function nearestGoalText(
+  member: MemberRow,
+  stats: AchievementStats,
+  owned: ReadonlySet<string>,
+  lang: Lang,
+): string | null {
+  const level = levelProgress(member.xp);
+  const streak = visibleStreak(member, dayKey());
+  const milestone = nextMilestone(streak);
+  const goals = [
+    ...closestAchievements(stats, owned, ACHIEVEMENTS.length).map(
+      ({ achievement, current }) => ({
+        label: `${achievement.emoji} ${tAchievement(lang, achievement.key as AchievementKey)}`,
+        current,
+        target: achievement.target,
+      }),
+    ),
+    {
+      label: tProfile(lang, "nearest_level", { level: level.level + 1 }),
+      current: level.current,
+      target: level.target,
+    },
+    ...(milestone
+      ? [
+          {
+            label: tProfile(lang, "nearest_streak", { days: milestone }),
+            current: streak,
+            target: milestone,
+          },
+        ]
+      : []),
+  ];
+  const nearest = nearestGoal(goals);
+  return (
+    nearest &&
+    tProfile(lang, "nearest_value", {
+      ...nearest,
+      bar: progressBar(nearest.current, nearest.target),
+    })
+  );
+}
+
+async function profileEmbed(
+  target: User,
+  member: MemberRow,
+  isOwn: boolean,
+  lang: Lang,
+) {
+  const [stats, earned, board] = await Promise.all([
+    getAchievementStats(member.id),
+    db.userAchievement.findMany({ where: { userId: member.id } }),
+    getBoard("all", "points"),
+  ]);
+  const owned = new Set(earned.map(({ key }) => key));
+  const emojis = ACHIEVEMENTS.filter(({ key }) => owned.has(key)).map(
+    ({ emoji }) => emoji,
+  );
+  const level = levelProgress(member.xp);
+  const standing = standingOf(board, member.discordId);
+
+  const embed = brandEmbed(
+    tProfile(lang, "profile_title", { name: target.displayName }),
+  )
+    .setThumbnail(target.displayAvatarURL())
+    .addFields(
+      {
+        name: tProfile(lang, "level", { level: level.level }),
+        value: tProfile(lang, "level_value", {
+          bar: progressBar(level.current, level.target),
+          current: level.current,
+          target: level.target,
+        }),
+      },
+      {
+        name: tProfile(lang, "points"),
+        value: `**${member.azcPoints}**`,
+        inline: true,
+      },
+      {
+        name: tProfile(lang, "rank"),
+        value: standing ? `#${standing.rank}` : tProfile(lang, "rank_none"),
+        inline: true,
+      },
+      {
+        name: tProfile(lang, "coffee"),
+        value: `☕ ${stats.coffeeChats}`,
+        inline: true,
+      },
+      {
+        name: tProfile(lang, "streak"),
+        value: tProfile(lang, "streak_value", {
+          days: visibleStreak(member, dayKey()),
+          freezes: member.streakFreezes,
+        }),
+      },
+      {
+        name: tProfile(lang, "achievements", {
+          earned: emojis.length,
+          total: ACHIEVEMENTS.length,
+        }),
+        value: emojis.join(" ") || tProfile(lang, "achievements_none"),
+      },
+    );
+  const nearest = isOwn ? nearestGoalText(member, stats, owned, lang) : null;
+  if (nearest) {
+    embed.addFields({ name: tProfile(lang, "nearest"), value: nearest });
+  }
+  return embed;
+}
+
+export type MemberLookup =
+  | { status: "ok"; member: MemberRow }
+  | { status: "start" | "paused" | "other" };
+
+/**
+ * The member whose progress may be shown. For anyone else, "never wrote",
+ * "left" and "opted out" look the same, so opting out stays private.
+ */
+export async function lookUpMember(
+  target: User,
+  viewerId: string,
+): Promise<MemberLookup> {
+  const member = await db.user.findUnique({ where: { discordId: target.id } });
+  if (target.id === viewerId) {
+    if (member?.trackingOptOut) return { status: "paused" };
+    return member ? { status: "ok", member } : { status: "start" };
+  }
+  return member && !member.trackingOptOut && !member.leftAt && !target.bot
+    ? { status: "ok", member }
+    : { status: "other" };
+}
+
+export async function replyWithoutMember(
+  interaction: ChatInputCommandInteraction,
+  status: "start" | "paused" | "other",
+  target: User,
+  lang: Lang,
+): Promise<void> {
+  await interaction.reply({
+    embeds: [
+      infoEmbed(
+        tProfile(lang, `${status}_title`),
+        tProfile(lang, `${status}_body`, { user: `<@${target.id}>` }),
+      ),
+    ],
+    flags: MessageFlags.Ephemeral,
+  });
+}
 
 export const profileCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("profile")
-    .setDescription("Display user profile — AzC Points, XP, level")
+    .setDescription("Səviyyə, xal və seriya / Level, points and streak")
     .addUserOption((opt) =>
       opt
         .setName("user")
-        .setDescription("User to view profile (optional)")
-        .setRequired(false),
+        .setDescription(
+          "Kimin profili? (boş: sənin) / Whose profile? (empty: yours)",
+        ),
     ) as SlashCommandBuilder,
-  async execute(interaction: ChatInputCommandInteraction): Promise<void> {
-    try {
-      const targetUser = interaction.options.getUser("user") ?? interaction.user;
-      const discordId = targetUser.id;
-
-      const dbUser = await db.user.findUnique({ where: { discordId } });
-
-      if (!dbUser) {
-        await interaction.reply({
-          embeds: [errorEmbed("User Not Found", USER_FACING_ERRORS.userNotFound)],
-          ephemeral: true,
-        });
-        return;
-      }
-
-      const [points, rank] = await Promise.all([
-        getBalance(discordId),
-        getRank(discordId),
-      ]);
-
-      const nextLevelXp = xpForNextLevel(dbUser.level);
-
-      const embed = profileEmbed({
-        username: dbUser.username,
-        azcPoints: points,
-        xp: dbUser.xp,
-        level: dbUser.level,
-        nextLevelXp,
-        rank,
-        lastActive: dbUser.lastActive,
-        avatarURL: targetUser.displayAvatarURL() ?? undefined,
-      });
-
-      await interaction.reply({ embeds: [embed] });
-    } catch (error) {
-      const msg = handleError("profileCommand", error);
-      const alreadyReplied = interaction.deferred || interaction.replied;
-      await interaction[alreadyReplied ? "followUp" : "reply"]({
-        embeds: [errorEmbed("Error", msg)],
-        ephemeral: true,
-      });
+  async execute(interaction) {
+    const target = interaction.options.getUser("user") ?? interaction.user;
+    const lang = await getLang();
+    const found = await lookUpMember(target, interaction.user.id);
+    if (found.status !== "ok") {
+      await replyWithoutMember(interaction, found.status, target, lang);
+      return;
     }
+    const isOwn = target.id === interaction.user.id;
+    await interaction.reply({
+      embeds: [await profileEmbed(target, found.member, isOwn, lang)],
+    });
   },
 };

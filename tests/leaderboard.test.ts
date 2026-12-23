@@ -1,0 +1,198 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { leaderboardCommand } from "../src/commands/leaderboard.js";
+import { leaderboardComponents } from "../src/components/leaderboard.js";
+import { postWeeklyRecap } from "../src/cron/weeklyRecap.js";
+import {
+  mostImproved,
+  rankScores,
+  standingOf,
+} from "../src/domain/leaderboard.js";
+import { db } from "../src/services/database.js";
+import { getBoard, REFUND_PREFIX } from "../src/services/leaderboard.js";
+import { awardPoints, deductPoints } from "../src/services/points.js";
+import { getWeekRecap } from "../src/services/recap.js";
+import { setSetting, SETTING_KEYS } from "../src/services/settings.js";
+import { fakeChannel, fakeInteraction } from "./helpers/discord.js";
+
+beforeEach(async () => {
+  // Wednesday
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-08T08:00:00Z") });
+  await db.transaction.deleteMany();
+  await db.user.deleteMany();
+  await setSetting(SETTING_KEYS.language, "az");
+});
+afterEach(() => vi.useRealTimers());
+
+interface Seed {
+  day?: string;
+  activity?: Record<string, number>;
+  user?: Record<string, unknown>;
+}
+async function member(discordId: string, { day = "2026-07-07", activity, user }: Seed = {}) {
+  const row = await db.user.upsert({
+    where: { discordId },
+    update: {},
+    create: { discordId, username: discordId, ...user },
+  });
+  if (activity) {
+    await db.dailyActivity.create({ data: { userId: row.id, day, ...activity } });
+  }
+  return row;
+}
+
+const command = (userId: string, options = {}) => fakeInteraction({ userId, options });
+const run = async (interaction: ReturnType<typeof fakeInteraction>) => {
+  await leaderboardCommand.execute(interaction as never);
+  return interaction.last();
+};
+const press = async (userId: string, customId: string) => {
+  const interaction = fakeInteraction({ userId, customId });
+  await leaderboardComponents.execute(interaction as never, customId.split(":").slice(1));
+  return interaction.last();
+};
+const buttons = (payload: { components: unknown[] }) =>
+  payload.components.flatMap(
+    (row) => (row as { components: { custom_id: string; disabled: boolean }[] }).components,
+  );
+
+describe("ranking", () => {
+  it("shares ranks on ties and drops zeros", () => {
+    const board = rankScores([
+      { discordId: "c", score: 1 },
+      { discordId: "b", score: 5 },
+      { discordId: "a", score: 5 },
+      { discordId: "z", score: 0 },
+    ]);
+    expect(board.map(({ discordId, rank }) => [discordId, rank])).toEqual([["a", 1], ["b", 1], ["c", 3]]);
+    expect(standingOf(board, "c")).toEqual({ rank: 3, score: 1, gap: 4 });
+    expect(standingOf(board, "b")?.gap).toBeNull();
+    expect(standingOf(board, "z")).toBeNull();
+  });
+
+  it("finds improvement only with a real baseline", () => {
+    const now = [
+      { discordId: "tiny", score: 100 },
+      { discordId: "grew", score: 200 },
+      { discordId: "same", score: 100 },
+      { discordId: "star", score: 900 },
+    ];
+    const before = new Map([["tiny", 1], ["grew", 100], ["same", 100], ["star", 100]]);
+    expect(mostImproved(now, before, new Set(["star"]))).toBe("grew");
+    expect(mostImproved(now, new Map(), new Set())).toBeNull();
+  });
+});
+
+describe("boards", () => {
+  it("starts the weekly board fresh and hides opted out and left members", async () => {
+    await member("sunday", { day: "2026-07-05", activity: { pointsEarned: 99 } });
+    await member("monday", { day: "2026-07-06", activity: { pointsEarned: 5 } });
+    await member("left", { activity: { pointsEarned: 50 }, user: { leftAt: new Date() } });
+    await member("private", { activity: { pointsEarned: 50 }, user: { trackingOptOut: true } });
+    expect(await getBoard("week", "points")).toEqual([{ discordId: "monday", score: 5, rank: 1 }]);
+  });
+
+  it("scores helpers and current streaks", async () => {
+    await member("h", { activity: { thanksReceived: 3, newcomerReplies: 2 } });
+    await member("s", { user: { currentStreak: 9, lastStreakDay: "2026-07-07" } });
+    await member("gone", { user: { currentStreak: 40, lastStreakDay: "2026-06-01" } });
+    expect((await getBoard("week", "helpers"))[0]).toMatchObject({ discordId: "h", score: 7 });
+    expect(await getBoard("all", "streak")).toEqual([{ discordId: "s", score: 9, rank: 1 }]);
+  });
+
+  it("does not lower the all-time place for spending, nor raise it for refunds", async () => {
+    await member("buyer");
+    await awardPoints("buyer", 100, "Quest: x");
+    await deductPoints("buyer", 60, "Shop: x");
+    await awardPoints("buyer", 60, `${REFUND_PREFIX}x`);
+    expect((await getBoard("all", "points"))[0].score).toBe(100);
+  });
+});
+
+describe("/leaderboard", () => {
+  it("shows the viewer's place and the gap, without pinging", async () => {
+    await member("first", { activity: { pointsEarned: 12 } });
+    await member("me", { activity: { pointsEarned: 5 } });
+    const reply = await run(command("me"));
+    expect(reply.embeds[0].description).toContain("<@me>, sənin yerin: **#2** (5 AzC). Bir pillə yuxarı qalxmağa 7 AzC qalıb.");
+    expect(reply.allowedMentions).toEqual({ parse: [] });
+    expect(reply.components).toEqual([]);
+  });
+
+  it("renders every board in both languages when empty", async () => {
+    for (const lang of ["az", "en"]) {
+      await setSetting(SETTING_KEYS.language, lang);
+      for (const period of ["week", "all"]) {
+        for (const category of ["points", "helpers", "streak"]) {
+          const reply = await run(command("nobody", { period, category }));
+          expect(reply.embeds[0].description).not.toMatch(/\{\w+\}/);
+        }
+      }
+    }
+  });
+
+  it("pages for the requester only and survives odd page numbers", async () => {
+    for (let i = 1; i <= 12; i++) await member(`m${i}`, { activity: { pointsEarned: i } });
+    const reply = await run(command("m1"));
+    const [previous, next] = buttons(reply);
+    expect(previous.disabled).toBe(true);
+    expect(previous.custom_id).not.toBe(next.custom_id);
+    // The viewer sees their place even when it is on another page.
+    expect(reply.embeds[0].description).toContain("**#12**");
+
+    const second = await press("m1", next.custom_id);
+    expect(second.method).toBe("update");
+    expect(second.embeds[0].description).toContain("<@m2>");
+    expect(buttons(second)[1].disabled).toBe(true);
+
+    const stranger = await press("m2", next.custom_id);
+    expect(stranger).toMatchObject({ method: "reply", ephemeral: true });
+    expect((await press("m1", "lb:next:99:week:points:m1")).embeds[0].description).toContain("<@m1>");
+  });
+
+  it("does not reveal publicly that the viewer opted out", async () => {
+    await member("private", { user: { trackingOptOut: true } });
+    expect((await run(command("private"))).embeds[0].description).not.toContain("private");
+  });
+});
+
+describe("weekly recap", () => {
+  const channel = fakeChannel("lb-channel");
+  const client = { channels: { fetch: async () => channel } } as never;
+  const sunday = new Date("2026-07-12T16:00:00Z");
+
+  it("celebrates the whole week and is posted once", async () => {
+    await setSetting(SETTING_KEYS.leaderboardChannelId, "lb-channel");
+    vi.setSystemTime(sunday);
+
+    await member("a", { activity: { messages: 1, pointsEarned: 30, thanksGiven: 2 } });
+    await member("b", { activity: { messages: 1, pointsEarned: 20 } });
+    await postWeeklyRecap(client);
+    expect(channel.sent).toHaveLength(0);
+
+    await member("c", { activity: { messages: 1, pointsEarned: 10, thanksReceived: 2 } });
+    await member("up", { day: "2026-07-01", activity: { xpEarned: 60 } });
+    await member("up", { activity: { messages: 1, xpEarned: 200, dailyAnswers: 3 } });
+    await member("new", {
+      activity: { messages: 1 },
+      user: { joinedAt: new Date("2026-07-06T00:00:00Z"), firstMessageAt: new Date("2026-07-06T09:00:00Z") },
+    });
+    // Watched for the first time this week, but joined long ago.
+    await member("veteran", {
+      user: { joinedAt: new Date("2025-01-01"), firstMessageAt: new Date("2026-07-06T09:00:00Z") },
+    });
+    // Only thanked: not something they did.
+    await member("quiet", { activity: { thanksReceived: 1 } });
+
+    expect(await getWeekRecap("2026-07-12")).toMatchObject({
+      active: 5, improved: "up", newcomers: 1, thanks: 2, answers: 3, goal: null,
+    });
+    await postWeeklyRecap(client);
+    await postWeeklyRecap(client);
+    expect(channel.sent).toHaveLength(1);
+    expect(channel.sent[0].allowedMentions).toEqual({ parse: [] });
+    expect(channel.sent[0].content).toBeUndefined();
+    const text = JSON.stringify(channel.sent[0].embeds);
+    for (const part of ["🥇 <@a>", "🥇 <@c>", "<@up>", "**5 üzv**"]) expect(text).toContain(part);
+    expect(text).not.toMatch(/\{\w+\}/);
+  });
+});

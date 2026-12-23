@@ -1,0 +1,327 @@
+import { Collection } from "discord.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { onboardingComponents } from "../src/components/onboarding.js";
+import { runNewcomerAlerts } from "../src/cron/newcomerAlerts.js";
+import { guildMemberAddEvent } from "../src/events/guildMemberAdd.js";
+import { guildMemberRemoveEvent } from "../src/events/guildMemberRemove.js";
+import { db } from "../src/services/database.js";
+import { processMessage } from "../src/services/messageActivity.js";
+import {
+  findWaitingNewcomers,
+  newcomerForMessage,
+  noteFirstMessage,
+  noteReplyTo,
+} from "../src/services/newcomers.js";
+import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
+import { fakeChannel, fakeGuild, fakeId, fakeInteraction, fakeMember, fakeMessage, fakeUser } from "./helpers/discord.js";
+
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+const WELCOME = fakeId();
+const GREETERS = fakeId();
+const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
+const user = (discordId: string) => db.user.findUniqueOrThrow({ where: { discordId } });
+const watchOf = (discordId: string) => db.newcomerWatch.findFirst({ where: { user: { discordId } } });
+
+beforeEach(async () => {
+  // Noon in Baku.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-08T08:00:00Z") });
+  await db.newcomerWatch.deleteMany();
+  await setSetting(SETTING_KEYS.welcomeChannelId, WELCOME);
+  await setSetting(SETTING_KEYS.greeterRoleId, GREETERS);
+  await setSetting(SETTING_KEYS.language, "az");
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const welcome = fakeChannel(WELCOME);
+
+function join(member = fakeMember()) {
+  const guild = { ...fakeGuild([member]), channels: { fetch: vi.fn(async () => welcome) } };
+  return guildMemberAddEvent.execute({ ...member, guild } as never);
+}
+
+const firstMessage = (discordId: string, joinedAt: Date | null = new Date(), extra = {}) =>
+  noteFirstMessage({ discordId, username: "n", joinedAt, channelId: "c1", messageId: fakeId(), ...extra });
+
+describe("joining and leaving", () => {
+  // Each test starts later than the previous one: the raid limit looks back.
+  let hours = 0;
+  beforeEach(() => {
+    welcome.sent.length = 0;
+    hours += 72;
+    advance(hours * 60 * MINUTE);
+  });
+
+  it("welcomes a member once, mentioning only them", async () => {
+    const member = fakeMember();
+    await join(member);
+    expect(welcome.sent).toHaveLength(1);
+    expect(welcome.sent[0].content).toContain(`<@${member.id}>`);
+    expect(welcome.sent[0].allowedMentions).toEqual({ users: [member.id] });
+
+    await guildMemberRemoveEvent.execute(member as never);
+    expect((await user(member.id)).leftAt).not.toBeNull();
+    advance(DAY);
+    await join({ ...member, joinedAt: new Date() });
+    expect(await user(member.id)).toMatchObject({ leftAt: null, joinedAt: new Date() });
+    expect(welcome.sent).toHaveLength(1);
+  });
+
+  it("ignores bots and members who opted out", async () => {
+    const bot = fakeMember(fakeUser(undefined, "robot", true));
+    await join(bot);
+    expect(await db.user.count({ where: { discordId: bot.id } })).toBe(0);
+
+    const hidden = fakeMember();
+    await db.user.create({ data: { discordId: hidden.id, username: "", trackingOptOut: true } });
+    await join(hidden);
+    await guildMemberRemoveEvent.execute(hidden as never);
+    expect(await user(hidden.id)).toMatchObject({ username: "", joinedAt: null, leftAt: null });
+    expect(welcome.sent).toHaveLength(0);
+  });
+
+  it("stops welcoming during a raid but still records everyone", async () => {
+    const members = Array.from({ length: 12 }, () => fakeMember());
+    await Promise.all(members.map((member) => join(member)));
+    expect(welcome.sent).toHaveLength(5);
+    expect(await db.user.count({ where: { discordId: { in: members.map((m) => m.id) } } })).toBe(12);
+    advance(MINUTE);
+    await join();
+    expect(welcome.sent).toHaveLength(6);
+  });
+
+  it("stays silent without a welcome channel", async () => {
+    await setSetting(SETTING_KEYS.welcomeChannelId, "");
+    await join();
+    expect(welcome.sent).toHaveLength(0);
+  });
+});
+
+describe("first message", () => {
+  it("is watched once even when several arrive together", async () => {
+    const id = fakeId();
+    await Promise.all([1, 2, 3].map(() => firstMessage(id)));
+    expect(await db.newcomerWatch.count({ where: { user: { discordId: id } } })).toBe(1);
+    expect((await user(id)).firstMessageAt).not.toBeNull();
+  });
+
+  it("is only recorded for people who joined long ago", async () => {
+    const id = fakeId();
+    await firstMessage(id, new Date(Date.now() - 15 * DAY));
+    expect((await user(id)).firstMessageAt).not.toBeNull();
+    expect(await watchOf(id)).toBeNull();
+    expect(await noteReplyTo(id)).toBe(false);
+  });
+
+  it("is not assumed for members active before join times were stored", async () => {
+    const id = fakeId();
+    await db.user.create({ data: { discordId: id, username: "n", lastActive: new Date() } });
+    await firstMessage(id);
+    expect(await watchOf(id)).toBeNull();
+  });
+});
+
+describe("replies to newcomers", () => {
+  it("marks the watch answered once and credits the replier through messages", async () => {
+    const newcomer = fakeUser();
+    await processMessage(fakeMessage({ author: newcomer, joinedAt: new Date() }) as never);
+    const helper = fakeUser();
+    await processMessage(fakeMessage({ author: helper, repliedUser: newcomer, content: "Xoş gəldin!" }) as never);
+    const { repliedAt } = (await watchOf(newcomer.id))!;
+    expect(repliedAt).toEqual(new Date());
+    const day = await db.dailyActivity.findFirstOrThrow({ where: { user: { discordId: helper.id } } });
+    expect(day.newcomerReplies).toBe(1);
+
+    advance(MINUTE);
+    expect(await noteReplyTo(newcomer.id)).toBe(true);
+    expect((await watchOf(newcomer.id))!.repliedAt).toEqual(repliedAt);
+  });
+
+  it("does not hold on to an old answer when someone joins or rejoins", async () => {
+    const member = fakeMember(undefined, new Date(Date.now() - 100 * DAY));
+    expect(await noteReplyTo(member.id)).toBe(false);
+    await firstMessage(member.id, member.joinedAt);
+    expect(await noteReplyTo(member.id)).toBe(false);
+    await join({ ...member, joinedAt: new Date() });
+    expect(await noteReplyTo(member.id)).toBe(true);
+    advance(15 * DAY);
+    expect(await noteReplyTo(member.id)).toBe(false);
+  });
+});
+
+describe("introduction", () => {
+  const fields = { doing: "Backend [x](https://evil.example)", learning: "Rust", fun: "" };
+  const submit = async (member: ReturnType<typeof fakeMember>, channel = fakeChannel()) => {
+    const interaction = fakeInteraction({
+      userId: member.id, username: member.user.username, customId: "welcome:submit", fields, member, channel,
+    });
+    await onboardingComponents.execute(interaction as never, ["submit"]);
+    return { interaction, channel };
+  };
+
+  it("opens a modal and explains the server in both languages", async () => {
+    for (const lang of ["az", "en"]) {
+      await setSetting(SETTING_KEYS.language, lang);
+      const intro = fakeInteraction({ customId: "welcome:intro" });
+      await onboardingComponents.execute(intro as never, ["intro"]);
+      expect(intro.modals).toHaveLength(1);
+      const about = fakeInteraction({ customId: "welcome:about" });
+      await onboardingComponents.execute(about as never, ["about"]);
+      expect(about.last().ephemeral).toBe(true);
+      expect(about.last().embeds[0].fields).toHaveLength(4);
+      expect(about.text()).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it("is posted once without pings and counts as the first message", async () => {
+    const member = fakeMember();
+    const channel = fakeChannel();
+    await Promise.all([submit(member, channel), submit(member, channel)]);
+    const { interaction } = await submit(member, channel);
+    expect(channel.sent).toHaveLength(1);
+    expect(channel.sent[0].allowedMentions).toEqual({ parse: [] });
+    expect(channel.sent[0].embeds[0].fields).toHaveLength(2);
+    expect(channel.sent[0].embeds[0].fields![0].value).toContain("\\[x]");
+    expect(interaction.text()).toContain("artıq özünü təqdim");
+    const button = fakeInteraction({ userId: member.id, customId: "welcome:intro" });
+    await onboardingComponents.execute(button as never, ["intro"]);
+    expect(button.modals).toHaveLength(0);
+    expect(button.last().ephemeral).toBe(true);
+
+    const day = await db.dailyActivity.findFirstOrThrow({ where: { user: { discordId: member.id } } });
+    expect(day.messages).toBe(1);
+    const watch = (await watchOf(member.id))!;
+    expect(watch.channelId).toBe(channel.id);
+    expect(await newcomerForMessage(watch.messageId)).toBe(member.id);
+    expect(await newcomerForMessage(fakeId())).toBeNull();
+  });
+
+  it("moves the watch from an earlier message without losing the reply", async () => {
+    const member = fakeMember();
+    await firstMessage(member.id);
+    await noteReplyTo(member.id);
+    const before = (await watchOf(member.id))!;
+    advance(MINUTE);
+    await submit(member);
+    const after = (await watchOf(member.id))!;
+    expect(after.messageId).not.toBe(before.messageId);
+    expect(after).toMatchObject({ repliedAt: before.repliedAt, createdAt: before.createdAt });
+  });
+
+  it("can be tried again when the channel rejected it", async () => {
+    const member = fakeMember();
+    const broken = fakeChannel();
+    broken.send = async () => { throw new Error("Missing Permissions"); };
+    await submit(member, broken);
+    expect(await watchOf(member.id)).toBeNull();
+    expect((await submit(member)).channel.sent).toHaveLength(1);
+  });
+
+  it("is not available to members who opted out", async () => {
+    const member = fakeMember();
+    await db.user.create({ data: { discordId: member.id, username: "", trackingOptOut: true } });
+    const { channel } = await submit(member);
+    expect(channel.sent).toHaveLength(0);
+    expect(await user(member.id)).toMatchObject({ username: "" });
+  });
+});
+
+describe("greeter alerts", () => {
+  const channels = new Map<string, ReturnType<typeof fakeChannel>>();
+  const client = { channels: { fetch: async (id: string) => channels.get(id) ?? null } } as never;
+  let channel: ReturnType<typeof fakeChannel>;
+
+  beforeEach(() => {
+    channel = fakeChannel();
+    channel.messages.fetch = vi.fn(async () => new Collection());
+    channels.set(channel.id, channel);
+  });
+
+  it("asks only the greeters, once, after 20 minutes", async () => {
+    const id = fakeId();
+    await firstMessage(id, new Date(), { channelId: channel.id });
+    advance(19 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(0);
+    advance(2 * MINUTE);
+    await Promise.all([runNewcomerAlerts(client), runNewcomerAlerts(client)]);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(1);
+    expect(channel.sent[0].content).toContain(`<@&${GREETERS}>`);
+    expect(channel.sent[0].content).not.toContain(id);
+    expect(channel.sent[0].allowedMentions).toEqual({ roles: [GREETERS], repliedUser: false });
+  });
+
+  it("does nothing without a greeter role, after a reply, or after leaving", async () => {
+    const [quiet, answered, left] = [fakeId(), fakeId(), fakeId()];
+    for (const id of [quiet, answered, left]) await firstMessage(id, new Date(), { channelId: channel.id });
+    await noteReplyTo(answered);
+    await guildMemberRemoveEvent.execute({ id: left } as never);
+    advance(30 * MINUTE);
+    await setSetting(SETTING_KEYS.greeterRoleId, "");
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(0);
+    expect((await watchOf(quiet))!.alertedAt).toBeNull();
+    await setSetting(SETTING_KEYS.greeterRoleId, GREETERS);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(1);
+    expect((await watchOf(quiet))!.alertedAt).not.toBeNull();
+  });
+
+  it("waits for the morning and gives up after a day", async () => {
+    vi.setSystemTime(new Date("2026-07-08T18:50:00Z")); // 22:50 in Baku
+    const id = fakeId();
+    await firstMessage(id, new Date(), { channelId: channel.id });
+    advance(25 * MINUTE);
+    await runNewcomerAlerts(client);
+    vi.setSystemTime(new Date("2026-07-09T04:59:00Z"));
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(0);
+    vi.setSystemTime(new Date("2026-07-09T05:00:00Z"));
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(1);
+
+    const late = fakeId();
+    await firstMessage(late, new Date(), { channelId: channel.id });
+    advance(25 * 60 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(1);
+  });
+
+  it("notices an answer that did not use the reply function", async () => {
+    const id = fakeId();
+    await firstMessage(id, new Date(), { channelId: channel.id });
+    const createdAt = new Date();
+    const at = { reference: null, createdTimestamp: createdAt.getTime() };
+    channel.messages.fetch = vi.fn(async () => new Collection([
+      ["1", { author: { id, bot: false }, mentions: { users: new Map([[id, {}]]) }, ...at }],
+      ["3", { author: { id: "y", bot: false }, mentions: { users: new Map([[id, {}]]) }, ...at, createdTimestamp: at.createdTimestamp + 5 }],
+      ["2", { author: { id: "x", bot: false }, mentions: { users: new Map([[id, {}]]) }, ...at }],
+    ]));
+    advance(30 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(0);
+    expect((await watchOf(id))!.repliedAt).toEqual(createdAt);
+  });
+
+  it("does not retry a failed alert and caps alerts per run", async () => {
+    const broken = fakeChannel();
+    broken.messages.fetch = vi.fn(async () => { throw new Error("Missing Access"); });
+    broken.send = vi.fn(async () => { throw new Error("Unknown message"); });
+    channels.set(broken.id, broken);
+    await firstMessage(fakeId(), new Date(), { channelId: broken.id });
+    await firstMessage(fakeId(), new Date(), { channelId: "deleted" });
+    advance(MINUTE);
+    for (let i = 0; i < 5; i++) await firstMessage(fakeId(), new Date(), { channelId: channel.id });
+    advance(30 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(1);
+    await runNewcomerAlerts(client);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(5);
+    expect(broken.send).toHaveBeenCalledTimes(1);
+    expect(await findWaitingNewcomers(new Date(0), new Date(), 10)).toEqual([]);
+  });
+});

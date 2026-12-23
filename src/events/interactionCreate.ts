@@ -1,136 +1,96 @@
-import { Events } from "discord.js";
+import { Events, MessageFlags } from "discord.js";
 import type {
-  Client,
   ChatInputCommandInteraction,
-  AutocompleteInteraction,
-  ButtonInteraction,
   Interaction,
-  GuildMember,
+  RepliableInteraction,
 } from "discord.js";
-import { getSlashCommand } from "../commands";
-import { errorEmbed, successEmbed } from "../utils/embedBuilder";
-import { handleError } from "../utils/errorHandler";
-import { logger } from "../utils/logger";
-import { USER_FACING_ERRORS } from "../utils/constants";
-import { getPingRoleId } from "../services/settings";
+import { getSlashCommand } from "../commands/index.js";
+import { findComponentHandler } from "../components/index.js";
+import { tCommon } from "../i18n/common.js";
+import { getLang } from "../services/settings.js";
+import type { ComponentInteraction } from "../types/index.js";
+import { errorEmbed, warningEmbed } from "../utils/embedBuilder.js";
+import { handleError } from "../utils/errorHandler.js";
+import { logger } from "../utils/logger.js";
 
 export const interactionCreateEvent = {
   name: Events.InteractionCreate,
   async execute(interaction: Interaction): Promise<void> {
     try {
       if (interaction.isChatInputCommand()) {
-        await handleSlashCommand(interaction, interaction.client as Client);
+        await handleSlashCommand(interaction);
       } else if (interaction.isAutocomplete()) {
-        await handleAutocomplete(interaction);
-      } else if (interaction.isButton()) {
-        await handleButton(interaction);
+        await getSlashCommand(interaction.commandName)?.autocomplete?.(
+          interaction,
+        );
+      } else if (
+        interaction.isButton() ||
+        interaction.isStringSelectMenu() ||
+        interaction.isModalSubmit()
+      ) {
+        await handleComponent(interaction);
       }
     } catch (error) {
-      const msg = handleError("interactionCreate", error);
-      const alreadyReplied =
-        interaction.isRepliable() && (interaction.deferred || interaction.replied);
-      if (interaction.isRepliable()) {
-        await interaction[alreadyReplied ? "followUp" : "reply"]({
-          embeds: [errorEmbed("Error", msg)],
-          ephemeral: true,
-        }).catch(() => {
-        });
-      }
+      handleError("interactionCreate", error);
+      if (interaction.isRepliable()) await replyWithError(interaction);
     }
   },
 };
 
 async function handleSlashCommand(
   interaction: ChatInputCommandInteraction,
-  _client: Client,
 ): Promise<void> {
   const command = getSlashCommand(interaction.commandName);
   if (!command) {
     logger.warn(`Unknown slash command: ${interaction.commandName}`);
+    await replyWithError(interaction);
+    return;
+  }
+  if (!interaction.inGuild()) {
+    const lang = await getLang();
     await interaction.reply({
-      embeds: [errorEmbed("Unknown Command", USER_FACING_ERRORS.generic)],
-      ephemeral: true,
+      embeds: [
+        warningEmbed(
+          tCommon(lang, "server_only_title"),
+          tCommon(lang, "server_only_body"),
+        ),
+      ],
+      flags: MessageFlags.Ephemeral,
     });
     return;
   }
-
   await command.execute(interaction);
 }
 
-async function handleAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
-  const command = getSlashCommand(interaction.commandName);
-  if (command?.autocomplete) {
-    await command.autocomplete(interaction);
-  }
-}
-
-async function handleButton(interaction: ButtonInteraction): Promise<void> {
-  if (interaction.customId === "daily_ping_toggle") {
-    await handlePingToggle(interaction);
-    return;
-  }
-  logger.debug(`Button clicked: ${interaction.customId}`, {
-    user: interaction.user.id,
-  });
-}
-
-async function handlePingToggle(
-  interaction: ButtonInteraction,
+async function handleComponent(
+  interaction: ComponentInteraction,
 ): Promise<void> {
-  if (!interaction.guild) {
-    await interaction.reply({
-      embeds: [errorEmbed("Server Only", "This only works in a server.")],
-      ephemeral: true,
-    });
+  const match = findComponentHandler(interaction.customId);
+  // Not ours: a collector inside a command is listening for it.
+  if (!match) {
+    logger.debug(`No component handler for ${interaction.customId}`);
     return;
   }
+  await match.handler.execute(interaction, match.args);
+}
 
-  const pingRoleId = await getPingRoleId();
-  if (!pingRoleId) {
-    await interaction.reply({
-      embeds: [
-        errorEmbed(
-          "No Ping Role",
-          "No ping role has been configured. Ask an admin to set one with `/ayar role`.",
-        ),
-      ],
-      ephemeral: true,
-    });
-    return;
-  }
-
-  const member = interaction.member as GuildMember;
-  const hasRole = member.roles.cache.has(pingRoleId);
-
+async function replyWithError(interaction: RepliableInteraction): Promise<void> {
+  const lang = await getLang();
+  const payload = {
+    embeds: [
+      errorEmbed(tCommon(lang, "error_title"), tCommon(lang, "error_generic")),
+    ],
+    flags: MessageFlags.Ephemeral,
+  } as const;
+  const responded = interaction.deferred || interaction.replied;
   try {
-    if (hasRole) {
-      await member.roles.remove(pingRoleId);
-      await interaction.reply({
-        embeds: [
-          successEmbed(
-            "Ping Notifications Off",
-            "You will no longer be pinged for daily questions.",
-          ),
-        ],
-        ephemeral: true,
-      });
-    } else {
-      await member.roles.add(pingRoleId);
-      await interaction.reply({
-        embeds: [
-          successEmbed(
-            "Ping Notifications On",
-            "You will now be pinged for daily questions.",
-          ),
-        ],
-        ephemeral: true,
-      });
-    }
+    await (responded
+      ? interaction.followUp(payload)
+      : interaction.reply(payload));
   } catch (error) {
-    const msg = handleError("pingToggle", error);
-    await interaction.reply({
-      embeds: [errorEmbed("Error", msg)],
-      ephemeral: true,
+    // The interaction expired or was already answered; nothing left to do.
+    logger.debug("Could not report interaction error", {
+      error: error instanceof Error ? error.message : String(error),
     });
   }
 }

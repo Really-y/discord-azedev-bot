@@ -1,0 +1,107 @@
+import type { Guild } from "discord.js";
+import { db } from "./database.js";
+import { syncRoles } from "./gamification.js";
+import type { ProgressEvent } from "./progress.js";
+import type { AchievementKey } from "../domain/achievements.js";
+import type { QuestKey } from "../domain/quests.js";
+import { tAchievement } from "../i18n/achievements.js";
+import { tProgress } from "../i18n/progress.js";
+import { tQuest } from "../i18n/quests.js";
+import type { Lang } from "../i18n/translate.js";
+import { brandEmbed } from "../utils/embedBuilder.js";
+import { logger } from "../utils/logger.js";
+
+/** One line per event, for private replies where the member asked for it. */
+export function progressLines(events: ProgressEvent[], lang: Lang): string[] {
+  return events.flatMap((event): string[] => {
+    switch (event.type) {
+      case "level_up":
+        return [tProgress(lang, "level_up", { level: event.level })];
+      case "streak": {
+        const line = event.milestone
+          ? tProgress(lang, "streak_milestone", {
+              days: event.days,
+              points: event.points,
+            })
+          : tProgress(lang, `streak_${event.outcome}`, { days: event.days });
+        return event.freezeEarned
+          ? [line, tProgress(lang, "freeze_earned")]
+          : [line];
+      }
+      case "quest":
+        return [
+          tProgress(lang, "quest", {
+            name: tQuest(lang, event.key as QuestKey),
+            points: event.points,
+          }),
+        ];
+      case "all_quests":
+        return [tProgress(lang, "all_quests", { points: event.points })];
+      case "achievement":
+        return [
+          tProgress(lang, "achievement", {
+            emoji: event.emoji,
+            name: tAchievement(lang, event.key as AchievementKey),
+            points: event.points,
+          }),
+        ];
+    }
+  });
+}
+
+/**
+ * Events big enough to interrupt a public channel. Everyday progress stays
+ * silent there: frequent bot messages push real conversation off the screen.
+ */
+export function publicEvents(events: ProgressEvent[]): ProgressEvent[] {
+  return events.filter(
+    (event) =>
+      event.type === "level_up" ||
+      (event.type === "streak" && event.milestone !== null) ||
+      (event.type === "achievement" && event.key !== "first_words"),
+  );
+}
+
+/** Applies level roles. Call after every `track` that may award XP. */
+export async function applyLevelRoles(
+  guild: Guild,
+  discordId: string,
+  events: ProgressEvent[],
+): Promise<void> {
+  const levelUp = events.find((event) => event.type === "level_up");
+  if (levelUp) await syncRoles(guild, discordId, levelUp.level);
+}
+
+/** Applies roles and posts milestones in `channel` without pinging anyone. */
+export async function celebrate(
+  guild: Guild,
+  channel: { send: (options: object) => Promise<unknown> },
+  discordId: string,
+  events: ProgressEvent[],
+  lang: Lang,
+): Promise<void> {
+  await applyLevelRoles(guild, discordId, events);
+  const visible = publicEvents(events);
+  if (visible.length === 0) return;
+
+  const user = await db.user.findUnique({
+    where: { discordId },
+    select: { levelUpNotices: true },
+  });
+  if (!user?.levelUpNotices) return;
+
+  const embed = brandEmbed(
+    "🎉",
+    [
+      tProgress(lang, "celebration_title", { user: `<@${discordId}>` }),
+      ...progressLines(visible, lang),
+    ].join("\n"),
+  );
+  try {
+    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+  } catch (error) {
+    logger.warn("Could not post celebration", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}

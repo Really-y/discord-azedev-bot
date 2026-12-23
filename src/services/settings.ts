@@ -1,5 +1,6 @@
-import { db } from "./database";
-import { logger } from "../utils/logger";
+import { db } from "./database.js";
+import { logger } from "../utils/logger.js";
+import type { Lang } from "../i18n/translate.js";
 
 export const SETTING_KEYS = {
   dailyQuestionChannelId: "DAILY_QUESTION_CHANNEL_ID",
@@ -10,25 +11,38 @@ export const SETTING_KEYS = {
   elitRoleId: "ELIT_ROLE_ID",
   pingRoleId: "PING_ROLE_ID",
   adminUserIds: "ADMIN_USER_IDS",
+  welcomeChannelId: "WELCOME_CHANNEL_ID",
+  communityChannelId: "COMMUNITY_CHANNEL_ID",
+  adminReportChannelId: "ADMIN_REPORT_CHANNEL_ID",
+  greeterRoleId: "GREETER_ROLE_ID",
+  language: "LANGUAGE",
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
 
-const ENV_FALLBACK: Record<SettingKey, string> = {
-  DAILY_QUESTION_CHANNEL_ID: process.env.DAILY_QUESTION_CHANNEL_ID ?? "",
-  COFFEE_ROULETTE_CHANNEL_ID: process.env.COFFEE_ROULETTE_CHANNEL_ID ?? "",
-  LEADERBOARD_CHANNEL_ID: process.env.LEADERBOARD_CHANNEL_ID ?? "",
-  ACTIV_MEMBER_ROLE_ID: process.env.ACTIV_MEMBER_ROLE_ID ?? "",
-  VETERAN_ROLE_ID: process.env.VETERAN_ROLE_ID ?? "",
-  ELIT_ROLE_ID: process.env.ELIT_ROLE_ID ?? "",
-  PING_ROLE_ID: process.env.PING_ROLE_ID ?? "",
-  ADMIN_USER_IDS: process.env.ADMIN_USER_IDS ?? "",
-};
+/**
+ * Stored when an admin turns a channel off. Unlike an empty value it is not
+ * replaced by .env, and startup setup does not recreate the channel.
+ */
+export const TURNED_OFF = "off";
+
+const cache = new Map<SettingKey, string>();
 
 export async function getSetting(key: SettingKey): Promise<string> {
-  const row = await db.setting.findUnique({ where: { key } }).catch(() => null);
-  if (row && row.value) return row.value;
-  return ENV_FALLBACK[key] ?? "";
+  const cached = cache.get(key);
+  if (cached !== undefined) return cached;
+  try {
+    const row = await db.setting.findUnique({ where: { key } });
+    const value = row?.value || process.env[key] || "";
+    cache.set(key, value);
+    return value;
+  } catch (error) {
+    // Not cached, so the next read retries the database.
+    logger.warn(`Could not read setting ${key}, using environment value`, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return process.env[key] ?? "";
+  }
 }
 
 export async function setSetting(key: SettingKey, value: string): Promise<void> {
@@ -37,7 +51,18 @@ export async function setSetting(key: SettingKey, value: string): Promise<void> 
     update: { value },
     create: { key, value },
   });
+  cache.delete(key);
   logger.info(`Setting updated: ${key}`, { value });
+}
+
+/** Test helper: settings are otherwise only written through setSetting. */
+export function clearSettingsCache(): void {
+  cache.clear();
+}
+
+export async function getLang(): Promise<Lang> {
+  const value = await getSetting(SETTING_KEYS.language);
+  return value === "en" ? "en" : "az";
 }
 
 export async function getAllSettings(): Promise<
@@ -48,7 +73,7 @@ export async function getAllSettings(): Promise<
 
   const result = {} as Record<SettingKey, string>;
   for (const key of Object.values(SETTING_KEYS)) {
-    result[key] = dbMap.get(key) ?? ENV_FALLBACK[key] ?? "";
+    result[key] = dbMap.get(key) || process.env[key] || "";
   }
   return result;
 }
@@ -57,13 +82,34 @@ export async function getChannelIds(): Promise<{
   dailyQuestion: string;
   coffeeRoulette: string;
   leaderboard: string;
+  welcome: string;
+  community: string;
+  adminReport: string;
 }> {
-  const [dailyQuestion, coffeeRoulette, leaderboard] = await Promise.all([
+  const [
+    dailyQuestion,
+    coffeeRoulette,
+    leaderboard,
+    welcome,
+    community,
+    adminReport,
+  ] = await Promise.all([
     getSetting(SETTING_KEYS.dailyQuestionChannelId),
     getSetting(SETTING_KEYS.coffeeRouletteChannelId),
     getSetting(SETTING_KEYS.leaderboardChannelId),
+    getSetting(SETTING_KEYS.welcomeChannelId),
+    getSetting(SETTING_KEYS.communityChannelId),
+    getSetting(SETTING_KEYS.adminReportChannelId),
   ]);
-  return { dailyQuestion, coffeeRoulette, leaderboard };
+  const active = (id: string) => (id === TURNED_OFF ? "" : id);
+  return {
+    dailyQuestion: active(dailyQuestion),
+    coffeeRoulette: active(coffeeRoulette),
+    leaderboard: active(leaderboard),
+    welcome: active(welcome),
+    community: active(community),
+    adminReport: active(adminReport),
+  };
 }
 
 export async function getRoleIds(): Promise<{
@@ -81,6 +127,10 @@ export async function getRoleIds(): Promise<{
 
 export async function getPingRoleId(): Promise<string> {
   return getSetting(SETTING_KEYS.pingRoleId);
+}
+
+export async function getGreeterRoleId(): Promise<string> {
+  return getSetting(SETTING_KEYS.greeterRoleId);
 }
 
 export async function getAdminUserIds(): Promise<string[]> {
