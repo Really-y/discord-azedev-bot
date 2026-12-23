@@ -250,6 +250,22 @@ describe("messages waiting for an answer", () => {
     expect(new Set(picks.flat().map((entry) => entry.messageId)).size).toBe(6);
   });
 
+  it("go first to members who know the topic", async () => {
+    const channel = fakeChannel();
+    const guild: any = fakeGuild();
+    guild.channels.cache = new Map([[channel.id, channel]]);
+    for (let i = 0; i < 6; i++) await write({ channel, content: "Harada nahar edirsiniz" + "?".repeat(i + 1) });
+    const asked = await write({ channel, content: "Postgres-də indeksi necə seçirsiniz?" });
+    advance(HOUR);
+    for (let i = 0; i < 5; i++) {
+      const member = fakeMember();
+      await db.user.create({ data: { discordId: member.id, username: "", helpTopics: "design,data" } });
+      const [first, second] = await findWaiting({ ...member, guild } as never);
+      expect(first).toMatchObject({ messageId: asked.id, shared: ["data"] });
+      expect(second.shared).toEqual([]);
+    }
+  });
+
   it("are shown to admins after a day, only from channels everyone can see", async () => {
     const [open, secret, closed] = [fakeChannel(), fakeChannel(), fakeChannel()];
     secret.permissionsFor = () => new PermissionsBitField(0n);

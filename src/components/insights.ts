@@ -4,14 +4,22 @@ import {
   ButtonStyle,
   MessageFlags,
 } from "discord.js";
-import type { EmbedBuilder } from "discord.js";
-import { progressBar } from "../domain/bars.js";
-import { DIMENSIONS, MIN_ACTIVE_DAYS, trendOf } from "../domain/insights.js";
-import type { Dimension, InsightsReport, Scores } from "../domain/insights.js";
+import type { BaseInteraction, EmbedBuilder } from "discord.js";
+import { POSTING_WINDOW_HOURS } from "../domain/health.js";
+import {
+  DIMENSIONS,
+  FACTS,
+  MIN_ACTIVE_DAYS,
+  stepSignal,
+} from "../domain/insights.js";
+import type { Step, StepSignal } from "../domain/insights.js";
 import type { MotivationType } from "../domain/motivation.js";
 import { tInsights } from "../i18n/insights.js";
 import type { InsightsKey } from "../i18n/insights.js";
 import type { Lang } from "../i18n/translate.js";
+import { hasAi } from "../services/ai.js";
+import { getUnanswered, questionButtons } from "../services/dailyQuestion.js";
+import { loadCommunityHealth } from "../services/health.js";
 import {
   claimReflection,
   generateReflection,
@@ -19,17 +27,15 @@ import {
   loadInsights,
   withdrawInsightsConsent,
 } from "../services/insights.js";
-import type { InsightsResult } from "../services/insights.js";
+import type { InsightsResult, ReadyReport } from "../services/insights.js";
 import { getLang } from "../services/settings.js";
+import { findWaiting } from "../services/waitingMessages.js";
 import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
+import { messageUrl } from "../utils/text.js";
+import { clock } from "../utils/time.js";
 
 const PREFIX = "insights";
-/** Closer than this, the four scores are described as even. */
-const EVEN_SPREAD = 10;
-
-type ReadyReport = Extract<InsightsReport, { status: "ready" }>;
-
 interface InsightsView {
   embeds: EmbedBuilder[];
   components: ActionRowBuilder<ButtonBuilder>[];
@@ -48,23 +54,6 @@ function button(
 
 function row(...buttons: ButtonBuilder[]): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
-}
-
-function suggestion(
-  lang: Lang,
-  base: "start" | "step_balanced" | `step_${Dimension}`,
-  motivation: MotivationType | null,
-): string {
-  if (motivation) {
-    return base === "step_balanced"
-      ? tInsights(lang, base)
-      : tInsights(lang, `${base}_${motivation}` as InsightsKey);
-  }
-  return `${tInsights(lang, base)}\n${tInsights(lang, "quiz_hint")}`;
-}
-
-function trendText(lang: Lang, change: number): string {
-  return tInsights(lang, `trend_${trendOf(change)}`, { change });
 }
 
 function consentView(lang: Lang): InsightsView {
@@ -87,45 +76,110 @@ function consentView(lang: Lang): InsightsView {
   };
 }
 
+/** "replies: 23 (before: 15)" for whatever there is; zeros are left out. */
+function factLines(
+  lang: Lang,
+  { signals, before, days }: ReadyReport,
+): string[] {
+  return DIMENSIONS.flatMap((dimension) => {
+    const facts = FACTS[dimension]
+      .filter((signal) => signals[signal] > 0 || (before?.[signal] ?? 0) > 0)
+      .map((signal) => {
+        const count = signals[signal];
+        const shown =
+          tInsights(lang, `fact_${signal}`, { count }) +
+          (signal === "activeDays" ? `/${days}` : "");
+        return before
+          ? `${shown} ${tInsights(lang, "before", { count: before[signal] })}`
+          : shown;
+      });
+    if (facts.length === 0) return [];
+    return [`${tInsights(lang, `dim_${dimension}`)}: ${facts.join(" · ")}`];
+  });
+}
+
+function stepName({ dimension, motivation }: Step): string {
+  return motivation ? `${dimension}_${motivation}` : dimension;
+}
+
+function stepText(lang: Lang, step: Step): string {
+  return tInsights(lang, `step_${stepName(step)}` as InsightsKey);
+}
+
+/** What came of the step from last time, or so far of the current one. */
+function progressText(
+  lang: Lang,
+  { progress, isStepNew }: ReadyReport,
+): string | null {
+  if (!progress) return null;
+  const { count, signal } = progress;
+  const done =
+    count > 0
+      ? tInsights(lang, "since", {
+          fact: tInsights(lang, `fact_${signal}`, { count }),
+        })
+      : null;
+  if (!isStepNew) return done;
+  return [
+    tInsights(lang, "last_step", { step: stepText(lang, progress.step) }),
+    done ?? tInsights(lang, "last_step_skipped"),
+  ].join("\n");
+}
+
 function reportEmbed(
   lang: Lang,
   report: ReadyReport,
   motivation: MotivationType | null,
+  { target, liveliest }: Surroundings,
 ): EmbedBuilder {
-  const { scores, changes, signals } = report;
-  const summary = [
-    tInsights(lang, "report_intro"),
-    tInsights(lang, changes ? "versus" : "no_comparison"),
-    "",
-    tInsights(lang, "strongest", {
-      dimension: tInsights(lang, `dim_${report.strongest}`),
-    }),
-  ];
-  if (report.weekday !== null) {
-    const day = tInsights(lang, `weekday_${report.weekday}` as InsightsKey);
-    summary.push(tInsights(lang, "weekday", { day }));
-  }
-
-  summary.push(`-# ${tInsights(lang, "ai_note")}`);
-
+  const { signals, before, step, isStepNew } = report;
   const embed = brandEmbed(
     tInsights(lang, "report_title"),
-    summary.join("\n"),
+    [
+      tInsights(lang, "report_intro"),
+      "",
+      ...factLines(lang, report),
+      "",
+      `-# ${tInsights(lang, before ? "versus" : "no_comparison")}`,
+      ...(hasAi() ? [`-# ${tInsights(lang, "ai_note")}`] : []),
+    ].join("\n"),
   ).setFooter({ text: tInsights(lang, "disclaimer") });
-  for (const dimension of DIMENSIONS) {
-    const trend = changes ? `  ${trendText(lang, changes[dimension])}` : "";
+
+  if (motivation) {
     embed.addFields({
-      name: tInsights(lang, `dim_${dimension}`),
+      name: tInsights(lang, "enjoy_title"),
       value: [
-        `${progressBar(scores[dimension], 100)} **${scores[dimension]}**${trend}`,
-        tInsights(lang, `facts_${dimension}`, { ...signals }),
+        tInsights(lang, `enjoy_${motivation}`, { ...signals }),
+        tInsights(lang, report.doesWhatTheyEnjoy ? "enjoy_yes" : "enjoy_no"),
       ].join("\n"),
+    });
+  }
+  const progress = progressText(lang, report);
+  if (isStepNew && progress) {
+    embed.addFields({
+      name: tInsights(lang, "last_step_title"),
+      value: progress,
     });
   }
   embed.addFields({
     name: tInsights(lang, "step_title"),
-    value: suggestion(lang, `step_${report.focus ?? "balanced"}`, motivation),
+    value: [
+      step ? stepText(lang, step) : tInsights(lang, "step_balanced"),
+      ...(target ? [target.text] : []),
+      ...(!isStepNew && progress ? [progress] : []),
+      ...(motivation ? [] : [tInsights(lang, "quiz_hint")]),
+      `-# ${tInsights(lang, "when_hint")}`,
+    ].join("\n"),
   });
+  if (liveliest !== null) {
+    embed.addFields({
+      name: tInsights(lang, "live_title"),
+      value: tInsights(lang, "live_body", {
+        from: clock(liveliest),
+        to: clock((liveliest + POSTING_WINDOW_HOURS) % 24),
+      }),
+    });
+  }
   if (report.veryActive) {
     embed.addFields({
       name: tInsights(lang, "rest_title"),
@@ -135,7 +189,99 @@ function reportEmbed(
   return embed;
 }
 
-export function insightsView(lang: Lang, result: InsightsResult): InsightsView {
+/** What a member who has done little yet is asked for (`start_*`). */
+const START_ASKS_FOR: Record<MotivationType, StepSignal | null> = {
+  helper: "replies",
+  connector: null,
+  achiever: "questsCompleted",
+  explorer: null,
+};
+
+interface Target {
+  text: string;
+  /** Set when the target is the daily question. */
+  questionId?: string;
+}
+
+interface Surroundings {
+  target: Target | null;
+  /** First hour of the liveliest window, null when that is not known. */
+  liveliest: number | null;
+}
+
+/**
+ * Something real to start with. Where to write is the hard part of "write a
+ * reply", so the step comes with a message that waits for one, or with the
+ * question of the day.
+ */
+async function findTarget(
+  interaction: BaseInteraction,
+  lang: Lang,
+  signal: StepSignal,
+): Promise<Target | null> {
+  if (signal === "questsCompleted") return null;
+  const question = await getUnanswered(interaction.user.id);
+  const asQuestion = question && {
+    text: tInsights(lang, "target_question", { question: question.question }),
+    questionId: question.id,
+  };
+  if (signal === "dailyAnswers" && asQuestion) return asQuestion;
+  if (!interaction.inCachedGuild()) return asQuestion;
+  const [waiting] = await findWaiting(interaction.member);
+  if (!waiting) return asQuestion;
+  const { channelId, messageId } = waiting;
+  return {
+    text: tInsights(lang, "target_waiting", {
+      channel: channelId,
+      url: messageUrl(interaction.guildId, channelId, messageId),
+    }),
+  };
+}
+
+/** Steps for which the member picks the person, channel or time themselves. */
+const SELF_DIRECTED: readonly string[] = [
+  "connection_connector",
+  "connection_explorer",
+  "consistency_connector",
+  "consistency_achiever",
+  "consistency_explorer",
+  "curiosity",
+  "curiosity_connector",
+  "curiosity_achiever",
+  "curiosity_explorer",
+];
+
+async function lookAround(
+  interaction: BaseInteraction,
+  lang: Lang,
+  { report, motivation }: Extract<InsightsResult, { access: "ok" }>,
+): Promise<Surroundings> {
+  if (report.status === "thin") {
+    const signal = motivation ? START_ASKS_FOR[motivation] : "dailyAnswers";
+    return {
+      target: signal && (await findTarget(interaction, lang, signal)),
+      liveliest: null,
+    };
+  }
+  const { step } = report;
+  const isOwnChoice = step && SELF_DIRECTED.includes(stepName(step));
+  const [target, health] = await Promise.all([
+    isOwnChoice
+      ? null
+      : findTarget(interaction, lang, step ? stepSignal(step) : "replies"),
+    loadCommunityHealth(),
+  ]);
+  return { target, liveliest: health?.report.bestHour ?? null };
+}
+
+/** The member's own report, or what is needed before there is one. */
+export async function showInsights(
+  interaction: BaseInteraction,
+): Promise<InsightsView> {
+  const [lang, result] = await Promise.all([
+    getLang(),
+    loadInsights(interaction.user.id),
+  ]);
   if (result.access === "no_consent") return consentView(lang);
   if (result.access === "opted_out") {
     return {
@@ -150,12 +296,18 @@ export function insightsView(lang: Lang, result: InsightsResult): InsightsView {
   }
 
   const { report, motivation } = result;
+  const surroundings = await lookAround(interaction, lang, result);
+  const { target } = surroundings;
   const withdraw = button(
     "withdraw",
     tInsights(lang, "withdraw"),
     ButtonStyle.Secondary,
   );
+  const answer = target?.questionId
+    ? questionButtons(target.questionId, lang, false).components
+    : [];
   if (report.status === "thin") {
+    const start = motivation ? (`start_${motivation}` as const) : "start";
     const embed = infoEmbed(
       tInsights(lang, "thin_title"),
       tInsights(lang, "thin_body", {
@@ -165,40 +317,29 @@ export function insightsView(lang: Lang, result: InsightsResult): InsightsView {
     )
       .addFields({
         name: tInsights(lang, "step_title"),
-        value: suggestion(lang, "start", motivation),
+        value: [
+          tInsights(lang, start),
+          ...(target ? [target.text] : []),
+          ...(motivation ? [] : [tInsights(lang, "quiz_hint")]),
+        ].join("\n"),
       })
       .setFooter({ text: tInsights(lang, "disclaimer") });
-    return { embeds: [embed], components: [row(withdraw)] };
+    return { embeds: [embed], components: [row(...answer, withdraw)] };
   }
 
+  const embed = reportEmbed(lang, report, motivation, surroundings);
+  if (!hasAi()) {
+    return { embeds: [embed], components: [row(...answer, withdraw)] };
+  }
   const reflect = button(
     "reflect",
     tInsights(lang, "ai_button"),
-    ButtonStyle.Primary,
+    answer.length > 0 ? ButtonStyle.Secondary : ButtonStyle.Primary,
   );
   return {
-    embeds: [reportEmbed(lang, report, motivation)],
-    components: [row(reflect, withdraw)],
+    embeds: [embed],
+    components: [row(...answer, reflect, withdraw)],
   };
-}
-
-/** What to say when no AI provider answers. */
-function fallbackReflection(lang: Lang, scores: Scores): string {
-  const ranked = [...DIMENSIONS].sort((a, b) => scores[b] - scores[a]);
-  const strongest = ranked[0];
-  const lowest = ranked[ranked.length - 1];
-  const high = scores[strongest];
-  const low = scores[lowest];
-  return tInsights(
-    lang,
-    high - low < EVEN_SPREAD ? "fallback_even" : "fallback",
-    {
-      strongest: tInsights(lang, `dim_${strongest}`),
-      lowest: tInsights(lang, `dim_${lowest}`),
-      high,
-      low,
-    },
-  );
 }
 
 async function reflect(
@@ -210,7 +351,7 @@ async function reflect(
   // Consent withdrawn, or the data aged out, since the report was shown.
   if (result.access !== "ok" || result.report.status !== "ready") {
     await interaction.reply({
-      ...insightsView(lang, result),
+      ...(await showInsights(interaction)),
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -225,11 +366,10 @@ async function reflect(
   }
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const { scores, changes } = result.report;
-  const text = await generateReflection(scores, changes, lang);
+  const text = await generateReflection(result.report, lang);
   const embed = brandEmbed(
     tInsights(lang, "ai_title"),
-    text ?? fallbackReflection(lang, scores),
+    text ?? tInsights(lang, "ai_down"),
   ).setFooter({ text: tInsights(lang, text ? "ai_footer" : "disclaimer") });
   await interaction.editReply({ embeds: [embed] });
 }
@@ -261,6 +401,6 @@ export const insightsComponents: ComponentHandler = {
         await giveInsightsConsent(discordId, username);
       }
     }
-    await interaction.update(insightsView(lang, await loadInsights(discordId)));
+    await interaction.update(await showInsights(interaction));
   },
 };

@@ -18,6 +18,11 @@ const az = {
     "Bütün suallara cavab verdin. Düyməni bassan, nəticə göstəriləcək və tapşırıqlarını uyğunlaşdırmaq üçün saxlanacaq.",
   submit: "Nəticəni göstər və saxla",
   result_title: "{emoji} {type}",
+  mixed_title: "🧭 Cavabların bir istiqamətə yığılmayıb",
+  mixed_body:
+    "Heç bir üsulu 6 dəfədən ən azı 3 dəfə seçməmisən, ona görə sənə ad qoymuram və heç nə saxlanmadı. Bu da normal nəticədir: çox adam bir neçə cür iştirak edir.",
+  mixed_choose:
+    "İstəsən, gündəlik tapşırıqların üçün birini özün seç. Seçimin saxlanacaq, `/quiz` ilə istənilən vaxt silə bilərsən.",
   secondary: "Buna yaxın ikinci üsulun: **{emoji} {type}**",
   counts: "Cavabların: {counts}",
   ways_title: "Bunları burada sınaya bilərsən",
@@ -28,6 +33,8 @@ const az = {
     "Fəaliyyətinin qeydini dayandırmısan, ona görə nəticə saxlanmadı və tapşırıqların dəyişmir.",
   disclaimer:
     "Bu, 6 cavabının xülasəsidir. Şəxsiyyət testi və ya psixoloji qiymətləndirmə deyil.",
+  disclaimer_saved:
+    "Bu, sənin öz seçimindir. Şəxsiyyət testi və ya psixoloji qiymətləndirmə deyil.",
   share: "Kanalda paylaş",
   shared: "✅ Nəticə kanalda paylaşıldı.",
   share_failed:
@@ -48,19 +55,19 @@ const az = {
   type_achiever: "Hədəf qoyan",
   type_explorer: "Kəşf edən",
 
-  line_helper: "Ən çox kiminsə probleminə qoşulanda aktiv olur.",
-  line_connector: "Ən çox tanış adamlarla söhbət olanda aktiv olur.",
-  line_achiever: "Ən çox aydın hədəf olanda aktiv olur.",
-  line_explorer: "Ən çox yeni mövzu çıxanda aktiv olur.",
+  line_helper: "Cavablarında ən çox kiminsə probleminə qoşulmağı seçib.",
+  line_connector: "Cavablarında ən çox insanlarla söhbəti seçib.",
+  line_achiever: "Cavablarında ən çox aydın hədəfi seçib.",
+  line_explorer: "Cavablarında ən çox yeni mövzuları seçib.",
 
   about_helper:
-    "Cavablarında ən çox kiminsə probleminə qoşulmaq var. Vaxtının kiməsə fayda verdiyini görmək istəyirsən, məqsədsiz söhbət isə səni az çəkir. Hər suala cavab vermək sənin borcun deyil: öz işin yarımçıq qalırsa, sualı başqasına saxla.",
+    "Burada əsas olan kiminsə probleminə qoşulmaqdır. Hər suala cavab vermək sənin borcun deyil: öz işin yarımçıq qalırsa, sualı başqasına saxla.",
   about_connector:
-    "Cavablarında mövzudan çox, orada kimin olması ön plana çıxır. Tanış adlar görəndə yazırsan, adamsız texniki kanal isə tez darıxdırır. Söhbət uzananda əsas sual itə bilər, bəzən onu yada salmaq lazım gəlir.",
+    "Burada mövzudan çox, kimlərlə birlikdə olmağın önəmlidir. Söhbət uzananda əsas sual itə bilər, onu yada salmaq da köməkdir.",
   about_achiever:
-    "Cavablarında aydın hədəf və görünən irəliləyiş var. Nəyin bitdiyini görəndə davam edirsən, nəticəsi bilinməyən müzakirə isə vaxt itkisi kimi görünə bilər. Rəqəm yalnız işarədir: bəzən ən faydalı mesaj heç bir tapşırığa düşmür.",
+    "Burada əsas olan aydın hədəf və tamamlanan işdir. Rəqəm yalnız işarədir: bəzən ən faydalı mesaj heç bir tapşırığa düşmür.",
   about_explorer:
-    "Cavablarında yeni mövzu və “bu necə işləyir?” sualı ön plana çıxır. Tanımadığın bir şey görəndə qoşulursan, təkrarlanan söhbətdə isə marağın azalır. Yeni mövzu çox olanda bəzisi yarımçıq qala bilər, ona görə tapdığını qısa yazmaq həm sənə, həm başqalarına lazım olur.",
+    "Burada əsas olan yeni mövzu və “bu necə işləyir?” sualıdır. Tapdığını bir-iki cümlə ilə yaz: həm özün unutmazsan, həm də başqasına lazım olar.",
 
   ways_helper: [
     "`/preferences` ilə bildiyin mövzuları seç: cavabsız qalan suallar sənə çatsın. Tam həlli bilməsən, ilk nəyi yoxlamalı olduğunu göstər.",
@@ -92,7 +99,7 @@ const az = {
   q2: "Kimsə yazır: “Kodum işləmir, iki saatdır səbəbini tapmıram”. Sən nə edirsən?",
   q2_helper: "Kodu göndərməsini istəyirəm, birlikdə baxırıq",
   q2_connector: "Bu mövzunu bilən üzvü çağırıram, tanış olsunlar",
-  q2_achiever: "Özümə vaxt qoyub xətanı tapmağa çalışıram",
+  q2_achiever: "Nəyi hansı sıra ilə yoxlamalı olduğunu siyahı ilə yazıram",
   q2_explorer: "Xətanın özü maraqlıdır, niyə yarandığını araşdırıram",
 
   q3: "Hakaton komandasındasan. Hansı işi özün götürürsən?",
@@ -108,16 +115,16 @@ const az = {
   q4_explorer: "Yolda öyrəndiyim gözlənilməz şeylər",
 
   q5: "Serverdə yalnız bir kanal qala bilər. Hansını saxlayarsan?",
-  q5_helper: "Sual-cavab kanalını",
+  q5_helper: "Başqalarının suallarına cavab yazdığım kanalı",
   q5_connector: "Sərbəst söhbət kanalını",
   q5_achiever: "“Bu həftə nə bitirdim” kanalını",
   q5_explorer: "Link və yeni texnologiya kanalını",
 
   q6: "Bu həftə server üçün bir saatın olsaydı, onu necə keçirərdin?",
   q6_helper: "Yeni başlayana ilişdiyi yeri izah edərdim",
-  q6_connector: "Az tanıdığım bir üzvlə səsli danışardım",
+  q6_connector: "Bir neçə üzvlə səsli söhbət edərdim",
   q6_achiever: "Özümə bir hədəf qoyub onu bitirərdim",
-  q6_explorer: "Heç açmadığım kanalları oxuyub sual verərdim",
+  q6_explorer: "Heç açmadığım kanallara baxardım",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -137,6 +144,11 @@ const en: Record<keyof typeof az, string> = {
     "You answered every question. The button shows your result and saves it so your quests can adapt.",
   submit: "Show and save my result",
   result_title: "{emoji} {type}",
+  mixed_title: "🧭 Your answers point in several directions",
+  mixed_body:
+    "You chose no single way of taking part in at least 3 of 6 answers, so I put no name on it and saved nothing. That is a normal result: many people take part in several ways.",
+  mixed_choose:
+    "If you like, choose one yourself for your daily quests. The choice is saved, and you can delete it with `/quiz` at any time.",
   secondary: "Close second: **{emoji} {type}**",
   counts: "Your answers: {counts}",
   ways_title: "Things to try here",
@@ -147,6 +159,8 @@ const en: Record<keyof typeof az, string> = {
     "You turned activity recording off, so the result was not saved and your quests stay the same.",
   disclaimer:
     "This is a summary of your 6 answers. It is not a personality test or a psychological assessment.",
+  disclaimer_saved:
+    "This is your own choice. It is not a personality test or a psychological assessment.",
   share: "Share in channel",
   shared: "✅ Your result was shared in the channel.",
   share_failed:
@@ -167,19 +181,20 @@ const en: Record<keyof typeof az, string> = {
   type_achiever: "Goal-setter",
   type_explorer: "Explorer",
 
-  line_helper: "Most active when there is someone's problem to join in on.",
-  line_connector: "Most active when familiar people are talking.",
-  line_achiever: "Most active when there is a clear goal.",
-  line_explorer: "Most active when a new topic comes up.",
+  line_helper:
+    "In their answers they mostly chose joining in on someone's problem.",
+  line_connector: "In their answers they mostly chose talking with people.",
+  line_achiever: "In their answers they mostly chose clear goals.",
+  line_explorer: "In their answers they mostly chose new topics.",
 
   about_helper:
-    "Your answers lean towards joining in on someone's problem. You want to see that your time was useful, and aimless chat holds you less. Answering every question is not your job: if your own work is slipping, leave one for somebody else.",
+    "This is about joining in on someone's problem. Answering every question is not your job: if your own work is slipping, leave one for somebody else.",
   about_connector:
-    "In your answers, who is there matters more than the topic. You write when you see familiar names, and a technical channel with nobody in it gets dull fast. Long chats can lose the original question, so it sometimes needs bringing back.",
+    "This is about who you are with, more than about the topic. Long chats can lose the original question, and bringing it back helps too.",
   about_achiever:
-    "Your answers lean towards clear goals and visible progress. You keep going when you can see what is finished, and a discussion with no outcome can feel like lost time. Numbers are only a marker: sometimes the most useful message counts towards no quest at all.",
+    "This is about clear goals and finished work. Numbers are only a marker: sometimes the most useful message counts towards no quest at all.",
   about_explorer:
-    "Your answers lean towards new topics and “how does this work?”. You join when you see something unfamiliar, and repeated conversations lose you. With many new topics some can stay unfinished, so a short note about what you found helps both you and others.",
+    "This is about new topics and “how does this work?”. Write down what you find in a sentence or two: you will remember it, and someone else will need it.",
 
   ways_helper: [
     "Pick the topics you know in `/preferences`, so unanswered questions reach you. If you don't know the full answer, say what to check first.",
@@ -211,7 +226,7 @@ const en: Record<keyof typeof az, string> = {
   q2: "Someone writes: “My code is broken and I've been stuck for two hours.” What do you do?",
   q2_helper: "Ask for the code so we can look at it together",
   q2_connector: "Call in a member who knows this, so they can meet",
-  q2_achiever: "Set myself a time limit and try to find the bug",
+  q2_achiever: "Write a list of what to check, in order",
   q2_explorer: "The bug itself is interesting, I look into why it happens",
 
   q3: "You're in a hackathon team. Which job do you take on yourself?",
@@ -227,16 +242,16 @@ const en: Record<keyof typeof az, string> = {
   q4_explorer: "The unexpected things I learned on the way",
 
   q5: "Only one channel can stay on the server. Which one do you keep?",
-  q5_helper: "Questions and answers",
+  q5_helper: "The one where I answer other people's questions",
   q5_connector: "Casual chat",
   q5_achiever: "“What I finished this week”",
   q5_explorer: "Links and new technology",
 
   q6: "If you had one hour for the server this week, how would you spend it?",
   q6_helper: "Explaining to a beginner where they got stuck",
-  q6_connector: "Talking by voice with a member I barely know",
+  q6_connector: "Having a voice chat with a few members",
   q6_achiever: "Setting myself one goal and finishing it",
-  q6_explorer: "Reading channels I never open and asking a question",
+  q6_explorer: "Looking around in channels I never open",
 };
 
 export const tQuiz = createTranslator({ az, en });

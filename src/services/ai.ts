@@ -45,6 +45,11 @@ function getGroqClient(): Groq {
   return groqClient;
 }
 
+/** Without a key there is nobody to ask, so nothing should offer it. */
+export function hasAi(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY);
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout;
   const timeout = new Promise<never>((_, reject) => {

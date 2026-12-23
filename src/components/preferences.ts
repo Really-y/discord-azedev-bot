@@ -50,7 +50,7 @@ const CHANGES: Record<string, Change> = {
   "coffee:off": { coffeeOptIn: false },
   "celebrate:on": { levelUpNotices: true },
   "celebrate:off": { levelUpNotices: false },
-  "insights:off": { insightsConsentAt: null },
+  "insights:off": { insightsConsentAt: null, insightsStep: null },
 };
 
 interface PreferencesPanel {

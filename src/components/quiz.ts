@@ -5,7 +5,7 @@ import {
   MessageFlags,
 } from "discord.js";
 import type { APIEmbedField, EmbedBuilder } from "discord.js";
-import { MOTIVATION_TYPES } from "../domain/motivation.js";
+import { isMotivationType, MOTIVATION_TYPES } from "../domain/motivation.js";
 import type { MotivationType } from "../domain/motivation.js";
 import {
   QUIZ_LENGTH,
@@ -14,6 +14,7 @@ import {
   encodeAnswers,
   scoreQuiz,
 } from "../domain/quiz.js";
+import type { QuizResult } from "../domain/quiz.js";
 import { MOTIVATION_EMOJI, tQuiz } from "../i18n/quiz.js";
 import type { QuizKey } from "../i18n/quiz.js";
 import type { Lang } from "../i18n/translate.js";
@@ -69,7 +70,7 @@ export function introView(lang: Lang, saved: MotivationType | null): QuizView {
           ),
         )
           .addFields(waysField(lang, saved))
-          .setFooter({ text: tQuiz(lang, "disclaimer") }),
+          .setFooter({ text: tQuiz(lang, "disclaimer_saved") }),
       ],
       components: [row(...buttons)],
     };
@@ -140,6 +141,46 @@ function waysField(lang: Lang, type: MotivationType): APIEmbedField {
   return { name: tQuiz(lang, "ways_title"), value };
 }
 
+/**
+ * Answers that point in no single direction get no label. The member may still
+ * choose one for their quests, which says more than two answers out of six.
+ */
+function mixedView(lang: Lang, answers: MotivationType[]): QuizView {
+  const { counts } = scoreQuiz(answers);
+  const choices = MOTIVATION_TYPES.filter((type) => counts[type] >= 2);
+  const embed = brandEmbed(
+    tQuiz(lang, "mixed_title"),
+    [
+      tQuiz(lang, "mixed_body"),
+      countsLine(lang, counts),
+      tQuiz(lang, "mixed_choose"),
+    ].join("\n\n"),
+  ).setFooter({ text: tQuiz(lang, "disclaimer") });
+  return {
+    embeds: [embed],
+    components: [
+      row(
+        ...choices.map((type) =>
+          button(
+            `pick:${type}`,
+            `${MOTIVATION_EMOJI[type]} ${tQuiz(lang, `type_${type}`)}`,
+            ButtonStyle.Primary,
+          ),
+        ),
+        button("start", tQuiz(lang, "retake")),
+      ),
+    ],
+  };
+}
+
+function countsLine(lang: Lang, counts: QuizResult["counts"]): string {
+  return tQuiz(lang, "counts", {
+    counts: MOTIVATION_TYPES.map(
+      (type) => `${tQuiz(lang, `type_${type}`)} ${counts[type]}`,
+    ).join(" · "),
+  });
+}
+
 type ResultState = "saved" | "shared" | "not_saved";
 
 function resultView(
@@ -157,13 +198,7 @@ function resultView(
       }),
     );
   }
-  body.push(
-    tQuiz(lang, "counts", {
-      counts: MOTIVATION_TYPES.map(
-        (type) => `${tQuiz(lang, `type_${type}`)} ${counts[type]}`,
-      ).join(" · "),
-    }),
-  );
+  body.push(countsLine(lang, counts));
   if (state === "shared") body.push(tQuiz(lang, "shared"));
 
   const embed = brandEmbed(
@@ -281,6 +316,22 @@ export const quizComponents: ComponentHandler = {
       return;
     }
 
+    if (action === "pick" && isMotivationType(code)) {
+      const { id, username } = interaction.user;
+      const saved = await saveMotivation(id, username, code);
+      await interaction.update(
+        saved
+          ? introView(lang, code)
+          : {
+              embeds: [
+                infoEmbed(tQuiz(lang, "mixed_title"), tQuiz(lang, "not_saved")),
+              ],
+              components: [],
+            },
+      );
+      return;
+    }
+
     const answers = decodeAnswers(code);
     if (!answers) return replyStale(interaction, lang);
     if (action === "answer") {
@@ -291,11 +342,12 @@ export const quizComponents: ComponentHandler = {
 
     if (action === "submit") {
       const { id, username } = interaction.user;
-      const saved = await saveMotivation(
-        id,
-        username,
-        scoreQuiz(answers).primary,
-      );
+      const { preferred } = scoreQuiz(answers);
+      if (!preferred) {
+        await interaction.update(mixedView(lang, answers));
+        return;
+      }
+      const saved = await saveMotivation(id, username, preferred);
       await interaction.update(
         resultView(lang, answers, saved ? "saved" : "not_saved"),
       );

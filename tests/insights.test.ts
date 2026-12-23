@@ -1,29 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insightsCommand } from "../src/commands/insights.js";
 import { insightsComponents } from "../src/components/insights.js";
-import {
-  CURVES,
-  DIMENSIONS,
-  buildInsights,
-  busiestWeekday,
-  collectSignals,
-  saturate,
-  scoreSignals,
-  trendOf,
-} from "../src/domain/insights.js";
+import { FACTS, buildInsights, collectSignals, decodeStep, encodeStep } from "../src/domain/insights.js";
 import type { ActivityDay, InsightsReport } from "../src/domain/insights.js";
 import { emptyCounts } from "../src/domain/metrics.js";
 import type { MetricDelta } from "../src/domain/metrics.js";
 import { MOTIVATION_TYPES } from "../src/domain/motivation.js";
 import type { MotivationType } from "../src/domain/motivation.js";
+import { ChannelType, PermissionsBitField } from "discord.js";
 import { generateText } from "../src/services/ai.js";
 import { db } from "../src/services/database.js";
 import { reflectionPrompt } from "../src/services/insights.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { addDays } from "../src/utils/time.js";
+import { addWaiting } from "../src/services/waitingMessages.js";
 import { fakeId, fakeInteraction } from "./helpers/discord.js";
 
-vi.mock("../src/services/ai.js", () => ({ generateText: vi.fn(async () => null) }));
+vi.mock("../src/services/ai.js", () => ({ generateText: vi.fn(async () => null), hasAi: () => true }));
 const ai = vi.mocked(generateText);
 
 const TODAY = "2026-07-08"; // Wednesday
@@ -45,8 +38,8 @@ const row = (daysAgo: number, counts: MetricDelta = { messages: 1 }): ActivityDa
 const rows = (count: number, counts?: MetricDelta, from = 0) =>
   Array.from({ length: count }, (_, i) => row(from + i, counts));
 
-const build = (input: { rows: ActivityDay[]; quests?: { day: string; questKey: string }[]; firstDay?: string; motivation?: MotivationType }) =>
-  buildInsights({ quests: [], firstDay: input.rows.at(-1)?.day ?? null, today: TODAY, motivation: null, ...input });
+const build = (input: Partial<Parameters<typeof buildInsights>[0]> & { rows: ActivityDay[] }) =>
+  buildInsights({ firstDay: "2026-01-01", today: TODAY, motivation: null, given: null, ...input });
 
 function ready(report: InsightsReport) {
   if (report.status !== "ready") throw new Error("Report is not ready");
@@ -55,99 +48,98 @@ function ready(report: InsightsReport) {
 
 const EVERYTHING: MetricDelta = {
   messages: 10, replies: 10, peopleReached: 5, channelsUsed: 4, voiceMinutes: 60,
-  newcomerReplies: 2, thanksReceived: 3, dailyAnswers: 1,
+  newcomerReplies: 2, thanksReceived: 3, dailyAnswers: 1, questsCompleted: 2,
 };
 
-describe("insights scoring", () => {
-  it("saturates: half at `half`, never above 100", () => {
-    expect(saturate(0, 5)).toBe(0);
-    expect(saturate(-3, 5)).toBe(0);
-    expect(saturate(5, 5)).toBeCloseTo(0.5);
-    expect(saturate(10, 5)).toBeCloseTo(0.75);
-    expect(saturate(1e6, 5)).toBeLessThanOrEqual(1);
-  });
-
-  it("has weights that add up to 1 in every dimension", () => {
-    for (const dimension of DIMENSIONS) {
-      expect(CURVES[dimension].reduce((sum, { weight }) => sum + weight, 0)).toBeCloseTo(1);
-    }
-  });
-
-  it("scores 0 for nothing and at most 100 for everything", () => {
-    expect(Object.values(scoreSignals(collectSignals([], [])))).toEqual([0, 0, 0, 0]);
-    const scores = scoreSignals(collectSignals(rows(28, { ...EVERYTHING, replies: 9999 }), []));
-    for (const score of Object.values(scores)) expect(score).toBeLessThanOrEqual(100);
+describe("insights report", () => {
+  it("shows every figure once", () => {
+    const shown = Object.values(FACTS).flat();
+    expect(new Set(shown).size).toBe(shown.length);
+    expect([...shown].sort()).toEqual(Object.keys(collectSignals([])).sort());
   });
 
   it("does not take one channel used daily for variety", () => {
-    expect(collectSignals(rows(20, { messages: 1, channelsUsed: 1 }), []).extraChannels).toBe(0);
-    expect(collectSignals([row(0, { channelsUsed: 3 }), row(1, { channelsUsed: 0 })], []).extraChannels).toBe(2);
+    expect(collectSignals(rows(20, { messages: 1, channelsUsed: 1 })).extraChannels).toBe(0);
+    expect(collectSignals([row(0, { channelsUsed: 3 }), row(1, { channelsUsed: 0 })]).extraChannels).toBe(2);
   });
 
   it("measures the longest run and ignores days of only being thanked", () => {
     const days = [row(1), row(2), row(3), row(5), row(6), row(4, { thanksReceived: 1 })];
-    expect(collectSignals(days, [])).toMatchObject({ activeDays: 5, longestRun: 3, thanksReceived: 1 });
+    expect(collectSignals(days)).toMatchObject({ activeDays: 5, longestRun: 3, thanksReceived: 1 });
   });
 
-  it("calls small changes the same", () => {
-    expect([4, 5, -4, -5, 0].map(trendOf)).toEqual(["same", "up", "same", "down", "same"]);
-  });
-});
-
-describe("insights report", () => {
   it("needs five active days", () => {
     expect(build({ rows: [] })).toEqual({ status: "thin", activeDays: 0 });
     expect(build({ rows: rows(4) })).toEqual({ status: "thin", activeDays: 4 });
     expect(build({ rows: rows(5) }).status).toBe("ready");
   });
 
-  it("counts today and 27 days before it, and nothing older", () => {
-    expect(ready(build({ rows: rows(60) })).signals.activeDays).toBe(28);
+  it("counts today and 27 days before it, and only days that could be recorded", () => {
+    expect(ready(build({ rows: rows(60) }))).toMatchObject({ days: 28, signals: { activeDays: 28 }, veryActive: true });
     expect(build({ rows: rows(10, undefined, 28) }).status).toBe("thin");
+    expect(ready(build({ rows: rows(5), firstDay: addDays(TODAY, -9) })).days).toBe(10);
   });
 
   it("compares only with a previous window that was fully recorded", () => {
-    const active = [...rows(10), ...rows(10, undefined, 28)];
+    const active = [...rows(10), ...rows(10, { replies: 2 }, 28)];
     const firstDay = (daysAgo: number) => addDays(TODAY, -daysAgo);
-    expect(ready(build({ rows: active, firstDay: firstDay(49) })).changes).not.toBeNull();
-    expect(ready(build({ rows: active, firstDay: firstDay(48) })).changes).toBeNull();
-    expect(ready(build({ rows: [...rows(10), ...rows(4, undefined, 28)], firstDay: firstDay(90) })).changes).toBeNull();
+    expect(ready(build({ rows: active, firstDay: firstDay(49) })).before).toMatchObject({ replies: 20 });
+    expect(ready(build({ rows: active, firstDay: firstDay(48) })).before).toBeNull();
+    expect(ready(build({ rows: [...rows(10), ...rows(4, undefined, 28)], firstDay: firstDay(90) })).before).toBeNull();
+  });
+});
+
+describe("the step", () => {
+  // Does everything regularly except for what is overridden.
+  const regular = { messages: 3, replies: 2, newcomerReplies: 1, dailyAnswers: 1, channelsUsed: 3, questsCompleted: 1 };
+  const step = (lacks: MetricDelta, motivation: MotivationType | null = null) =>
+    ready(build({ rows: rows(20, { ...regular, ...lacks }), motivation })).step;
+
+  it("asks for what the member does not do yet, and for nothing they do", () => {
+    expect(step({})).toBeNull();
+    expect(step({ replies: 0 })).toMatchObject({ dimension: "connection", motivation: null, day: TODAY, base: 0 });
+    expect(step({ channelsUsed: 1 })).toMatchObject({ dimension: "curiosity" });
+    expect(step({ dailyAnswers: 0 })).toMatchObject({ dimension: "contribution" });
+    // A helper is asked to answer newcomers instead, which this one does.
+    expect(step({ dailyAnswers: 0 }, "helper")).toBeNull();
+    expect(step({ newcomerReplies: 0 }, "helper")).toMatchObject({ dimension: "contribution", motivation: "helper" });
   });
 
-  it("reports changes against the member's own previous window", () => {
-    const report = ready(
-      build({ rows: [...rows(10, { replies: 5 }), ...rows(10, { replies: 1 }, 28)], firstDay: "2026-01-01" }),
-    );
-    expect(report.changes?.connection).toBeGreaterThan(0);
-    expect(report.changes?.consistency).toBe(0);
+  it("starts with what the member says they enjoy", () => {
+    const quiet = { replies: 0, newcomerReplies: 0, dailyAnswers: 0, channelsUsed: 1, questsCompleted: 0 };
+    expect(step(quiet, "helper")?.dimension).toBe("contribution");
+    expect(step(quiet, "connector")?.dimension).toBe("connection");
+    expect(step(quiet, "explorer")?.dimension).toBe("curiosity");
+    const enjoys = (lacks: MetricDelta, motivation: MotivationType | null) =>
+      ready(build({ rows: rows(20, { ...regular, ...lacks }), motivation })).doesWhatTheyEnjoy;
+    expect(enjoys({}, "helper")).toBe(true);
+    expect(enjoys({ replies: 0 }, "helper")).toBe(false);
+    expect(enjoys({}, null)).toBeNull();
   });
 
-  it("does not advise what the member already does", () => {
-    // Contribution is lowest, but answering newcomers is this member's habit.
-    const greeter = { messages: 2, replies: 1, newcomerReplies: 1, peopleReached: 2, channelsUsed: 3, voiceMinutes: 10 };
-    const plain = ready(build({ rows: rows(20, greeter) }));
-    expect(plain.focus).toBe("contribution"); // to answer the daily question
-    // The helper's advice, to answer newcomers, is already this member's habit, as is all the rest.
-    expect(ready(build({ rows: rows(20, greeter), motivation: "helper" })).focus).toBeNull();
-    expect(ready(build({ rows: rows(20, { ...greeter, channelsUsed: 1 }), motivation: "helper" })).focus).toBe("curiosity");
+  it("stays for a week, counts what was done since, and is not given twice in a row", () => {
+    const day = (daysAgo: number, replies: number) => row(daysAgo, { messages: 1, replies });
+    const early = [day(12, 0), day(11, 0), day(10, 0), day(9, 0), day(8, 1)];
+    const given = { dimension: "connection", motivation: null, day: addDays(TODAY, -8), base: 1 } as const;
+    // The reply from before the step was shown does not count.
+    const kept = ready(build({ rows: [...early, day(6, 2)], given: { ...given, day: addDays(TODAY, -6), base: 1 } }));
+    expect(kept).toMatchObject({ isStepNew: false, step: { day: addDays(TODAY, -6) }, progress: { count: 1, signal: "replies" } });
+    const next = ready(build({ rows: [...early, day(5, 3)], given }));
+    expect(next).toMatchObject({ isStepNew: true, progress: { step: given, count: 3 } });
+    expect(next.step?.dimension).not.toBe("connection");
+    expect(next.step?.day).toBe(TODAY);
+    // Another quiz result asks for another step at once; an old one is let go.
+    const fresh = { ...given, day: TODAY };
+    expect(ready(build({ rows: early, given: fresh, motivation: "explorer" })).isStepNew).toBe(true);
+    expect(ready(build({ rows: early, given: { ...given, day: addDays(TODAY, -29) } })).progress).toBeNull();
   });
 
-  it("suggests the lowest dimension, or nothing when all are high", () => {
-    expect(ready(build({ rows: rows(12, { messages: 3, replies: 6, peopleReached: 4 }) })).focus).toBe("curiosity");
-    const kinds = Array.from({ length: 12 }, (_, i) => ({ day: TODAY, questKey: `q${i}` }));
-    const full = ready(build({ rows: rows(27, EVERYTHING), quests: kinds }));
-    expect(full.focus).toBeNull();
-    expect(full.veryActive).toBe(true);
-    expect(ready(build({ rows: rows(25, EVERYTHING) })).veryActive).toBe(false);
-    expect(ready(build({ rows: rows(26, EVERYTHING) })).veryActive).toBe(true);
-  });
-
-  it("names a weekday only when one clearly leads", () => {
-    const fridays = rows(28).map((r) => (r.day === "2026-07-03" || r.day === "2026-06-26" ? { ...r, messages: 9 } : r));
-    expect(busiestWeekday(fridays)).toBe(4);
-    expect(busiestWeekday(rows(28))).toBeNull();
-    expect(busiestWeekday(rows(9, { messages: 5 }))).toBeNull();
-    expect(busiestWeekday(rows(28, { voiceMinutes: 5 }))).toBeNull();
+  it("survives being stored", () => {
+    for (const motivation of [null, ...MOTIVATION_TYPES]) {
+      const given = { dimension: "curiosity", motivation, day: TODAY, base: 2 } as const;
+      expect(decodeStep(encodeStep(given))).toEqual(given);
+    }
+    for (const broken of [null, "", "x", "curiosity", "mood::2026-07-08:1"]) expect(decodeStep(broken)).toBeNull();
   });
 });
 
@@ -184,16 +176,69 @@ const consentAt = async (discordId: string) =>
   (await db.user.findUnique({ where: { discordId } }))?.insightsConsentAt;
 
 describe("/insights", () => {
+  it("comes with a real message to start from, or the question of the day", async () => {
+    await db.dailyQuestion.deleteMany();
+    await db.waitingMessage.deleteMany();
+    const userId = await seed(10, {}, { messages: 1 });
+    const inGuild = async () => {
+      const guild: any = { id: "1", channels: { cache: new Map() } };
+      const all = new PermissionsBitField(PermissionsBitField.All);
+      guild.channels.cache.set("55", { type: ChannelType.GuildText, isThread: () => false, permissionsFor: () => all });
+      const interaction = fakeInteraction({ userId, guild });
+      Object.assign(interaction, { guildId: "1", member: { id: userId, guild } });
+      await insightsCommand.execute(interaction as never);
+      expect(interaction.text()).not.toMatch(/\{\w+\}|undefined/);
+      return interaction.text();
+    };
+    expect(await inGuild()).not.toMatch(/Buradan başla|Günün sualı:/);
+
+    const question = await db.dailyQuestion.create({
+      data: { question: "Hansı editoru işlədirsən?", date: new Date(`${TODAY}T00:00:00Z`), messageId: "5", channelId: "6", createdBy: "ai" },
+    });
+    expect(await inGuild()).toContain(`daily:answer:${question.id}`);
+    const user = (await db.user.findUnique({ where: { discordId: userId } }))!;
+    await db.dailyParticipation.create({ data: { questionId: question.id, userId: user.id, response: "" } });
+    expect(await inGuild()).not.toContain("daily:answer");
+
+    const asker = fakeId();
+    await db.user.create({ data: { discordId: asker, username: "" } });
+    await addWaiting(asker, { channelId: "55", messageId: "77" });
+    await db.waitingMessage.updateMany({ data: { createdAt: new Date(Date.now() - 3_600_000) } });
+    expect(await inGuild()).toContain("https://discord.com/channels/1/55/77");
+    await db.waitingMessage.deleteMany();
+    await db.dailyParticipation.deleteMany();
+    await db.dailyQuestion.deleteMany();
+  });
+
+  it("remembers its step for next time, and forgets it with the consent", async () => {
+    const userId = await seed(10, {}, { messages: 1 });
+    await open(userId);
+    const stored = async () => (await db.user.findUnique({ where: { discordId: userId } }))!.insightsStep;
+    const first = await stored();
+    expect(first).toMatch(/^\w+::2026-07-08:0$/);
+    await open(userId);
+    expect(await stored()).toBe(first);
+    vi.setSystemTime(new Date("2026-07-16T08:00:00Z"));
+    const later = await open(userId);
+    expect(later.text()).toContain("Keçən dəfəki addım");
+    expect(later.text()).toContain("sənlik deyildi");
+    expect(await stored()).not.toBe(first);
+    await click("withdraw", userId);
+    expect(await stored()).toBeNull();
+  });
+
   it("shows nothing before consent and never stores it unasked", async () => {
     const userId = await seed(10, { insightsConsentAt: null });
     const first = await open(userId);
     expect(first.last().ephemeral).toBe(true);
     expect(first.text()).toContain("insights:consent");
-    expect(first.text()).not.toContain("█");
+    expect(first.text()).not.toContain("aktiv gün:");
     expect(await consentAt(userId)).toBeNull();
 
     const report = await click("consent", userId);
-    expect(report.last().embeds[0].fields?.length).toBeGreaterThanOrEqual(5);
+    expect(report.text()).toContain("aktiv gün: **10**/10");
+    // Zeros are left out.
+    expect(report.text()).not.toContain("**0**");
     expect(await consentAt(userId)).not.toBeNull();
   });
 
@@ -202,7 +247,6 @@ describe("/insights", () => {
     expect((await open(userId)).text()).toContain("insights:consent");
     const thin = await click("consent", userId);
     expect(thin.last().embeds[0].title).toContain("məlumat azdır");
-    expect(thin.text()).not.toContain("█");
     expect(thin.text()).not.toContain("insights:reflect");
   });
 
@@ -233,7 +277,7 @@ describe("/insights", () => {
       for (const days of [2, 12]) {
         const reply = await open(await seed(days, { motivationType }));
         expect(reply.text()).not.toMatch(/\{\w+\}|undefined|NaN/);
-        expect(reply.text().includes("/quiz")).toBe(!MOTIVATION_TYPES.includes(motivationType as never));
+        expect(/`\/quiz` suallarına|Take `\/quiz`/.test(reply.text())).toBe(!MOTIVATION_TYPES.includes(motivationType as never));
       }
     }
   });
@@ -249,13 +293,13 @@ describe("AI reflection", () => {
     const [prompt] = ai.mock.calls[0];
     expect(prompt).not.toContain(userId);
     expect(prompt).not.toContain("secret-name");
-    expect(prompt).toMatch(/connection: \d+/);
+    expect(prompt).toContain("replies to others: 120\n");
   });
 
-  it("includes changes only when there are any", () => {
-    const scores = { connection: 40, contribution: 30, consistency: 60, curiosity: 10 };
-    expect(reflectionPrompt(scores, null)).toContain("connection: 40\n");
-    expect(reflectionPrompt(scores, { ...scores, connection: -7 })).toContain("connection: 40, change -7");
+  it("includes the previous period only when there is one", () => {
+    const signals = collectSignals(rows(6, { replies: 2 }));
+    expect(reflectionPrompt(signals, null, 28)).toContain("replies to others: 12\n");
+    expect(reflectionPrompt(signals, { ...signals, replies: 4 }, 28)).toContain("replies to others: 12 (previous 28 days: 4)");
   });
 
   it("falls back to a fixed text when AI is down, once an hour, even on a double click", async () => {
@@ -263,7 +307,7 @@ describe("AI reflection", () => {
     const both = await Promise.all([click("reflect", userId), click("reflect", userId)]);
     expect(ai).toHaveBeenCalledTimes(1);
     const texts = both.map((reply) => reply.text());
-    expect(texts.filter((text) => text.includes("ən aşağısı"))).toHaveLength(1);
+    expect(texts.filter((text) => text.includes("AI hazırda cavab vermir"))).toHaveLength(1);
     expect(texts.filter((text) => text.includes("60 dəqiqə"))).toHaveLength(1);
     vi.setSystemTime(Date.now() + 60 * 60_000);
     await click("reflect", userId);

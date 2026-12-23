@@ -27,6 +27,7 @@ import {
 } from "../services/progress.js";
 import type { QuestView } from "../services/progress.js";
 import { getLang } from "../services/settings.js";
+import { topicLabel } from "../services/helpers.js";
 import { findWaiting } from "../services/waitingMessages.js";
 import type { ComponentHandler } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
@@ -67,13 +68,16 @@ export async function waitingLines(
   if (!interaction.inCachedGuild()) return [];
   const waiting = await findWaiting(interaction.member);
   if (waiting.length === 0) return [];
-  const links = waiting.map(({ channelId, messageId, createdAt }) =>
-    tQuestsUi(lang, "waiting_line", {
+  const links = waiting.map(({ channelId, messageId, createdAt, shared }) => {
+    const line = tQuestsUi(lang, "waiting_line", {
       channel: channelId,
       url: messageUrl(interaction.guildId, channelId, messageId),
       when: time(createdAt, TimestampStyles.RelativeTime),
-    }),
-  );
+    });
+    if (shared.length === 0) return line;
+    const topic = topicLabel(shared[0], lang);
+    return `${line} · ${tQuestsUi(lang, "waiting_topic", { topic })}`;
+  });
   return [[tQuestsUi(lang, "waiting"), ...links].join("\n")];
 }
 

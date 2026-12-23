@@ -21,19 +21,19 @@ const az = {
   compare_up: "Bu sual əvvəl veriləndə orta {average} idi, indi yüksəkdir.",
   compare_down: "Bu sual əvvəl veriləndə orta {average} idi, indi aşağıdır.",
   compare_same:
-    "Bu sual əvvəl veriləndə orta {average} idi, demək olar ki, dəyişməyib.",
+    "Bu sual əvvəl veriləndə orta {average} idi. Fərq təsadüfi ola biləcək qədər kiçikdir.",
 
   name_belonging: "mənsubluq hissi",
-  name_competence: "bacarıq",
-  name_autonomy: "seçim azadlığı",
-  name_energy: "enerji",
+  name_competence: "biliklərin lazım olması",
+  name_autonomy: "söz sahibi olmaq",
+  name_energy: "həvəs",
   name_safety: "rahat sual vermək",
   name_usefulness: "fayda",
 
   statement_belonging: "Özümü bu icmanın bir hissəsi sayıram.",
   statement_competence: "Bildiklərim burada kiməsə lazım olur.",
-  statement_autonomy: "Burada nəyə və nə vaxt qoşulacağımı özüm seçirəm.",
-  statement_energy: "Burada vaxt keçirəndən sonra öz işimə həvəslə qayıdıram.",
+  statement_autonomy: "Burada nədən danışılacağına mən də təsir edə bilirəm.",
+  statement_energy: "Burada vaxt keçirmək mənə adətən həvəs verir.",
   statement_safety: "Sadə görünən sualı da burada çəkinmədən verə bilirəm.",
   statement_usefulness: "Son bir ayda burada işimə yarayan bir şey öyrənmişəm.",
 
@@ -74,20 +74,19 @@ const en: Record<keyof typeof az, string> = {
   compare_down:
     "Last time this question averaged {average}, so it is lower now.",
   compare_same:
-    "Last time this question averaged {average}, so it has hardly changed.",
+    "Last time this question averaged {average}. The difference is small enough to be chance.",
 
   name_belonging: "belonging",
-  name_competence: "competence",
-  name_autonomy: "freedom to choose",
-  name_energy: "energy",
+  name_competence: "being useful to others",
+  name_autonomy: "having a say",
+  name_energy: "enthusiasm",
   name_safety: "comfort asking questions",
   name_usefulness: "usefulness",
 
   statement_belonging: "I consider myself part of this community.",
   statement_competence: "What I know is useful to someone here.",
-  statement_autonomy: "I choose for myself what I join here and when.",
-  statement_energy:
-    "After spending time here I go back to my own work with energy.",
+  statement_autonomy: "I can influence what we talk about here.",
+  statement_energy: "Spending time here usually leaves me more enthusiastic.",
   statement_safety:
     "I can ask even a simple-looking question here without hesitating.",
   statement_usefulness:

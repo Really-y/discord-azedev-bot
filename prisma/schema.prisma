@@ -38,6 +38,8 @@ model User {
   levelUpNotices    Boolean   @default(true)
   trackingOptOut    Boolean   @default(false)
   insightsConsentAt DateTime?
+  /// The latest step from /insights: "dimension:motivation:day:base".
+  insightsStep      String?
   motivationType    String?
 
   /// Topics the member offered to help with, as "backend,design".

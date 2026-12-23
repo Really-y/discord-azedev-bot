@@ -3,8 +3,8 @@ import { createTranslator } from "./translate.js";
 const az = {
   consent_title: "🔍 Fəaliyyət icmalın",
   consent_body: [
-    "Bu icmal son 28 gününü **öz** əvvəlki 28 gününlə müqayisə edir. Başqa üzvlərlə müqayisə yoxdur.",
-    "**Nəyə baxılır:** yalnız saylara: aktiv günlər, mesajlar, cavablar (reply), cavab yazdığın üzvlər, aldığın təşəkkürlər, səsli kanalda dəqiqələr, yazdığın kanallar, günün sualına cavablar və tamamladığın tapşırıqlar. Mesajlarının mətni və kimə cavab yazdığın saxlanmır.",
+    "Bu icmal son 28 gündə nə etdiyini göstərir və bir kiçik addım təklif edir. Yalnız **öz** əvvəlki 28 gününlə və `/quiz` nəticənlə müqayisə olunur, başqa üzvlərlə yox.",
+    "**Nəyə baxılır:** yalnız saylara: aktiv günlər, cavablar (reply), aldığın təşəkkürlər, səsli kanalda dəqiqələr, yazdığın kanallar, günün sualına cavablar və tamamladığın tapşırıqlar. Mesajlarının mətni və kimə cavab yazdığın saxlanmır. Təklif olunan son addım yadda qalır ki, növbəti dəfə nə alındığını görəsən.",
     "**Kim görür:** yalnız sən.",
     "**Necə imtina etmək olar:** icmalın altındakı “Razılığı geri götür” düyməsi ilə, istədiyin vaxt.",
   ].join("\n\n"),
@@ -19,40 +19,53 @@ const az = {
     "Bot artıq sənin üçün icmal hazırlamır. Gündəlik saylar silinmir: onlar tapşırıqlar və seriya üçün lazımdır. Fikrini dəyişsən, `/insights` yaz.",
 
   report_title: "🔍 Son 28 günün icmalı",
-  report_intro: "Yalnız sən görürsən. Hər göstərici 0-dan 100-ə qədərdir.",
-  versus: "Oxlar öz əvvəlki 28 gününlə müqayisəni göstərir.",
+  report_intro: "Yalnız sən görürsən.",
+  versus: "Mötərizədə öz əvvəlki 28 günün göstərilir.",
   no_comparison:
     "Əvvəlki 28 gün üçün kifayət qədər məlumat yoxdur, ona görə müqayisə hələ göstərilmir.",
-  trend_up: "↗ +{change}",
-  trend_down: "↘ {change}",
-  trend_same: "→ təxminən eyni",
+  before: "(əvvəl {count})",
 
-  dim_connection: "🤝 Əlaqə",
-  dim_contribution: "🛠️ Töhfə",
-  dim_consistency: "📆 Müntəzəmlik",
-  dim_curiosity: "🔭 Maraq",
-  facts_connection:
-    "Cavab: {replies} · səsli kanal: {voiceMinutes} dəq · yeni üzvə cavab: {newcomerReplies}",
-  facts_contribution:
-    "Aldığın təşəkkür: {thanksReceived} · cavab: {replies} · günün sualı: {dailyAnswers}",
-  facts_consistency:
-    "Aktiv gün: {activeDays}/28 · dalbadal ən çox: {longestRun} gün",
-  facts_curiosity:
-    "Əlavə kanallarda: {extraChannels} dəfə · günün sualı: {dailyAnswers} · tapşırıq növü: {questKinds}",
+  dim_connection: "🤝 **Əlaqə**",
+  dim_contribution: "🛠️ **Töhfə**",
+  dim_consistency: "📆 **Müntəzəmlik**",
+  dim_curiosity: "🔭 **Müxtəliflik**",
+  fact_replies: "yazdığın cavab: **{count}**",
+  fact_voiceMinutes: "səsli kanalda dəqiqə: **{count}**",
+  fact_newcomerReplies: "yeni üzvə cavab: **{count}**",
+  fact_thanksReceived: "aldığın təşəkkür: **{count}**",
+  fact_dailyAnswers: "günün sualına cavab: **{count}**",
+  fact_activeDays: "aktiv gün: **{count}**",
+  fact_longestRun: "dalbadal ən çox gün: **{count}**",
+  fact_extraChannels: "eyni gündə başqa kanala keçid: **{count}**",
+  fact_questsCompleted: "bitirdiyin tapşırıq: **{count}**",
 
-  strongest: "Ən yüksək göstəricin: **{dimension}**",
-  weekday: "Ən çox yazdığın gün: **{day}**",
-  weekday_0: "bazar ertəsi",
-  weekday_1: "çərşənbə axşamı",
-  weekday_2: "çərşənbə",
-  weekday_3: "cümə axşamı",
-  weekday_4: "cümə",
-  weekday_5: "şənbə",
-  weekday_6: "bazar",
+  enjoy_title: "🧭 Nəyi seçmisən, nə edirsən",
+  enjoy_helper:
+    "`/quiz` cavablarında kömək etməyi seçmisən. Burada yazdığın cavab: **{replies}**, onlardan yeni üzvə: **{newcomerReplies}**.",
+  enjoy_connector:
+    "`/quiz` cavablarında insanlarla söhbəti seçmisən. Burada yazdığın cavab: **{replies}**, səsli kanalda dəqiqə: **{voiceMinutes}**.",
+  enjoy_achiever:
+    "`/quiz` cavablarında aydın hədəfi seçmisən. Burada bitirdiyin tapşırıq: **{questsCompleted}**.",
+  enjoy_explorer:
+    "`/quiz` cavablarında yeni mövzuları seçmisən. Burada eyni gündə başqa kanala keçdiyin: **{extraChannels}** dəfə.",
+  enjoy_yes: "Yəni sevdiyin şeyə burada yer tapırsan.",
+  enjoy_no: "Yəni sevdiyin şey üçün burada hələ yer var.",
 
-  step_title: "Bir kiçik addım",
+  step_title: "👣 Bir kiçik addım",
+  last_step_title: "↩️ Keçən dəfəki addım",
+  last_step: "“{step}”",
+  last_step_skipped: "Alınmayıbsa, deməli sənlik deyildi. Aşağıda başqası var.",
+  since: "O vaxtdan bəri {fact}",
+  when_hint:
+    "Nə vaxt edəcəyini indi seçsən, məsələn, “sabah nahardan sonra”, etmək asanlaşır.",
+  target_waiting:
+    "Buradan başla: <#{channel}> · [cavab gözləyən mesaj]({url}). Tam cavabı bilmirsənsə, dəqiqləşdirici bir sual yaz.",
+  target_question: "Günün sualı: **{question}**",
   quiz_hint: "`/quiz` suallarına cavab versən, bu təklif sənə daha uyğun olar.",
-  rest_title: "Ara vermək olar",
+  live_title: "🕘 Serverin ən canlı vaxtı",
+  live_body:
+    "**{from}–{to}**. Sualın varsa, o vaxt yaz: onu daha çox adam görür.",
+  rest_title: "🌿 Ara vermək olar",
   rest_body:
     "Demək olar ki, hər gün buradasan. İstədiyin vaxt ara ver: seriya üçün həftədə bir gün bəsdir, səviyyən və xalların isə yerində qalır.",
 
@@ -103,7 +116,7 @@ const az = {
     "Kanal siyahısında ən az tanıdığını aç və orada bir sual ver.",
 
   step_balanced:
-    "Əlavə addıma ehtiyac yoxdur: təklif edəcəyim şeyləri artıq edirsən. İstəsən, ara ver və ya bir yeni üzvə bələdçilik et.",
+    "Bu həftə bir sualı sən götür və axıra qədər apar. Sual yoxdursa, bu həftə öyrəndiyin bir şeyi bir cümlə ilə paylaş.",
 
   start: "Günün sualına bir cümlə ilə cavab ver. Başlamaq üçün bu bəs edir.",
   start_helper: "Bir kanal aç, cavabsız qalan bir suala qısa cavab yaz.",
@@ -113,24 +126,21 @@ const az = {
     "Bu yaxınlarda tapdığın bir linki paylaş və niyə maraqlı olduğunu yaz.",
 
   ai_button: "AI ilə qısa şərh",
-  ai_note:
-    "AI düyməsi yalnız bu dörd rəqəmi və dəyişmələrini göndərir, adını və ID-ni yox.",
+  ai_note: "AI düyməsi yalnız bu sayları göndərir, adını və ID-ni yox.",
   ai_title: "💬 Qısa şərh",
   ai_footer:
-    "Bunu AI yalnız rəqəmlərə baxıb yazıb, səhv edə bilər. Bu, sənə verilən qiymət deyil.",
+    "AI-yə yalnız icmaldakı saylar göndərilib, adın və ID-n yox. Səhv edə bilər və sənə qiymət vermir.",
   ai_cooldown:
     "Şərh saatda bir dəfə hazırlanır. {minutes} dəqiqə sonra yenə bas.",
-  fallback:
-    "Son 28 gündə ən yüksək göstəricin {strongest} ({high}), ən aşağısı {lowest} ({low}) olub. Bu fərqin özü nə yaxşıdır, nə pis, sadəcə vaxtının nəyə getdiyini göstərir. Dəyişmək istəsən, icmaldakı bir kiçik addım kifayətdir.",
-  fallback_even:
-    "Dörd göstəricin bir-birinə yaxındır: {low} ilə {high} arasında. Yəni iştirakın bir istiqamətə yığılmayıb. Nəyisə dəyişmək məcburi deyil, istəsən, icmaldakı bir kiçik addımdan başla.",
+  ai_down:
+    "AI hazırda cavab vermir. İcmalındakı saylar və addım olduğu kimi qalır. Bir saat sonra yenə yoxla.",
 };
 
 const en: Record<keyof typeof az, string> = {
   consent_title: "🔍 Your activity summary",
   consent_body: [
-    "This summary compares your last 28 days with **your own** previous 28 days. It never compares you with other members.",
-    "**What is analysed:** how many active days, messages, replies, people you replied to, thanks received, voice minutes, channels, daily question answers and completed quests you have. The text of your messages and who you reply to are not stored.",
+    "This summary shows what you did in the last 28 days and suggests one small step. It compares you only with **your own** previous 28 days and your `/quiz` result, never with other members.",
+    "**What is analysed:** how many active days, replies, thanks received, voice minutes, channels, daily question answers and completed quests you have. The text of your messages and who you reply to are not stored. The last step suggested is remembered, so that you can see what came of it.",
     "**Who sees it:** only you.",
     "**How to withdraw:** with the “Withdraw consent” button under the summary, at any time.",
   ].join("\n\n"),
@@ -145,39 +155,54 @@ const en: Record<keyof typeof az, string> = {
     "The bot no longer prepares a summary for you. Daily counts stay, because quests and streaks use them. If you change your mind, type `/insights`.",
 
   report_title: "🔍 Your last 28 days",
-  report_intro: "Only you can see this. Each score runs from 0 to 100.",
-  versus: "Arrows compare with your own previous 28 days.",
+  report_intro: "Only you can see this.",
+  versus: "In brackets: your own previous 28 days.",
   no_comparison:
     "There is not enough data for your previous 28 days, so there is no comparison yet.",
-  trend_up: "↗ +{change}",
-  trend_down: "↘ {change}",
-  trend_same: "→ about the same",
+  before: "(before: {count})",
 
-  dim_connection: "🤝 Connection",
-  dim_contribution: "🛠️ Contribution",
-  dim_consistency: "📆 Consistency",
-  dim_curiosity: "🔭 Curiosity",
-  facts_connection:
-    "Replies: {replies} · voice: {voiceMinutes} min · replies to newcomers: {newcomerReplies}",
-  facts_contribution:
-    "Thanks received: {thanksReceived} · replies: {replies} · daily question: {dailyAnswers}",
-  facts_consistency: "Active days: {activeDays}/28 · longest run: {longestRun}",
-  facts_curiosity:
-    "Extra channels: {extraChannels} · daily question: {dailyAnswers} · kinds of quest: {questKinds}",
+  dim_connection: "🤝 **Connection**",
+  dim_contribution: "🛠️ **Contribution**",
+  dim_consistency: "📆 **Consistency**",
+  dim_curiosity: "🔭 **Variety**",
+  fact_replies: "replies written: **{count}**",
+  fact_voiceMinutes: "minutes in voice: **{count}**",
+  fact_newcomerReplies: "replies to newcomers: **{count}**",
+  fact_thanksReceived: "thanks received: **{count}**",
+  fact_dailyAnswers: "daily questions answered: **{count}**",
+  fact_activeDays: "active days: **{count}**",
+  fact_longestRun: "most days in a row: **{count}**",
+  fact_extraChannels: "moves to another channel the same day: **{count}**",
+  fact_questsCompleted: "quests finished: **{count}**",
 
-  strongest: "Highest score: **{dimension}**",
-  weekday: "You write most on: **{day}**",
-  weekday_0: "Monday",
-  weekday_1: "Tuesday",
-  weekday_2: "Wednesday",
-  weekday_3: "Thursday",
-  weekday_4: "Friday",
-  weekday_5: "Saturday",
-  weekday_6: "Sunday",
+  enjoy_title: "🧭 What you chose and what you do",
+  enjoy_helper:
+    "In `/quiz` you chose helping. Replies you wrote here: **{replies}**, of those to newcomers: **{newcomerReplies}**.",
+  enjoy_connector:
+    "In `/quiz` you chose talking with people. Replies you wrote here: **{replies}**, minutes in voice: **{voiceMinutes}**.",
+  enjoy_achiever:
+    "In `/quiz` you chose clear goals. Quests you finished here: **{questsCompleted}**.",
+  enjoy_explorer:
+    "In `/quiz` you chose new topics. Moves to another channel the same day: **{extraChannels}**.",
+  enjoy_yes: "So you find room here for what you enjoy.",
+  enjoy_no: "So there is still room here for what you enjoy.",
 
-  step_title: "One small step",
+  step_title: "👣 One small step",
+  last_step_title: "↩️ The step from last time",
+  last_step: "“{step}”",
+  last_step_skipped:
+    "If it did not happen, it was not the right one for you. There is another below.",
+  since: "Since then: {fact}",
+  when_hint:
+    "It gets easier if you choose now when to do it, such as “tomorrow after lunch”.",
+  target_waiting:
+    "Start here: <#{channel}> · [a message waiting for an answer]({url}). If you don't know the full answer, ask a question that narrows it down.",
+  target_question: "Today's question: **{question}**",
   quiz_hint: "Take `/quiz` and this suggestion will fit you better.",
-  rest_title: "A break is fine",
+  live_title: "🕘 When the server is liveliest",
+  live_body:
+    "**{from}–{to}**. If you have a question, post it then: more people see it.",
+  rest_title: "🌿 A break is fine",
   rest_body:
     "You are here almost every day. Take a break whenever you like: one day a week keeps your streak, and your level and points stay.",
 
@@ -228,7 +253,7 @@ const en: Record<keyof typeof az, string> = {
     "Open the channel you know least and ask one question there.",
 
   step_balanced:
-    "No extra step needed: you already do what I would suggest. If you like, take a break or guide one new member.",
+    "This week, take one question and see it through to the end. If there is none, share one thing you learned this week in a sentence.",
 
   start: "Answer the daily question in one sentence. That is enough to start.",
   start_helper:
@@ -240,16 +265,13 @@ const en: Record<keyof typeof az, string> = {
     "Share a link you found recently and say why it is interesting.",
 
   ai_button: "Short AI comment",
-  ai_note:
-    "The AI button sends only these four numbers and their changes, not your name or ID.",
+  ai_note: "The AI button sends only these counts, not your name or ID.",
   ai_title: "💬 Short comment",
   ai_footer:
-    "Written by AI from the numbers alone, so it can be wrong. It does not assess you as a person.",
+    "The AI got only the counts in your summary, not your name or ID. It can be wrong and does not judge you.",
   ai_cooldown: "A comment is available once an hour. Minutes left: {minutes}.",
-  fallback:
-    "Over the last 28 days your highest score was {strongest} ({high}) and the lowest was {lowest} ({low}). The gap is neither good nor bad, it only shows where your time went. If you want to change it, the one small step in your summary is enough.",
-  fallback_even:
-    "Your four scores are close together, between {low} and {high}. Your activity is not gathered in one direction. You don't have to change anything, but if you want to, start with the one small step in your summary.",
+  ai_down:
+    "The AI is not answering right now. The counts and the step in your summary stay as they are. Try again in an hour.",
 };
 
 export const tInsights = createTranslator({ az, en });

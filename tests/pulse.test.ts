@@ -79,10 +79,13 @@ describe("pulse rules", () => {
     expect(summarisePulse([1, 2, 3, 4, 5])).toEqual({ votes: 5, average: 3, distribution: [1, 1, 1, 1, 1] });
   });
 
-  it("treats small differences as no change", () => {
-    expect(comparePulse(3.6, 3.3)).toBe("up");
-    expect(comparePulse(3.5, 3.3)).toBe("same");
-    expect(comparePulse(3, 3.4)).toBe("down");
+  it("treats differences that may be chance as no change", () => {
+    const result = (average: number, votes: number) => ({ average, votes });
+    expect(comparePulse(result(3.6, 8), result(3.2, 8))).toBe("same");
+    expect(comparePulse(result(3.6, 80), result(3.2, 80))).toBe("up");
+    expect(comparePulse(result(4.4, 8), result(3.2, 8))).toBe("up");
+    expect(comparePulse(result(3, 8), result(4.1, 8))).toBe("down");
+    expect(comparePulse(result(3, 8), result(3, 8))).toBe("same");
   });
 });
 

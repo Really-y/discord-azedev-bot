@@ -171,7 +171,8 @@ it("completes the quiz by buttons and lets the member erase the result", async (
   for (let step = 0; step < 12; step++) {
     const saved = await member(RASHAD);
     if (saved?.motivationType) break;
-    const next = buttonsOf(view.body).find((b) => !/back|cancel/.test(b.custom_id));
+    const buttons = buttonsOf(view.body).filter((b) => !/back|cancel/.test(b.custom_id));
+    const next = buttons.find((b) => b.custom_id.endsWith("h")) ?? buttons[0];
     view = await discord.press(RASHAD, general.id, view.body, next.custom_id);
   }
   expect((await member(RASHAD))!.motivationType).toBeTruthy();

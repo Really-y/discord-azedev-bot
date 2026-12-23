@@ -188,6 +188,7 @@ CREATE TABLE "new_User" (
     "levelUpNotices" BOOLEAN NOT NULL DEFAULT true,
     "trackingOptOut" BOOLEAN NOT NULL DEFAULT false,
     "insightsConsentAt" DATETIME,
+    "insightsStep" TEXT,
     "motivationType" TEXT,
     "helpTopics" TEXT,
     "helpAskedAt" DATETIME,

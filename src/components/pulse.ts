@@ -61,7 +61,7 @@ export function closedEmbed(lang: Lang, pulse: ClosedPulse): EmbedBuilder {
 
 export function resultEmbed(
   lang: Lang,
-  { dimension, previousAverage }: ClosedPulse,
+  { dimension, previous }: ClosedPulse,
   result: PulseResult,
 ): EmbedBuilder {
   // With few votes, someone who knows most of them could work out the rest.
@@ -80,11 +80,11 @@ export function resultEmbed(
       votes: result.votes,
     }),
   ];
-  if (previousAverage !== null) {
-    const change = comparePulse(result.average, previousAverage);
+  if (previous) {
+    const change = comparePulse(result, previous);
     lines.push(
       tPulse(lang, `compare_${change}`, {
-        average: formatAverage(lang, previousAverage),
+        average: formatAverage(lang, previous.average),
       }),
     );
   }

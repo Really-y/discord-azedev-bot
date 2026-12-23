@@ -27,8 +27,11 @@ const CLOSE_AFTER_DAYS = 3;
 /** After downtime a pulse may still open until a day before it closes. */
 const LATE_OPEN_HOURS = { from: 9, to: 21 };
 
-/** Averages closer than this are reported as unchanged. */
-const SAME_AVERAGE = 0.3;
+/**
+ * How far single answers usually lie from the average on a five-point scale.
+ * An average of eight answers moves by about 0.35 without anything changing.
+ */
+const TYPICAL_SPREAD = 1;
 
 export function isPulseDimension(value: unknown): value is PulseDimension {
   return PULSE_DIMENSIONS.includes(value as PulseDimension);
@@ -79,13 +82,14 @@ export function summarisePulse(scores: readonly number[]): PulseResult | null {
   };
 }
 
+/** Only a difference of two standard errors is called one. */
 export function comparePulse(
-  now: number,
-  before: number,
+  now: Pick<PulseResult, "average" | "votes">,
+  before: Pick<PulseResult, "average" | "votes">,
 ): "up" | "down" | "same" {
-  // Rounded so that 3.6 against 3.3 is not lost to floating point.
-  const change = Math.round((now - before) * 100) / 100;
-  if (change >= SAME_AVERAGE) return "up";
-  if (change <= -SAME_AVERAGE) return "down";
-  return "same";
+  const chance =
+    2 * TYPICAL_SPREAD * Math.sqrt(1 / now.votes + 1 / before.votes);
+  const change = now.average - before.average;
+  if (Math.abs(change) < chance) return "same";
+  return change > 0 ? "up" : "down";
 }

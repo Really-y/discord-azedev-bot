@@ -24,7 +24,13 @@ const CODES: Record<MotivationType, string> = {
   explorer: "e",
 };
 
+/** Two of six answers happen by chance: less than this is no preference. */
+export const MIN_PREFERRED = 3;
+
 export interface QuizResult {
+  /** Null when no kind stands out. */
+  preferred: MotivationType | null;
+  /** The kind picked most often, whether or not it stands out. */
   primary: MotivationType;
   /** Set only when it is nearly as strong as the primary type. */
   secondary: MotivationType | null;
@@ -66,5 +72,10 @@ export function scoreQuiz(answers: readonly MotivationType[]): QuizResult {
       counts[b] - counts[a] || answers.lastIndexOf(b) - answers.lastIndexOf(a),
   );
   const close = counts[second] >= 2 && counts[primary] - counts[second] <= 1;
-  return { primary, secondary: close ? second : null, counts };
+  return {
+    preferred: counts[primary] >= MIN_PREFERRED ? primary : null,
+    primary,
+    secondary: close ? second : null,
+    counts,
+  };
 }

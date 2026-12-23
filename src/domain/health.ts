@@ -34,7 +34,7 @@ const TOP_SHARE = 0.1;
 const MIN_ACTIVE_FOR_CONCENTRATION = 40;
 
 const MIN_MESSAGES_FOR_HOURS = 50;
-const POSTING_WINDOW_HOURS = 3;
+export const POSTING_WINDOW_HOURS = 3;
 
 /** Days of activity rows that `buildHealth` needs, counted back from today. */
 export const HISTORY_DAYS = RETENTION_COHORT_DAYS;
@@ -508,7 +508,8 @@ const RULES: readonly Rule[] = [
     better: "higher",
     attention: (r) => PULSE_MIDDLE - PULSE_SHORTFALL / (r.pulse?.votes ?? 1),
     good: () => 4,
-    noise: () => 0.5,
+    // Chance alone moves an average of ten answers by this much.
+    noise: () => 0.8,
     wait: PULSE_CYCLE_DAYS,
   },
   {
@@ -766,6 +767,8 @@ export function planWeek(
   report: HealthReport,
   remembered: readonly GivenStep[],
   today: string,
+  /** Unanswered people come before anything that is merely worth improving. */
+  arePeopleWaiting = false,
 ): Plan {
   const given = remembered.filter(
     ({ key, day }) => ruleFor(key) && daysBetween(day, today) <= FORGET_DAYS,
@@ -778,11 +781,8 @@ export function planWeek(
   const isOptional = needed.length === 0;
   // A step stays for its turn until the figure is good, not only until it is
   // out of trouble: near a threshold it would come and go every week.
-  const chosen = chooseStep(
-    isOptional ? improvable(report) : needed,
-    given,
-    today,
-  );
+  const optional = arePeopleWaiting ? [] : improvable(report);
+  const chosen = chooseStep(isOptional ? optional : needed, given, today);
   // The first value stays the one to compare with, also after an interruption.
   const kept = given.find(
     (step) => step.key === chosen?.key && age(step) < TURN_DAYS,
@@ -806,7 +806,7 @@ export function planWeek(
             ...(current.question && { question: current.question }),
           }
         : null,
-    later: needed
+    later: (isOptional && arePeopleWaiting ? improvable(report) : needed)
       .filter(({ key }) => key !== chosen?.key)
       .slice(0, LATER_STEPS)
       .map(({ key }) => key),

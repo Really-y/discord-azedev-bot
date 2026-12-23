@@ -337,6 +337,18 @@ export function countAnswers(questionId: string): Promise<number> {
   return db.dailyParticipation.count({ where: { questionId } });
 }
 
+/** The open question, unless this member has answered it. */
+export async function getUnanswered(
+  discordId: string,
+): Promise<DailyQuestion | null> {
+  const question = await getOpenQuestion();
+  if (!question) return null;
+  const answers = await db.dailyParticipation.count({
+    where: { questionId: question.id, user: { discordId } },
+  });
+  return answers > 0 ? null : question;
+}
+
 /** Whether answers to the question still count and are posted by the bot. */
 export async function isOpen(
   question: Pick<DailyQuestion, "id" | "date">,

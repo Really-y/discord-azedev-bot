@@ -291,6 +291,13 @@ describe("the step for the week", () => {
     expect(improvable({ ...excellent, weeklyActive: 40 })).toEqual([]);
   });
 
+  it("puts people who wait before anything that is merely worth improving", () => {
+    const fair = { ...excellent, stickiness: 0.3 };
+    expect(planWeek(fair, [], TODAY).step).toMatchObject({ key: "stickiness", isOptional: true });
+    expect(planWeek(fair, [], TODAY, true)).toMatchObject({ step: null, later: ["stickiness"], given: [] });
+    expect(planWeek(problem("cooling"), [], TODAY, true).step?.key).toBe("cooling");
+  });
+
   it("does not go back and forth when a figure hovers at its threshold", () => {
     const plans = mondays(...[0.215, 0.225, 0.218, 0.226].map((stickiness, week) => [week, { ...excellent, stickiness }] as [number, HealthReport]));
     expect(steps(plans)).toEqual(["stickiness 1", "stickiness 2", "stickiness 3", "stickiness 4"]);

@@ -301,13 +301,16 @@ function stepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
         ]),
     ...how,
   ];
-  if (later.length > 0) {
-    const steps = later.map((key) => tHealth(lang, `step_${key}`)).join("; ");
-    lines.push("", tHealth(lang, "later", { steps }));
-  }
+  lines.push(...laterLines(lang, later));
   if (step.isOptional) lines.push(...strengthLines(lang, report));
   if (!view.hasWeeklyReport) lines.push("", tHealth(lang, "no_channel"));
   return brandEmbed(tHealth(lang, "step_title"), lines.join("\n"));
+}
+
+function laterLines(lang: Lang, later: Plan["later"]): string[] {
+  if (later.length === 0) return [];
+  const steps = later.map((key) => tHealth(lang, `step_${key}`)).join("; ");
+  return ["", tHealth(lang, "later", { steps })];
 }
 
 const MAX_STRENGTHS = 3;
@@ -328,9 +331,11 @@ function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
   if (view.overlooked.length > 0) {
     return brandEmbed(
       tHealth(lang, "step_title"),
-      [tHealth(lang, "waiting_step"), ...strengthLines(lang, report)].join(
-        "\n",
-      ),
+      [
+        tHealth(lang, "waiting_step"),
+        ...laterLines(lang, view.plan.later),
+        ...strengthLines(lang, report),
+      ].join("\n"),
     );
   }
   if (!canJudge(report) || report.historyDays < MIN_HISTORY_DAYS) {
@@ -472,7 +477,7 @@ export async function loadHealthView(guild: Guild): Promise<HealthView | null> {
     : { ...health.report, dailyParticipation: "few" };
   return {
     report,
-    plan: planWeek(report, health.given, dayKey()),
+    plan: planWeek(report, health.given, dayKey(), overlooked.length > 0),
     places: {
       welcome: channels.welcome,
       community: channels.community,

@@ -158,7 +158,7 @@ const az = {
   how_pulse_autonomy:
     "{community} kanalında növbəti mövzu və ya tədbir üçün üç variantlı səsvermə aç və qalib variantı bu həftə yerinə yetir.",
   how_pulse_energy:
-    "Bir həftə üçün işi azalt: bir elanı və ya tədbiri ləğv et və {community} kanalında yüngül mövzu aç: “Bu həftə səni nə güldürdü?”",
+    "{community} kanalında soruş: “Burada nə həvəs verir, nə yorur?” Ən çox təkrarlanan bir şeyi bu həftə dəyiş.",
   how_pulse_safety:
     "{community} kanalında özün sadə bir sual ver və bilmədiyini açıq yaz: “Bunu heç vaxt tam başa düşməmişəm”. Gələn ilk cavaba təşəkkür et.",
   how_pulse_usefulness:
@@ -374,7 +374,7 @@ const en: Record<keyof typeof az, string> = {
   how_pulse_autonomy:
     "Open a vote with three options for the next topic or event in {community}, and carry out the winner this week.",
   how_pulse_energy:
-    "Do less for one week: cancel one announcement or event and open a light topic in {community}: “What made you laugh this week?”",
+    "Ask in {community}: “What here gives you energy, and what drains it?” Change the one thing named most this week.",
   how_pulse_safety:
     "Ask a simple question in {community} yourself and admit that you don't know: “I never fully understood this”. Thank the first person who answers.",
   how_pulse_usefulness:

@@ -19,7 +19,8 @@ export interface ClosedPulse {
   /** Null when fewer than five people voted. */
   result: PulseResult | null;
   /** Average the last time this dimension was asked, when it had a result. */
-  previousAverage: number | null;
+  /** The result when the same question was asked before. */
+  previous: PulseResult | null;
 }
 
 const ANNOUNCE_WITHIN_MS = 24 * 60 * 60 * 1000;
@@ -166,7 +167,7 @@ async function describePulse(pulse: Pulse): Promise<ClosedPulse | null> {
     channelId,
     messageId,
     result: await pulseResult(id),
-    previousAverage: before?.average ?? null,
+    previous: before,
   };
 }
 

@@ -96,7 +96,8 @@ describe("/quiz", () => {
       const options = buttons(step.last());
       expect(options.slice(0, 4).map((b) => b.label)).toEqual(["A", "B", "C", "D"]);
       expect(options).toHaveLength(question === 0 ? 4 : 5);
-      id = options[1].custom_id;
+      // The same kind of answer each time.
+      id = options.find((b) => b.custom_id.endsWith("c"))!.custom_id;
     }
     const review = await click(id, { userId });
     expect(await userRow(userId)).toBeNull();
@@ -106,6 +107,24 @@ describe("/quiz", () => {
     expect(row?.motivationType).toBe("connector");
     expect(buttons(result.last()).map((b) => b.custom_id.split(":")[1])).toEqual(["share", "start", "delete"]);
     expect(result.text()).not.toMatch(/\{\w+\}|undefined/);
+  });
+
+  it("puts no name on mixed answers, but lets the member choose", async () => {
+    const userId = fakeId();
+    expect(scoreQuiz(answers("hhccae")).preferred).toBeNull();
+    expect(scoreQuiz(answers("hhhcca")).preferred).toBe("helper");
+    const mixed = await click("quiz:submit:hhccae", { userId });
+    expect(mixed.text()).not.toMatch(/\{\w+\}|undefined/);
+    expect(await userRow(userId)).toBeNull();
+    expect(buttons(mixed.last()).map((b) => b.custom_id)).toEqual(["quiz:pick:helper", "quiz:pick:connector", "quiz:start"]);
+    const chosen = await click("quiz:pick:connector", { userId });
+    expect((await userRow(userId))?.motivationType).toBe("connector");
+    expect(buttons(chosen.last()).map((b) => b.custom_id)).toEqual(["quiz:start", "quiz:delete"]);
+
+    const optedOut = fakeId();
+    await db.user.create({ data: { discordId: optedOut, username: "", trackingOptOut: true } });
+    expect((await click("quiz:pick:helper", { userId: optedOut })).text()).toContain("saxlanmadı");
+    expect((await userRow(optedOut))?.motivationType).toBeNull();
   });
 
   it("goes back one question at a time", async () => {

@@ -1,8 +1,13 @@
 import { generateText } from "./ai.js";
 import { db } from "./database.js";
 import { ensureUser } from "./points.js";
-import { buildInsights, DIMENSIONS, insightsFrom } from "../domain/insights.js";
-import type { InsightsReport, Scores } from "../domain/insights.js";
+import {
+  buildInsights,
+  decodeStep,
+  encodeStep,
+  insightsFrom,
+} from "../domain/insights.js";
+import type { InsightsReport, Signal, Signals } from "../domain/insights.js";
 import { isMotivationType } from "../domain/motivation.js";
 import type { MotivationType } from "../domain/motivation.js";
 import type { Lang } from "../i18n/translate.js";
@@ -10,6 +15,8 @@ import { dayKey } from "../utils/time.js";
 
 const REFLECTION_COOLDOWN_MS = 60 * 60 * 1000;
 const MAX_REFLECTION_LENGTH = 900;
+
+export type ReadyReport = Extract<InsightsReport, { status: "ready" }>;
 
 export type InsightsResult =
   | { access: "opted_out" }
@@ -36,7 +43,7 @@ export async function withdrawInsightsConsent(
 ): Promise<void> {
   await db.user.updateMany({
     where: { discordId },
-    data: { insightsConsentAt: null },
+    data: { insightsConsentAt: null, insightsStep: null },
   });
 }
 
@@ -48,29 +55,30 @@ export async function loadInsights(discordId: string): Promise<InsightsResult> {
 
   const today = dayKey();
   const userId = user.id;
-  const day = { gte: insightsFrom(today) };
-  const [rows, quests, first] = await Promise.all([
-    db.dailyActivity.findMany({ where: { userId, day } }),
-    db.userQuest.findMany({
-      where: { userId, day, completedAt: { not: null } },
-      select: { day: true, questKey: true },
+  const [rows, first] = await Promise.all([
+    db.dailyActivity.findMany({
+      where: { userId, day: { gte: insightsFrom(today) } },
     }),
     db.dailyActivity.aggregate({ where: { userId }, _min: { day: true } }),
   ]);
   const motivation = isMotivationType(user.motivationType)
     ? user.motivationType
     : null;
-  return {
-    access: "ok",
-    report: buildInsights({
-      rows,
-      quests,
-      firstDay: first._min.day,
-      today,
-      motivation,
-    }),
+  const report = buildInsights({
+    rows,
+    firstDay: first._min.day,
+    today,
     motivation,
-  };
+    given: decodeStep(user.insightsStep),
+  });
+  if (report.status === "ready" && report.isStepNew) {
+    // Not when consent was withdrawn in the meantime.
+    await db.user.updateMany({
+      where: { id: userId, insightsConsentAt: { not: null } },
+      data: { insightsStep: report.step && encodeStep(report.step) },
+    });
+  }
+  return { access: "ok", report, motivation };
 }
 
 /** In memory: after a restart the worst case is one early extra AI call. */
@@ -86,30 +94,45 @@ export function claimReflection(discordId: string): number {
   return 0;
 }
 
-/** Contains the scores and nothing else about the member. */
+/** Contains the counts and nothing else about the member. */
 export function reflectionPrompt(
-  scores: Scores,
-  changes: Scores | null,
+  signals: Signals,
+  before: Signals | null,
+  days: number,
 ): string {
-  const lines = DIMENSIONS.map((dimension) => {
-    const change = changes ? `, change ${changes[dimension]}` : "";
-    return `${dimension}: ${scores[dimension]}${change}`;
+  const lines = Object.entries(AI_NAMES).map(([key, name]) => {
+    const signal = key as Signal;
+    const earlier = before ? ` (previous 28 days: ${before[signal]})` : "";
+    return `${name}: ${signals[signal]}${earlier}`;
   });
   return [
-    "Four activity scores (0-100) of one member of an online developer community, for the last 28 days. A change is versus their own previous 28 days.",
+    `Activity counts of one member of an online developer community over the last ${days} days.`,
     lines.join("\n"),
-    "connection = replies and voice chat; contribution = helping and being thanked; consistency = active days; curiosity = variety of channels and activities.",
-    "Write 2-3 short sentences addressed to the member informally (Azerbaijani: sən). Say what pattern the numbers show and name one small thing they could try.",
+    "Write 2-3 short sentences addressed to the member informally (Azerbaijani: sən). Name one or two concrete numbers, say what they show about how this person takes part, and suggest one small thing they could try this week.",
     "Do not guess mood, personality, health, motives or reasons. Do not compare with other people. Do not praise, blame or pressure. A drop is neutral. No greeting, no lists, no headings.",
   ].join("\n\n");
 }
 
-/** Null when no AI provider answers; the caller shows a fixed text instead. */
+const AI_NAMES: Record<Signal, string> = {
+  activeDays: "active days",
+  longestRun: "longest run of active days in a row",
+  replies: "replies to others",
+  newcomerReplies: "replies to newcomers",
+  thanksReceived: "thanks received",
+  dailyAnswers: "answers to the daily question",
+  voiceMinutes: "minutes in voice channels",
+  extraChannels: "times they moved on to another channel the same day",
+  questsCompleted: "small daily quests completed",
+};
+
+/** Null when no AI provider answers; the caller says so instead. */
 export async function generateReflection(
-  scores: Scores,
-  changes: Scores | null,
+  { signals, before, days }: ReadyReport,
   lang: Lang,
 ): Promise<string | null> {
-  const text = await generateText(reflectionPrompt(scores, changes), lang);
+  const text = await generateText(
+    reflectionPrompt(signals, before, days),
+    lang,
+  );
   return text ? text.slice(0, MAX_REFLECTION_LENGTH) : null;
 }

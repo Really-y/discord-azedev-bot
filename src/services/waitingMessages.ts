@@ -5,7 +5,7 @@ import { db } from "./database.js";
 import { noteGreeting } from "./newcomers.js";
 import { repliedMessageId } from "./replies.js";
 import type { ReplyTarget } from "./replies.js";
-import { joinTopics } from "../domain/helpTopics.js";
+import { joinTopics, parseTopics } from "../domain/helpTopics.js";
 import type { HelpTopic } from "../domain/helpTopics.js";
 import {
   endsWithQuestion,
@@ -183,18 +183,34 @@ function canAnswer(member: GuildMember, channelId: string): boolean {
 }
 
 /**
- * Messages this member could answer, newcomers first. Each member gets a
+ * Messages this member could answer: from newcomers first, then those on a
+ * topic they offered to help with (`shared`). Each member gets a
  * different pick, so that not everyone is sent to the same one.
  */
 export async function findWaiting(
   member: GuildMember,
-): Promise<WaitingEntry[]> {
-  const entries = await listWaiting(MIN_WAIT_MS, member.id);
-  const order = ({ messageId, user }: WaitingRow) =>
-    hashSeed(`${member.id}:${messageId}`) + (isNewcomer(user) ? 0 : 2 ** 32);
+): Promise<(WaitingEntry & { shared: HelpTopic[] })[]> {
+  const [entries, own] = await Promise.all([
+    listWaiting(MIN_WAIT_MS, member.id),
+    db.user.findUnique({
+      where: { discordId: member.id },
+      select: { helpTopics: true },
+    }),
+  ]);
+  const known = parseTopics(own?.helpTopics ?? null);
+  const rank = ({ user, shared }: WaitingRow & { shared: HelpTopic[] }) =>
+    isNewcomer(user) ? 0 : shared.length > 0 ? 1 : 2;
+  const order = ({ messageId }: WaitingRow) =>
+    hashSeed(`${member.id}:${messageId}`);
   return entries
     .filter(({ channelId }) => canAnswer(member, channelId))
-    .sort((a, b) => order(a) - order(b))
+    .map((entry) => ({
+      ...entry,
+      shared: parseTopics(entry.topics).filter((topic) =>
+        known.includes(topic),
+      ),
+    }))
+    .sort((a, b) => rank(a) - rank(b) || order(a) - order(b))
     .slice(0, MAX_LINKS);
 }
 

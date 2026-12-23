@@ -200,7 +200,7 @@ A new table with member data must cascade on user deletion and be added to
 
 `generateText()` tries Gemini twice, then Groq, and returns `null` when none
 works. AI writes the daily question and, only when a member asks, a short comment
-on the four numbers of their own insights. Both keys are optional. Providers
+on the activity counts of their own insights. Both keys are optional. Providers
 retire models often: `GEMINI_MODEL` and `GROQ_MODEL` replace them without a code
 change.
 

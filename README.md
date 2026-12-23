@@ -23,8 +23,8 @@ Saatlar Bakı vaxtı ilədir. Bot həmin vaxt işləmirsə, həmin gün bir az g
 
 ### Psixoloji hissə
 
-- **`/quiz`**: 6 qısa vəziyyət. Üzv serverdə necə iştirak etməyi sevdiyini tapır (kömək edən, əlaqə quran, hədəf qoyan, kəşf edən) və tapşırıqları buna uyğunlaşır.
-- **`/insights`**: üzvün son 28 günü öz əvvəlki 28 günü ilə müqayisə olunur: əlaqə, töhfə, müntəzəmlik, maraq. Yalnız özü razılıq verəndən sonra və yalnız özünə görünür.
+- **`/quiz`**: 6 qısa vəziyyət. Üzv serverdə necə iştirak etməyi sevdiyini tapır (kömək edən, əlaqə quran, hədəf qoyan, kəşf edən) və tapşırıqları buna uyğunlaşır. Cavablar bir istiqamətə yığılmasa, bot ad qoymur, üzv istəsə, özü seçir.
+- **`/insights`**: üzvün son 28 gündə nə etdiyi, `/quiz`-də nəyi seçdiyi və ikisinin nə qədər uyğun gəldiyi. Sonda bir kiçik addım və harada başlamaq: cavab gözləyən real mesaj və ya günün sualı. Növbəti dəfə keçən addımdan nə alındığı görünür. Qiymət (bal) verilmir, yalnız öz əvvəlki 28 günü ilə müqayisə olunur. Yalnız özü razılıq verəndən sonra və yalnız özünə görünür.
 - **`/health`**: adminə bu həftə üçün bir konkret addım və icmanın ümumi mənzərəsi. Yeni üzvlərin neçə faizi cavab alır, neçə nəfər uzaqlaşır (ad yox, say), hansı saatlar canlıdır. Həftəlik hesabat verdiyi addımı yadda saxlayır və vaxtı çatanda “o vaxt / indi” müqayisəsini göstərir. Bunun üçün admin hesabatı kanalı təyin olunmalıdır.
 
 Bunlar diaqnoz və ya şəxsiyyət testi deyil: bot yalnız fəaliyyət saylarını oxuyur.
