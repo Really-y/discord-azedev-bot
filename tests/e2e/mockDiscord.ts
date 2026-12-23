@@ -354,7 +354,7 @@ export class MockDiscord {
       if (pending.answered) return reject("interaction answered twice");
       const data = body.data ?? {};
       if (body.type === 4 || body.type === 7) {
-        const problem = messageProblem(data);
+        const problem = messageProblem(data, body.type === 7);
         if (problem) return reject(problem);
         pending.body = data;
       }
