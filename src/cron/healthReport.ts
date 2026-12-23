@@ -1,7 +1,7 @@
 import type { Client } from "discord.js";
 import { onceAWeek } from "./onceAWeek.js";
 import { scheduleJob } from "./schedule.js";
-import { healthEmbeds, loadHealthView } from "../commands/health.js";
+import { healthMessage, loadHealthView } from "../commands/health.js";
 import { rememberSteps } from "../services/health.js";
 import { getChannelIds, getLang } from "../services/settings.js";
 import { logger } from "../utils/logger.js";
@@ -24,7 +24,7 @@ async function postHealthReport(client: Client): Promise<boolean> {
   }
   const view = await loadHealthView();
   if (!view) return true;
-  await channel.send({ embeds: healthEmbeds(await getLang(), view) });
+  await channel.send(healthMessage(await getLang(), view));
   await rememberSteps(view.plan.given);
   return true;
 }

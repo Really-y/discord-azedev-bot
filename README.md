@@ -16,7 +16,7 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 | **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Çərşənbə axşamı 12:00 – cümə axşamı 12:00 |
 | **Coffee Roulette** | Yalnız özü qoşulanlar üçün: təsadüfi cütə şəxsi mövzu və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir. İştirakçı çatmasa, ən çoxu 4 həftədə bir dəfə qısa dəvət paylaşılır | Cümə 12:00 |
 | **Həftənin yekunu** | Birlikdə görülən işlər, kömək edənlər və ən çox cavab alan sual | Bazar 20:00 |
-| **İcmanın vəziyyəti** | Admin üçün həftənin bir addımı (nə, niyə, necə), əvvəlki addımın nəticəsi, sonra ümumi rəqəmlər | Bazar ertəsi 09:00 və ya `/health` |
+| **İcmanın vəziyyəti** | Admin üçün həftənin bir addımı (nə, niyə, necə), əvvəlki addımın nəticəsi, sonra ümumi rəqəmlər. Addım canlı görüşdürsə, “Canlı görüş yarat” düyməsi Discord tədbiri yaradır | Bazar ertəsi 09:00 və ya `/health` |
 
 Saatlar Bakı vaxtı ilədir. Bot həmin vaxt işləmirsə, həmin gün bir az gec paylaşır.
 
@@ -56,10 +56,10 @@ Node.js 20.12 və ya daha yeni lazımdır.
 2. Botu serverə dəvət et (`CLIENT_ID` yerinə öz tətbiqinin ID-sini yaz):
 
    ```
-   https://discord.com/oauth2/authorize?client_id=CLIENT_ID&permissions=378225806352&scope=bot%20applications.commands
+   https://discord.com/oauth2/authorize?client_id=CLIENT_ID&permissions=17970411850768&scope=bot%20applications.commands
    ```
 
-   Bu linkdəki icazələr: kanalları görmək, mesaj, embed, fayl və mövzu (thread) göndərmək, mesaj tarixçəsini oxumaq, rolları qeyd etmək, kanal və rolları idarə etmək. Administrator icazəsi lazım deyil.
+   Bu linkdəki icazələr: kanalları görmək, mesaj, embed, fayl və mövzu (thread) göndərmək, mesaj tarixçəsini oxumaq, rolları qeyd etmək, kanal və rolları idarə etmək, tədbir yaratmaq (**Create Events**). Administrator icazəsi lazım deyil.
    Bot bir icma üçündür. **Bot** bölməsində **Public Bot** seçimini söndür və `DISCORD_GUILD_ID` yaz: bot başqa serverlərdə heç nə etmir.
 3. Kodu hazırla və işə sal:
 
@@ -91,6 +91,7 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 - `/profile` və `/leaderboard` yalnız yazan üzvə görünür, istəsə “Kanalda paylaş” düyməsini basır. Kanalda yalnız yeni rol və kömək nailiyyətləri təbrik olunur.
 - `/daily` indi `/daily view` və `/daily trigger` əmrlərinə bölünüb.
 - “Active Member”, “Veteran” və “Elite” rollarını indi hər üzv qeyd (ping) edə bilir. Server ayarlarında bu üç rolda **Allow anyone to @mention this role** seçimini söndür. “Greeter” rolunda açıq qalsın.
+- “Canlı görüş yarat” düyməsi üçün botun roluna **Create Events** icazəsi ver. Görüş gizli səs kanalında olacaqsa, bot həmin kanalı görməli və ona qoşula bilməlidir (**View Channel**, **Connect**).
 - Yeni kanallar (`welcome`, `community`, `admin-report`) yalnız `/ayar setup` yazandan sonra yaranır.
 
 ## Məxfilik

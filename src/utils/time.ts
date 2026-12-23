@@ -15,6 +15,13 @@ const hourFormatter = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+/** "YYYY-MM-DD HH:MM", the way Swedish writes it. */
+const momentFormatter = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: TIMEZONE,
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
 /** Calendar day in the community timezone, as "YYYY-MM-DD". */
 export function dayKey(date: Date = new Date()): string {
   return dayFormatter.format(date);
@@ -23,6 +30,15 @@ export function dayKey(date: Date = new Date()): string {
 /** Hour of day (0-23) in the community timezone. */
 export function localHour(date: Date = new Date()): number {
   return parseInt(hourFormatter.format(date), 10);
+}
+
+/** The moment when clocks in the community timezone show this day and "HH:MM". */
+export function localMoment(day: string, time: string): Date {
+  const wanted = Date.parse(`${day}T${time}Z`);
+  const offset = (at: number) =>
+    Date.parse(`${momentFormatter.format(at).replace(" ", "T")}Z`) - at;
+  // The second round only matters next to a clock change, in zones that have one.
+  return new Date(wanted - offset(wanted - offset(wanted)));
 }
 
 /** UTC midnight of a day key. Used for DateTime columns that mean "a day". */

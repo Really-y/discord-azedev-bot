@@ -154,6 +154,11 @@ it, and "then and now" waits until the two values share almost no days (a week
 for weekly active members, six for the poll, four for the rest). It never says
 that the step caused the change.
 
+When the step is a live session (`LIVE_STEPS`), the report has a button that
+creates a Discord event (`services/liveSession.ts`). The bot never does so by
+itself and stores nothing about it: a repeated submission is recognised by the
+name and time of the events that Discord already has.
+
 Thresholds are set for 10 to 40 weekly active members: habits are averaged over
 four weeks, and a drop needs at least four people and 30% below the usual week.
 

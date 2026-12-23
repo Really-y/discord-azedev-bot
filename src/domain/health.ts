@@ -657,6 +657,16 @@ export interface Plan {
   given: GivenStep[];
 }
 
+/** Steps that are carried out by holding a live session. */
+const LIVE_STEPS: readonly RuleKey[] = ["weekly_drop"];
+
+export function suggestsLiveSession({
+  step,
+  later,
+}: Pick<Plan, "step" | "later">): boolean {
+  return LIVE_STEPS.some((key) => key === step?.key || later.includes(key));
+}
+
 /**
  * Which step comes first this week:
  *   1. A sudden drop interrupts everything.

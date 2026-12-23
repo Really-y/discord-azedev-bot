@@ -1,5 +1,11 @@
 import { SlashCommandBuilder } from "discord.js";
-import type { APIEmbedField, EmbedBuilder } from "discord.js";
+import type {
+  APIEmbedField,
+  ActionRowBuilder,
+  ButtonBuilder,
+  EmbedBuilder,
+} from "discord.js";
+import { newSessionButton } from "../components/liveSession.js";
 import { formatAverage } from "../components/pulse.js";
 import {
   LIFECYCLE_STAGES,
@@ -9,6 +15,7 @@ import {
   heatStrip,
   planWeek,
   strengths,
+  suggestsLiveSession,
 } from "../domain/health.js";
 import type {
   Figure,
@@ -361,6 +368,23 @@ export function healthEmbeds(
   ];
 }
 
+/** The report with a button where the bot can help to carry out a step. */
+export function healthMessage(
+  lang: Lang,
+  view: HealthView | null,
+): {
+  embeds: EmbedBuilder[];
+  components: ActionRowBuilder<ButtonBuilder>[];
+} {
+  return {
+    embeds: healthEmbeds(lang, view),
+    components:
+      view && suggestsLiveSession(view.plan)
+        ? [newSessionButton(lang, view.report.bestHour)]
+        : [],
+  };
+}
+
 export async function loadHealthView(): Promise<HealthView | null> {
   const health = await loadCommunityHealth();
   if (!health) return null;
@@ -398,6 +422,6 @@ export const healthCommand: SlashCommand = {
     }
     await interaction.deferReply({ ephemeral: true });
     const view = await loadHealthView();
-    await interaction.editReply({ embeds: healthEmbeds(lang, view) });
+    await interaction.editReply(healthMessage(lang, view));
   },
 };
