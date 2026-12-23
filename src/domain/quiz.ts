@@ -37,7 +37,9 @@ export function encodeAnswers(answers: readonly MotivationType[]): string {
 }
 
 /** Null for anything that is not a possible, non-empty list of answers. */
-export function decodeAnswers(code: string | undefined): MotivationType[] | null {
+export function decodeAnswers(
+  code: string | undefined,
+): MotivationType[] | null {
   if (!code || code.length > QUIZ_LENGTH) return null;
   const answers = [...code].map((letter) =>
     MOTIVATION_TYPES.find((type) => CODES[type] === letter),

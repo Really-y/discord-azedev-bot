@@ -91,9 +91,7 @@ export async function renderShop(
   const buttons = offers.map(({ entry, blocker }) =>
     new ButtonBuilder()
       .setCustomId(`shop:buy:${entry.key}`)
-      .setLabel(
-        tShop(lang, "buy", { name: entry.name, price: entry.price }),
-      )
+      .setLabel(tShop(lang, "buy", { name: entry.name, price: entry.price }))
       .setStyle(ButtonStyle.Primary)
       .setDisabled(blocker !== null),
   );

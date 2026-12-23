@@ -61,7 +61,9 @@ export function advanceStreak(state: StreakState, today: string): StreakResult {
 export function visibleStreak(state: StreakState, today: string): number {
   const { currentStreak, lastStreakWeek } = state;
   if (!lastStreakWeek) return 0;
-  return missedWeeks(lastStreakWeek, today) > FORGIVEN_WEEKS ? 0 : currentStreak;
+  return missedWeeks(lastStreakWeek, today) > FORGIVEN_WEEKS
+    ? 0
+    : currentStreak;
 }
 
 export function nextMilestone(current: number): number | null {

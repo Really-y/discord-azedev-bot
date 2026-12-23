@@ -47,7 +47,10 @@ export async function getSetting(key: SettingKey): Promise<string> {
   }
 }
 
-export async function setSetting(key: SettingKey, value: string): Promise<void> {
+export async function setSetting(
+  key: SettingKey,
+  value: string,
+): Promise<void> {
   await db.setting.upsert({
     where: { key },
     update: { value },
@@ -73,13 +76,13 @@ export const DAILY_HOURS = { min: 8, max: 20, default: 10 } as const;
 export async function getDailyHour(): Promise<number> {
   const hour = Number(await getSetting(SETTING_KEYS.dailyQuestionHour));
   const valid =
-    Number.isInteger(hour) && hour >= DAILY_HOURS.min && hour <= DAILY_HOURS.max;
+    Number.isInteger(hour) &&
+    hour >= DAILY_HOURS.min &&
+    hour <= DAILY_HOURS.max;
   return valid ? hour : DAILY_HOURS.default;
 }
 
-export async function getAllSettings(): Promise<
-  Record<SettingKey, string>
-> {
+export async function getAllSettings(): Promise<Record<SettingKey, string>> {
   const rows = await db.setting.findMany();
   const dbMap = new Map(rows.map((r) => [r.key, r.value] as const));
 

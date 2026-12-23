@@ -1,10 +1,10 @@
 import type { Message } from "discord.js";
 import { claimDailyAnswer } from "./dailyQuestion.js";
 import { noteFirstMessage, noteReplyTo } from "./newcomers.js";
-import { closeQuestions, noteQuestion } from "./openQuestions.js";
 import { isOptedOut, recordHour, track } from "./progress.js";
 import type { ProgressEvent } from "./progress.js";
-import { passOnReply, replyTarget } from "./replies.js";
+import { passOnReply, repliedMessageId, replyTarget } from "./replies.js";
+import { addWaiting, asksEveryone, closeWaiting } from "./waitingMessages.js";
 import { isMeaningful, plainText } from "../domain/messageQuality.js";
 import type { MetricDelta } from "../domain/metrics.js";
 import {
@@ -66,10 +66,12 @@ export async function processMessage(
   message: Message,
 ): Promise<ProgressEvent[]> {
   const { id: discordId, username } = message.author;
+  const { channelId } = message;
   // Even a "👋" from someone the bot keeps no record of is an answer.
   const target = await replyTarget(message);
   if (target) await passOnReply(message, target);
-  await closeQuestions(message);
+  const repliedTo = repliedMessageId(message);
+  await closeWaiting(message, repliedTo);
 
   if (await isOptedOut(discordId)) return [];
   if (!isMeaningful(message.content) && message.attachments.size === 0) {
@@ -83,13 +85,17 @@ export async function processMessage(
   const counts = !repeated && now - entry.lastCountedAt >= COUNT_SPACING_MS;
   entry.lastText = text;
 
-  await noteFirstMessage({
+  const isFirst = await noteFirstMessage({
     discordId,
     username,
     joinedAt: message.member?.joinedAt ?? null,
-    channelId: message.channelId,
+    channelId,
     messageId: message.id,
   });
+
+  if (isFirst || (!repeated && asksEveryone(message))) {
+    await addWaiting(discordId, { channelId, messageId: message.id });
+  }
 
   const metrics: MetricDelta = {};
   let xp = 0;
@@ -98,15 +104,13 @@ export async function processMessage(
   if (counts) {
     entry.lastCountedAt = now;
     metrics.messages = 1;
-    metrics.channelsUsed = addNew(entry.channels, message.channelId);
+    metrics.channelsUsed = addNew(entry.channels, channelId);
     if (now - entry.lastXpAt >= XP_MESSAGE_COOLDOWN_MS) {
       entry.lastXpAt = now;
       passiveXp = XP_VALUES.message;
     }
     await recordHour(dayKey(), localHour());
   }
-
-  if (counts) await noteQuestion(message);
 
   if (target && !repeated) {
     const firstToday = addNew(entry.people, target.discordId);
@@ -123,8 +127,8 @@ export async function processMessage(
   const answered = await claimDailyAnswer({
     discordId,
     username,
-    channelId: message.channelId,
-    referenceId: message.reference?.messageId ?? null,
+    channelId,
+    referenceId: repliedTo,
   });
   if (answered) {
     metrics.dailyAnswers = 1;

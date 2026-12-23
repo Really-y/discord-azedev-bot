@@ -15,6 +15,7 @@ import { Prisma } from "@prisma/client";
 import type { DailyQuestion } from "@prisma/client";
 import { generateDailyQuestion } from "./ai.js";
 import { db } from "./database.js";
+import { noteMemberPost } from "./memberPosts.js";
 import { ensureUser } from "./points.js";
 import { isOptedOut } from "./progress.js";
 import {
@@ -53,10 +54,12 @@ const RECENT_FOR_FALLBACK = 60;
 const LAST_POST_HOUR = 21;
 
 /**
- * A question is current until the next one arrives, so yesterday's still
- * counts. Older ones do not: answering the whole archive would be farming.
+ * Yesterday's question still counts, and one that nobody answered stays open
+ * until it is replaced two days later. Older ones do not count: answering the
+ * whole archive would be farming.
  */
-const ANSWER_WINDOW_DAYS = 1;
+const ALWAYS_OPEN_DAYS = 1;
+const LATEST_OPEN_DAYS = 2;
 
 const THREAD_NAME_LIMIT = 100;
 
@@ -199,18 +202,24 @@ export function postDailyQuestion(
 }
 
 /**
- * True when nobody answered yesterday's question before today. It then stays
- * open another day, because a row of unanswered questions makes a channel look
- * empty. The day after that a new one is posted in any case.
+ * True when nobody answered yesterday's question before today's was due. It then
+ * stays open another day, because a row of unanswered questions makes a channel
+ * look empty. An answer later today does not cut it short, and the day after a
+ * new one is posted in any case.
  */
 async function wasIgnoredYesterday(day: string): Promise<boolean> {
   const yesterday = await db.dailyQuestion.findUnique({
     where: { date: dayKeyToDate(addDays(day, -1)) },
-    select: { messageId: true, participations: { select: { createdAt: true } } },
+    select: {
+      messageId: true,
+      participations: { select: { createdAt: true } },
+    },
   });
   if (!yesterday?.messageId) return false;
+  const hour = await getDailyHour();
   return yesterday.participations.every(
-    ({ createdAt }) => dayKey(createdAt) === day,
+    ({ createdAt }) =>
+      dayKey(createdAt) === day && localHour(createdAt) >= hour,
   );
 }
 
@@ -322,7 +331,7 @@ export async function catchUpDailyQuestion(client: Client): Promise<void> {
 export function getOpenQuestion(): Promise<DailyQuestion | null> {
   return db.dailyQuestion.findFirst({
     where: {
-      date: { gte: dayKeyToDate(addDays(dayKey(), -ANSWER_WINDOW_DAYS)) },
+      date: { gte: dayKeyToDate(addDays(dayKey(), -LATEST_OPEN_DAYS)) },
       messageId: { not: null },
     },
     orderBy: { date: "desc" },
@@ -338,10 +347,13 @@ export function countAnswers(questionId: string): Promise<number> {
 }
 
 /** Whether answers to the question still count and are posted by the bot. */
-export function isOpen(question: Pick<DailyQuestion, "date">): boolean {
+export async function isOpen(
+  question: Pick<DailyQuestion, "id" | "date">,
+): Promise<boolean> {
   // `date` is UTC midnight of a day key, so its UTC date is that key.
   const day = question.date.toISOString().slice(0, 10);
-  return daysBetween(day, dayKey()) <= ANSWER_WINDOW_DAYS;
+  if (daysBetween(day, dayKey()) <= ALWAYS_OPEN_DAYS) return true;
+  return (await getOpenQuestion())?.id === question.id;
 }
 
 /** Enough to correct or add something, too few to flood a thread. */
@@ -390,7 +402,8 @@ export async function postAnswer(
           }
         : undefined;
     try {
-      await channel.send({ ...payload, reply });
+      const { id } = await channel.send({ ...payload, reply });
+      await noteMemberPost(discordId, id, "answer");
       return channel.id;
     } catch (error) {
       logger.warn("Daily question: could not post an answer", {
@@ -399,30 +412,6 @@ export async function postAnswer(
     }
   }
   return null;
-}
-
-/**
- * Whose answer a message from `postAnswer` holds. Its content is one mention
- * and nothing else, unlike every other message of the bot.
- */
-export function answerAuthor(content: string): string | null {
-  return /^<@(\d+)>$/.exec(content)?.[1] ?? null;
-}
-
-/** True for the first reply to an answer posted in this channel or thread. */
-export async function claimAnswerReply(
-  discordId: string,
-  channelId: string,
-): Promise<boolean> {
-  const { count } = await db.dailyParticipation.updateMany({
-    where: {
-      user: { discordId },
-      question: { OR: [{ threadId: channelId }, { channelId }] },
-      repliedAt: null,
-    },
-    data: { repliedAt: new Date() },
-  });
-  return count > 0;
 }
 
 /**
@@ -435,7 +424,7 @@ export async function claimAnswer(
   username: string,
 ): Promise<ClaimResult> {
   if (await isOptedOut(discordId)) return "untracked";
-  if (!isOpen(question)) return "closed";
+  if (!(await isOpen(question))) return "closed";
 
   await ensureUser(discordId, username);
   const user = await db.user.findUniqueOrThrow({ where: { discordId } });
@@ -446,7 +435,8 @@ export async function claimAnswer(
   });
   if (answered) return "already";
   try {
-    await db.dailyParticipation.create({ data: { ...answer, response: "", createdAt: new Date() },
+    await db.dailyParticipation.create({
+      data: { ...answer, response: "", createdAt: new Date() },
     });
     return "claimed";
   } catch (error) {
@@ -473,7 +463,7 @@ export async function claimDailyAnswer(input: {
 }): Promise<boolean> {
   const question = await db.dailyQuestion.findFirst({
     where: {
-      date: { gte: dayKeyToDate(addDays(dayKey(), -ANSWER_WINDOW_DAYS)) },
+      date: { gte: dayKeyToDate(addDays(dayKey(), -LATEST_OPEN_DAYS)) },
       OR: [
         { threadId: input.channelId },
         ...(input.referenceId ? [{ messageId: input.referenceId }] : []),

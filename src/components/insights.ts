@@ -184,12 +184,16 @@ function fallbackReflection(lang: Lang, scores: Scores): string {
   const lowest = ranked[ranked.length - 1];
   const high = scores[strongest];
   const low = scores[lowest];
-  return tInsights(lang, high - low < EVEN_SPREAD ? "fallback_even" : "fallback", {
-    strongest: tInsights(lang, `dim_${strongest}`),
-    lowest: tInsights(lang, `dim_${lowest}`),
-    high,
-    low,
-  });
+  return tInsights(
+    lang,
+    high - low < EVEN_SPREAD ? "fallback_even" : "fallback",
+    {
+      strongest: tInsights(lang, `dim_${strongest}`),
+      lowest: tInsights(lang, `dim_${lowest}`),
+      high,
+      low,
+    },
+  );
 }
 
 async function reflect(

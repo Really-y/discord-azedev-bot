@@ -37,9 +37,7 @@ export function pulseMessage(
         tPulse(lang, "body", { statement }),
       ).setFooter({ text: tPulse(lang, "privacy") }),
     ],
-    components: [
-      new ActionRowBuilder<ButtonBuilder>().addComponents(buttons),
-    ],
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)],
   };
 }
 

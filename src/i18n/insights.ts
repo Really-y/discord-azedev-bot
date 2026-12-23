@@ -118,7 +118,8 @@ const az = {
   ai_title: "💬 Qısa şərh",
   ai_footer:
     "Bunu AI yalnız rəqəmlərə baxıb yazıb, səhv edə bilər. Bu, sənə verilən qiymət deyil.",
-  ai_cooldown: "Şərh saatda bir dəfə hazırlanır. {minutes} dəqiqə sonra yenə bas.",
+  ai_cooldown:
+    "Şərh saatda bir dəfə hazırlanır. {minutes} dəqiqə sonra yenə bas.",
   fallback:
     "Son 28 gündə ən yüksək göstəricin {strongest} ({high}), ən aşağısı {lowest} ({low}) olub. Bu fərqin özü nə yaxşıdır, nə pis, sadəcə vaxtının nəyə getdiyini göstərir. Dəyişmək istəsən, icmaldakı bir kiçik addım kifayətdir.",
   fallback_even:
@@ -160,8 +161,7 @@ const en: Record<keyof typeof az, string> = {
     "Replies: {replies} · voice: {voiceMinutes} min · replies to newcomers: {newcomerReplies}",
   facts_contribution:
     "Thanks received: {thanksReceived} · replies: {replies} · daily question: {dailyAnswers}",
-  facts_consistency:
-    "Active days: {activeDays}/28 · longest run: {longestRun}",
+  facts_consistency: "Active days: {activeDays}/28 · longest run: {longestRun}",
   facts_curiosity:
     "Extra channels: {extraChannels} · daily question: {dailyAnswers} · kinds of quest: {questKinds}",
 
@@ -231,16 +231,20 @@ const en: Record<keyof typeof az, string> = {
     "All four scores are high, so there is nothing to add. Take a break, or show a new member around if you feel like it.",
 
   start: "Answer the daily question in one sentence. That is enough to start.",
-  start_helper: "Open a channel and write a short reply to an unanswered question.",
-  start_connector: "Introduce yourself in one sentence and ask someone a question.",
+  start_helper:
+    "Open a channel and write a short reply to an unanswered question.",
+  start_connector:
+    "Introduce yourself in one sentence and ask someone a question.",
   start_achiever: "Finish just one quest today, the easiest one.",
-  start_explorer: "Share a link you found recently and say why it is interesting.",
+  start_explorer:
+    "Share a link you found recently and say why it is interesting.",
 
   ai_button: "Short AI comment",
   ai_note:
     "The AI button sends only these four numbers and their changes, not your name or ID.",
   ai_title: "💬 Short comment",
-  ai_footer: "Written by AI from the numbers alone, so it can be wrong. It does not assess you as a person.",
+  ai_footer:
+    "Written by AI from the numbers alone, so it can be wrong. It does not assess you as a person.",
   ai_cooldown: "A comment is available once an hour. Minutes left: {minutes}.",
   fallback:
     "Over the last 28 days your highest score was {strongest} ({high}) and the lowest was {lowest} ({low}). The gap is neither good nor bad, it only shows where your time went. If you want to change it, the one small step in your summary is enough.",

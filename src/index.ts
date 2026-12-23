@@ -18,7 +18,9 @@ function validateEnv(): void {
     }
   }
   if (missing.length > 0) {
-    throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+    throw new Error(
+      `Missing required environment variables: ${missing.join(", ")}`,
+    );
   }
   if (!process.env.GEMINI_API_KEY && !process.env.GROQ_API_KEY) {
     logger.warn("No AI key is set: built-in questions and texts are used");

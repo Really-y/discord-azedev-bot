@@ -1,7 +1,8 @@
+import { MessageReferenceType } from "discord.js";
 import type { Message } from "discord.js";
-import { answerAuthor, claimAnswerReply } from "./dailyQuestion.js";
-import { claimFirstReply, newcomerForMessage } from "./newcomers.js";
-import { isOptedOut } from "./progress.js";
+import { db } from "./database.js";
+import { claimPostReply, findMemberPost } from "./memberPosts.js";
+import { recordReply } from "./newcomers.js";
 import { getLang } from "./settings.js";
 import { tReplies } from "../i18n/replies.js";
 import { logger } from "../utils/logger.js";
@@ -20,9 +21,7 @@ function welcomedMember(original: Message): string | null {
   const isWelcome = JSON.stringify(original.components).includes(
     "welcome:intro",
   );
-  return isWelcome
-    ? (/<@(\d+)>/.exec(original.content)?.[1] ?? null)
-    : null;
+  return isWelcome ? (/<@(\d+)>/.exec(original.content)?.[1] ?? null) : null;
 }
 
 /** Whom a message the bot posted stands for. */
@@ -30,21 +29,27 @@ async function behindBot(
   message: Message,
   originalId: string,
 ): Promise<ReplyTarget | null> {
-  const newcomer = await newcomerForMessage(originalId);
-  if (newcomer) return { discordId: newcomer, via: "intro" };
+  const post = await findMemberPost(originalId);
+  if (post) return { discordId: post.discordId, via: post.kind };
   const original = await message.fetchReference().catch(() => null);
   if (!original || original.author.id !== message.client.user.id) return null;
-  const author = answerAuthor(original.content);
-  if (author) return { discordId: author, via: "answer" };
   const welcomed = welcomedMember(original);
   return welcomed ? { discordId: welcomed, via: "welcome" } : null;
+}
+
+/** The message this one replies to. A forward has a reference too. */
+export function repliedMessageId(message: Message): string | null {
+  const { reference } = message;
+  if (!reference || reference.type === MessageReferenceType.Forward)
+    return null;
+  return reference.messageId ?? null;
 }
 
 /** The human being replied to, or null. */
 export async function replyTarget(
   message: Message,
 ): Promise<ReplyTarget | null> {
-  const originalId = message.reference?.messageId;
+  const originalId = repliedMessageId(message);
   if (!originalId) return null;
   const author =
     message.mentions.repliedUser ??
@@ -56,29 +61,34 @@ export async function replyTarget(
   return target?.discordId === message.author.id ? null : target;
 }
 
-async function isFirstReply(
+async function needsNotice(
   { discordId, via }: ReplyTarget,
-  channelId: string,
+  originalId: string,
 ): Promise<boolean> {
-  const firstToNewcomer = await claimFirstReply(discordId);
-  if (via === "intro") return firstToNewcomer;
-  if (via === "answer") return claimAnswerReply(discordId, channelId);
-  if (via === "own" || toldAboutWelcome.has(discordId)) return false;
+  if (via === "own") return false;
+  if (via !== "welcome") return claimPostReply(originalId);
+  if (toldAboutWelcome.has(discordId)) return false;
   toldAboutWelcome.add(discordId);
-  return !(await isOptedOut(discordId));
+  const user = await db.user.findUnique({
+    where: { discordId },
+    select: { trackingOptOut: true, leftAt: true },
+  });
+  return !user?.trackingOptOut && !user?.leftAt;
 }
 
 /**
  * Discord notifies the bot, not the member, about a reply to something it
  * posted for them. Without this the first answer a newcomer gets would go
- * unnoticed. Later replies are not announced.
+ * unnoticed. Later replies are not announced. A newcomer counts as answered
+ * whichever of their messages was replied to.
  */
 export async function passOnReply(
   message: Message,
   target: ReplyTarget,
 ): Promise<void> {
-  if (!(await isFirstReply(target, message.channelId))) return;
-  if (target.via === "own") return;
+  await recordReply(target.discordId);
+  const originalId = repliedMessageId(message) ?? "";
+  if (!(await needsNotice(target, originalId)) || target.via === "own") return;
   try {
     await message.reply({
       content: tReplies(await getLang(), target.via, {

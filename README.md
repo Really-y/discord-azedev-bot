@@ -85,7 +85,7 @@ npm run build && npm start
 Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 
 - Bot artıq aktiv olmayanlara özbaşına şəxsi mesaj yazmır. Xatırlatmanı üzv `/preferences` ilə özü açır.
-- Coffee Roulette-ə hər kəs özü qoşulur: “Qoşul” düyməsi və ya `/preferences`. Əvvəl cütlərdə olmuş üzvlər siyahıda qalır və istədikləri vaxt çıxa bilər.
+- Coffee Roulette-ə hər kəs özü qoşulur: “Qoşul” düyməsi və ya `/preferences`. Köhnə bot hamını özü seçdiyi üçün siyahı sıfırdan başlayır; cüt alınmasa, bot ilk cümə kanalda dəvət paylaşır.
 - Coffee Roulette `@everyone` işlətmir və xalı yalnız hər iki üzv görüşü təsdiqləyəndən sonra verir.
 - Mesaja görə XP gündə 150 ilə məhdudlaşır, yəni çox yazmaq üstünlük vermir.
 - `/profile` və `/leaderboard` yalnız yazan üzvə görünür, istəsə “Kanalda paylaş” düyməsini basır. Kanalda yalnız yeni rol və kömək nailiyyətləri təbrik olunur.
@@ -97,7 +97,7 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 
 - Mesajların mətni saxlanmır, loga yazılmır və AI-yə göndərilmir. AI-yə ad və ID də getmir.
 - Kimin kimə yazdığı saxlanmır, yalnız günlük saylar saxlanır.
-- Cavabsız qalan sualın mətni yox, yalnız linki qeyd olunur: cavab gələnə qədər, ən çoxu 7 gün.
+- Cavab gözləyən mesajın mətni yox, yalnız linki qeyd olunur: kimsə yazana qədər, ən çoxu 7 gün.
 - Fərdi icmalı yalnız üzvün özü görür. Adminə 5 nəfərdən kiçik qruplar göstərilmir.
 - Həftəlik sorğu bağlananda səsləri üzvlərlə əlaqələndirən açar silinir.
 - `/mydata delete` hər şeyi silir və bot həmin üzvü bir daha qeyd etmir. Silinənlərin izi hər gecə 04:20-də baza faylından da təmizlənir. Öz ehtiyat nüsxələrini (backup) köhnələndə özün sil.

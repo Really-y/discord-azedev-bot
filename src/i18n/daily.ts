@@ -40,8 +40,7 @@ const az = {
   refused_limit:
     "Bu suala düymə ilə artıq bir neçə cavab yazmısan. Davamını birbaşa mövzuda (thread) yaz. Mətnin:\n\n{answer}",
   none_title: "Hələ sual yoxdur",
-  none_body:
-    "Bugünkü sual hələ paylaşılmayıb. Yeni sualın vaxtı: **{time}**.",
+  none_body: "Bugünkü sual hələ paylaşılmayıb. Yeni sualın vaxtı: **{time}**.",
   none_channel: "Günün sualı bu serverdə hələ açılmayıb.",
   no_permission_title: "İcazə yoxdur",
   no_permission_body: "Günün sualını yalnız adminlər dəyişə bilər.",

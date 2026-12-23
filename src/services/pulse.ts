@@ -153,7 +153,9 @@ async function describePulse(pulse: Pulse): Promise<ClosedPulse | null> {
 }
 
 /** The latest pulse, unless it closed so long ago that it says little about now. */
-export async function lastClosedPulse(since: Date): Promise<ClosedPulse | null> {
+export async function lastClosedPulse(
+  since: Date,
+): Promise<ClosedPulse | null> {
   const pulse = await db.pulse.findFirst({
     where: { closedAt: { gte: since } },
     orderBy: { openedAt: "desc" },

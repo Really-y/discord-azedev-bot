@@ -1,9 +1,11 @@
-import { PermissionsBitField } from "discord.js";
+import { ChannelType, MessageReferenceType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { questsCommand } from "../src/commands/quests.js";
 import { deleteMemberData } from "../src/services/memberData.js";
 import { processMessage } from "../src/services/messageActivity.js";
-import { forgetMessages, forgetOldQuestions } from "../src/services/openQuestions.js";
+import { messageDeleteEvent } from "../src/events/messageDelete.js";
+import { noteMemberPost } from "../src/services/memberPosts.js";
+import { forgetOldWaiting } from "../src/services/waitingMessages.js";
 import { db } from "../src/services/database.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { dayKey, dayKeyToDate } from "../src/utils/time.js";
@@ -12,6 +14,13 @@ import {
 } from "./helpers/discord.js";
 
 const HOUR = 3_600_000;
+/** Something the bot posted for this member. */
+async function postFor(user: { id: string }, kind: "intro" | "answer") {
+  const messageId = fakeId();
+  await db.user.upsert({ where: { discordId: user.id }, update: {}, create: { discordId: user.id, username: "" } });
+  await noteMemberPost(user.id, messageId, kind);
+  return messageId;
+}
 const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
 type MessageInput = Parameters<typeof fakeMessage>[0];
 
@@ -25,7 +34,7 @@ async function write(input: MessageInput) {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-08T08:00:00Z") });
   await db.newcomerWatch.deleteMany();
-  await db.openQuestion.deleteMany();
+  await db.waitingMessage.deleteMany();
   await setSetting(SETTING_KEYS.language, "az");
 });
 afterEach(() => vi.useRealTimers());
@@ -33,7 +42,10 @@ afterEach(() => vi.useRealTimers());
 describe("replies to what the bot posted for a member", () => {
   it("reach a newcomer once, even as short as a wave from someone who opted out", async () => {
     const newcomer = fakeUser();
-    const { id: referenceId } = await write({ author: newcomer, joinedAt: new Date() });
+    // Someone already answered their "Salam"; the introduction is separate.
+    await write({ author: newcomer, joinedAt: new Date() });
+    await write({ repliedUser: newcomer });
+    const referenceId = await postFor(newcomer, "intro");
     const helper = fakeUser();
     await db.user.create({ data: { discordId: helper.id, username: "", trackingOptOut: true } });
     const wave = await write({ author: helper, content: "👋", repliedUser: BOT_USER, referenceId });
@@ -47,19 +59,13 @@ describe("replies to what the bot posted for a member", () => {
   });
 
   it("reach the author of a daily answer once per question", async () => {
-    const channel = fakeChannel();
     const author = fakeUser();
-    await db.dailyQuestion.create({
-      data: {
-        question: "?", createdBy: "AI", date: dayKeyToDate(dayKey()), threadId: channel.id,
-        participations: { create: { response: "", user: { create: { discordId: author.id, username: "a" } } } },
-      },
-    });
-    const reply = () => write({ channel, repliedUser: BOT_USER, referenceContent: `<@${author.id}>` });
+    const referenceId = await postFor(author, "answer");
+    const reply = (by = fakeUser()) => write({ author: by, repliedUser: BOT_USER, referenceId });
+    // Members answering themselves need no notice.
+    expect((await reply(author)).replies).toEqual([]);
     expect((await reply()).replies[0].content).toContain(`<@${author.id}>`);
     expect((await reply()).replies).toEqual([]);
-    // Members answering themselves need no notice.
-    expect((await write({ author, channel, repliedUser: BOT_USER, referenceContent: `<@${author.id}>` })).replies).toEqual([]);
   });
 
   it("reach someone who has not written yet, through their welcome message", async () => {
@@ -72,7 +78,7 @@ describe("replies to what the bot posted for a member", () => {
     expect((await write(welcome)).replies[0].content).toContain("sənə yazdı");
     expect((await write(welcome)).replies).toEqual([]);
     const gone = fakeUser();
-    await db.user.create({ data: { discordId: gone.id, username: "", trackingOptOut: true } });
+    await db.user.create({ data: { discordId: gone.id, username: "", leftAt: new Date() } });
     expect((await write({ ...welcome, referenceContent: `👋 <@${gone.id}>` })).replies).toEqual([]);
   });
 
@@ -80,9 +86,21 @@ describe("replies to what the bot posted for a member", () => {
     expect((await write({ repliedUser: fakeUser() })).replies).toEqual([]);
   });
 
+  it("are not mistaken for forwards", async () => {
+    const newcomer = fakeUser();
+    const channel = fakeChannel();
+    await write({ author: newcomer, channel, joinedAt: new Date() });
+    const forwarded = fakeMessage({ repliedUser: BOT_USER, referenceId: await postFor(newcomer, "intro") });
+    (forwarded as any).reference.type = MessageReferenceType.Forward;
+    await processMessage(forwarded as never);
+    expect(forwarded.replies).toEqual([]);
+    expect((await db.newcomerWatch.findFirstOrThrow()).repliedAt).toBeNull();
+  });
+
   it("still count when the notice cannot be sent", async () => {
     const newcomer = fakeUser();
-    const { id: referenceId } = await write({ author: newcomer, joinedAt: new Date() });
+    await write({ author: newcomer, joinedAt: new Date() });
+    const referenceId = await postFor(newcomer, "intro");
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const helper = fakeUser();
     const message = fakeMessage({ author: helper, repliedUser: BOT_USER, referenceId, content: "Xoş gəldin!" });
@@ -95,23 +113,32 @@ describe("replies to what the bot posted for a member", () => {
 
 describe("messages waiting for an answer", () => {
   const QUESTION = "Prisma ilə SQLite kim işlədib?";
-  const open = () => db.openQuestion.count();
+  const open = () => db.waitingMessage.count();
 
   it("are kept until someone answers, writes nearby, or opens a thread", async () => {
     const channel = fakeChannel();
     const author = fakeUser();
     const asked = await write({ author, channel, content: QUESTION });
-    expect(await db.openQuestion.findFirst()).toMatchObject({ messageId: asked.id, channelId: channel.id });
+    expect(await db.waitingMessage.findFirst()).toMatchObject({ messageId: asked.id, channelId: channel.id });
     await write({ author, channel, content: "Çox lazımdır" });
     await write({ channel, content: "Bəs Postgres necə, kim işlədib?" });
     expect(await open()).toBe(2);
     await write({ channel, content: "Mən işlətmişəm" });
     expect(await open()).toBe(0);
 
-    const second = await write({ author, channel, content: QUESTION + "!" });
-    advance(2 * HOUR);
-    await write({ channel, content: "Tamam başqa mövzu" });
-    expect(await open()).toBe(1);
+    await write({ author, channel, content: QUESTION + "!" });
+    advance(20 * HOUR);
+    await write({ channel, content: "Mən, amma çoxdan" });
+    expect(await open()).toBe(0);
+
+    const second = await write({ author, channel, content: "Salam dostlar" });
+    // Too soon after the greeting to earn anything, but still a question.
+    vi.setSystemTime(Date.now() + 3_000);
+    const quick = fakeMessage({ author, channel: fakeChannel(), content: "Redis nə vaxt lazım olur?😊" });
+    await processMessage(quick as never);
+    expect((await db.waitingMessage.findFirstOrThrow()).messageId).toBe(quick.id);
+    await write({ repliedUser: author, referenceId: quick.id });
+    await db.waitingMessage.create({ data: { messageId: second.id, channelId: channel.id, user: { connect: { discordId: author.id } } } });
     await write({ channel: fakeChannel(second.id), content: "Bax belə" });
     expect(await open()).toBe(0);
   });
@@ -127,15 +154,22 @@ describe("messages waiting for an answer", () => {
 
   it("are forgotten when deleted, when old, and with their author", async () => {
     const asked = await write({ content: QUESTION });
-    await forgetMessages([asked.id]);
+    await messageDeleteEvent.execute(asked as never);
     expect(await open()).toBe(0);
+    const newcomer = fakeUser();
+    const hello = await write({ author: newcomer, joinedAt: new Date(), content: "Slaam" });
+    await messageDeleteEvent.execute(hello as never);
+    expect(await db.newcomerWatch.count()).toBe(0);
+    const again = await write({ author: newcomer, joinedAt: new Date(), content: "Salam" });
+    expect((await db.newcomerWatch.findFirstOrThrow()).messageId).toBe(again.id);
+    await write({ repliedUser: newcomer, referenceId: again.id });
     const author = fakeUser();
     await write({ author, content: QUESTION });
     await deleteMemberData(author.id);
     expect(await open()).toBe(0);
     const old = await write({ content: QUESTION });
-    await db.openQuestion.update({ where: { messageId: old.id }, data: { createdAt: new Date(Date.now() - 8 * 24 * HOUR) } });
-    await forgetOldQuestions();
+    await db.waitingMessage.update({ where: { messageId: old.id }, data: { createdAt: new Date(Date.now() - 8 * 24 * HOUR) } });
+    await forgetOldWaiting();
     expect(await open()).toBe(0);
   });
 
@@ -154,14 +188,26 @@ describe("messages waiting for an answer", () => {
     const author = fakeUser();
     const secret = await write({ channel: hidden, content: QUESTION });
     const asked = await write({ author, channel, content: QUESTION });
-    expect(await show()).not.toContain("Cavab gözləyənlər");
+    expect(await show()).not.toContain("Cavab gözləyən mesajlar");
     advance(HOUR);
     const shown = await show();
     expect(shown).toContain(`<#${channel.id}> · [mesaja bax](https://discord.com/channels/${guild.id}/${channel.id}/${asked.id}) · <t:`);
     expect(shown).not.toContain(secret.id);
     expect(await show(author)).not.toContain(asked.id);
 
-    const hello = await write({ channel: fakeChannel(channel.id), joinedAt: new Date(), content: "Salam hamıya, tanış olaq?" });
+    for (const change of [
+      { type: ChannelType.PrivateThread },
+      { permissionsFor: () => new PermissionsBitField([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory]) },
+    ]) {
+      const before = { type: channel.type, permissionsFor: channel.permissionsFor };
+      Object.assign(channel, change);
+      expect(await show()).not.toContain(asked.id);
+      Object.assign(channel, before);
+    }
+
+    const other = fakeChannel();
+    guild.channels.cache.set(other.id, other);
+    const hello = await write({ channel: other, joinedAt: new Date(), content: "Salam hamıya" });
     advance(HOUR);
     const lines = (await show()).split("\n").filter((line) => line.includes("discord.com"));
     expect(lines[0]).toContain(hello.id);

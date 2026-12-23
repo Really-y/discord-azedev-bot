@@ -20,6 +20,8 @@ export const VISIBLE_MEMBER = { trackingOptOut: false, leftAt: null } as const;
 export interface MemberTotals {
   discordId: string;
   username: string;
+  /** Agreed to be named in public posts about achievements. */
+  celebrate: boolean;
   counts: MetricCounts;
   xp: number;
   points: number;
@@ -41,7 +43,12 @@ export async function memberTotals(
   const [members, sums] = await Promise.all([
     db.user.findMany({
       where: VISIBLE_MEMBER,
-      select: { id: true, discordId: true, username: true },
+      select: {
+        id: true,
+        discordId: true,
+        username: true,
+        levelUpNotices: true,
+      },
     }),
     db.dailyActivity.groupBy({
       by: ["userId"],
@@ -59,6 +66,7 @@ export async function memberTotals(
       {
         discordId: member.discordId,
         username: member.username,
+        celebrate: member.levelUpNotices,
         counts,
         xp: _sum.xpEarned ?? 0,
         points: _sum.pointsEarned ?? 0,

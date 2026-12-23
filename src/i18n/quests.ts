@@ -10,7 +10,7 @@ const az: Record<QuestKey, string> = {
   answer_daily: "Günün sualına cavab ver",
   voice_15: "Səsli kanalda 15 dəqiqə söhbət et",
   welcome_1: "Yeni üzvə cavab yaz",
-  reach_4: "4 fərqli üzvə cavab ver (reply)",
+  reach_3: "3 fərqli üzvə cavab ver (reply)",
 };
 
 const en: Record<QuestKey, string> = {
@@ -22,7 +22,7 @@ const en: Record<QuestKey, string> = {
   answer_daily: "Answer the daily question",
   voice_15: "Talk in a voice channel for 15 minutes",
   welcome_1: "Reply to a new member",
-  reach_4: "Reply to 4 different members",
+  reach_3: "Reply to 3 different members",
 };
 
 export const tQuest = createTranslator({ az, en });

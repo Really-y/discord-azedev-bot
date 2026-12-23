@@ -35,9 +35,7 @@ export async function awardXp(
   return { leveledUp, newLevel };
 }
 
-export async function roleForLevel(
-  level: number,
-): Promise<string | null> {
+export async function roleForLevel(level: number): Promise<string | null> {
   const roleIds = await getRoleIds();
   if (level >= ROLE_THRESHOLDS.elit) return roleIds.elit || null;
   if (level >= ROLE_THRESHOLDS.veteran) return roleIds.veteran || null;
@@ -75,7 +73,9 @@ async function assignRole(
 
   try {
     await member.roles.add(roleId);
-    logger.info(`Role ${roleId} assigned to ${member.user.tag} (level ${level})`);
+    logger.info(
+      `Role ${roleId} assigned to ${member.user.tag} (level ${level})`,
+    );
   } catch (error) {
     logger.error(`Failed to assign role ${roleId}`, {
       error: error instanceof Error ? error.message : String(error),

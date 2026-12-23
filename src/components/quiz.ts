@@ -153,7 +153,10 @@ function resultView(
       { name: tQuiz(lang, "ways_title"), value: ways },
       {
         name: tQuiz(lang, "changes_title"),
-        value: tQuiz(lang, state === "not_saved" ? "not_saved" : "changes_body"),
+        value: tQuiz(
+          lang,
+          state === "not_saved" ? "not_saved" : "changes_body",
+        ),
       },
     )
     .setFooter({ text: tQuiz(lang, "disclaimer") });

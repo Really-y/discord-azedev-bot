@@ -53,9 +53,9 @@ it("does not hand out old achievements or announce old pairs again", async () =>
   expect(await db.coffeePair.count({ where: { threadId: null } })).toBe(0);
 });
 
-it("keeps Coffee Roulette for those who took part, and only for them", async () => {
-  const users = await db.user.findMany({ orderBy: { id: "asc" } });
-  expect(users.map((user) => [user.id, user.coffeeOptIn])).toEqual([["a", true], ["b", true], ["c", false]]);
+it("asks everyone again before pairing them for coffee", async () => {
+  // The previous version drew people without asking.
+  expect(await db.user.count({ where: { coffeeOptIn: true } })).toBe(0);
 });
 
 it("removes names from the ledger", async () => {

@@ -15,7 +15,7 @@ const MIN_QUESTION_WORDS = 3;
 /** Whether a message asks something that others could answer. */
 export function looksLikeQuestion(content: string): boolean {
   const text = plainText(content.replace(/```[\s\S]*?```/g, " "));
-  if (!/\?(\s|$|[)"”!?.])/.test(text)) return false;
+  if (!/\?(\s|$|[)"”!?.]|\p{Extended_Pictographic})/u.test(text)) return false;
   const words = text.split(" ").filter((word) => /\p{L}/u.test(word));
   return words.length >= MIN_QUESTION_WORDS;
 }

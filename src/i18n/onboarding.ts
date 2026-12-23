@@ -28,7 +28,8 @@ const az = {
     "Bot bu kanala yaza bilmədi. Bir az sonra yenidən cəhd et və ya birbaşa kanalda yaz.",
   about_title: "Rahat başlanğıc",
   about_daily_name: "💬 Günün sualı",
-  about_daily: "Hər gün bir sual. Bir cümləlik cavab da kifayətdir. Kanal: <#{channel}>.",
+  about_daily:
+    "Hər gün bir sual. Bir cümləlik cavab da kifayətdir. Kanal: <#{channel}>.",
   about_quests_name: "🎯 Gündəlik tapşırıqlar",
   about_quests:
     "Hər gün üç kiçik tapşırıq, məsələn, kiməsə cavab yazmaq. Baxmaq üçün: `/quests`",
@@ -70,7 +71,8 @@ const en: Record<keyof typeof az, string> = {
     "The bot couldn't write in this channel. Try again in a moment, or write in the channel directly.",
   about_title: "Easy ways to start",
   about_daily_name: "💬 Daily question",
-  about_daily: "One question a day. A one-sentence answer is plenty. Find it in <#{channel}>.",
+  about_daily:
+    "One question a day. A one-sentence answer is plenty. Find it in <#{channel}>.",
   about_quests_name: "🎯 Daily quests",
   about_quests:
     "Three small quests a day, such as replying to someone. See yours: `/quests`",

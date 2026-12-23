@@ -29,7 +29,8 @@ const az = {
     "Bu, 6 cavabının xülasəsidir. Şəxsiyyət testi və ya psixoloji qiymətləndirmə deyil.",
   share: "Kanalda paylaş",
   shared: "✅ Nəticə kanalda paylaşıldı.",
-  share_failed: "Bu kanala yaza bilmədim. Botun burada mesaj yazmaq icazəsi olmaya bilər.",
+  share_failed:
+    "Bu kanala yaza bilmədim. Botun burada mesaj yazmaq icazəsi olmaya bilər.",
   already_shared: "Bu nəticəni artıq paylaşmısan.",
   delete: "Nəticəni sil",
   deleted_title: "Nəticə silindi",
@@ -146,7 +147,8 @@ const en: Record<keyof typeof az, string> = {
     "This is a summary of your 6 answers. It is not a personality test or a psychological assessment.",
   share: "Share in channel",
   shared: "✅ Your result was shared in the channel.",
-  share_failed: "I could not post in this channel. The bot may not have permission to write here.",
+  share_failed:
+    "I could not post in this channel. The bot may not have permission to write here.",
   already_shared: "You already shared this result.",
   delete: "Delete my result",
   deleted_title: "Result deleted",

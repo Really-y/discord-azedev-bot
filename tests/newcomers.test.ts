@@ -5,10 +5,10 @@ import { runNewcomerAlerts } from "../src/cron/newcomerAlerts.js";
 import { guildMemberAddEvent } from "../src/events/guildMemberAdd.js";
 import { guildMemberRemoveEvent } from "../src/events/guildMemberRemove.js";
 import { db } from "../src/services/database.js";
+import { findMemberPost } from "../src/services/memberPosts.js";
 import { processMessage } from "../src/services/messageActivity.js";
 import {
   findWaitingNewcomers,
-  newcomerForMessage,
   noteFirstMessage,
   noteReplyTo,
   recordJoin,
@@ -211,8 +211,8 @@ describe("introduction", () => {
     expect(day.messages).toBe(1);
     const watch = (await watchOf(member.id))!;
     expect(watch.channelId).toBe(channel.id);
-    expect(await newcomerForMessage(watch.messageId)).toBe(member.id);
-    expect(await newcomerForMessage(fakeId())).toBeNull();
+    expect(await findMemberPost(watch.messageId)).toEqual({ discordId: member.id, kind: "intro" });
+    expect(await db.waitingMessage.count({ where: { messageId: watch.messageId } })).toBe(1);
   });
 
   it("moves the watch from an earlier message without losing the reply", async () => {

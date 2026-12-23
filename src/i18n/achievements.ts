@@ -18,8 +18,8 @@ const azNames: Record<AchievementKey, string> = {
   coffee_lover: "Qəhvə həvəskarı",
   quest_10: "Hədəfə doğru",
   quest_100: "Nişançı",
-  month_streak: "Dörd həftə ardıcıl",
-  season_streak: "On iki həftə ardıcıl",
+  month_streak: "Ardıcıl dörd həftə",
+  season_streak: "Ardıcıl on iki həftə",
   level_5: "5-ci səviyyə",
   level_10: "10-cu səviyyə",
 };

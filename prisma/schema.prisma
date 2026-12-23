@@ -45,12 +45,13 @@ model User {
   lastReminderAt DateTime?
   reminderCount  Int       @default(0)
 
-  activity      DailyActivity[]
-  quests        UserQuest[]
-  achievements  UserAchievement[]
-  newcomer      NewcomerWatch?
-  openQuestions OpenQuestion[]
-  purchases     Purchase[]
+  activity        DailyActivity[]
+  quests          UserQuest[]
+  achievements    UserAchievement[]
+  newcomer        NewcomerWatch?
+  memberPosts     MemberPost[]
+  waitingMessages WaitingMessage[]
+  purchases       Purchase[]
 
   @@index([azcPoints])
   @@index([lastActive])
@@ -88,8 +89,6 @@ model DailyParticipation {
   question   DailyQuestion @relation(fields: [questionId], references: [id])
   response   String
   createdAt  DateTime      @default(now())
-  /// First human reply to an answer the bot posted for the member.
-  repliedAt  DateTime?
 
   @@unique([userId, questionId])
 }
@@ -208,9 +207,21 @@ model NewcomerWatch {
   @@index([messageId])
 }
 
-/// A question nobody has answered yet, so that /quests can point to it. Holds no
-/// text, and is deleted once someone answers or after a week.
-model OpenQuestion {
+/// Something the bot posted for a member: an introduction or a daily answer.
+/// Discord tells the bot about replies to it, so the member has to be looked up.
+model MemberPost {
+  messageId String    @id
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  createdAt DateTime  @default(now())
+  repliedAt DateTime?
+}
+
+/// A question, or a newcomer's first message, that nobody has answered yet, so
+/// that /quests can point to it. Holds no text, and is deleted once someone
+/// writes in the channel or after a week.
+model WaitingMessage {
   messageId String   @id
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)

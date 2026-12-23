@@ -1,6 +1,12 @@
 import { Events } from "discord.js";
 import type { Collection, Message, PartialMessage } from "discord.js";
-import { forgetMessages } from "../services/openQuestions.js";
+import { forgetFirstMessages } from "../services/newcomers.js";
+import { forgetWaiting } from "../services/waitingMessages.js";
+
+async function forgetMessages(messageIds: string[]): Promise<void> {
+  await forgetWaiting(messageIds);
+  await forgetFirstMessages(messageIds);
+}
 
 export const messageDeleteEvent = {
   name: Events.MessageDelete,

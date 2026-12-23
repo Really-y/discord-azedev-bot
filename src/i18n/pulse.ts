@@ -20,7 +20,8 @@ const az = {
   average: "Orta bal: **{average}** / 5 · cavab sayı: {votes}",
   compare_up: "Bu sual əvvəl veriləndə orta {average} idi, indi yüksəkdir.",
   compare_down: "Bu sual əvvəl veriləndə orta {average} idi, indi aşağıdır.",
-  compare_same: "Bu sual əvvəl veriləndə orta {average} idi, demək olar ki, dəyişməyib.",
+  compare_same:
+    "Bu sual əvvəl veriləndə orta {average} idi, demək olar ki, dəyişməyib.",
 
   name_belonging: "aidiyyət",
   name_competence: "bacarıq",
@@ -42,7 +43,8 @@ const az = {
     "Söhbət üçün: hansı mövzuda kiməsə kömək edə bilərsən, amma hələ heç kim soruşmayıb?",
   follow_autonomy:
     "Söhbət üçün: burada nəyi başqa cür, öz bildiyin kimi etmək istərdin?",
-  follow_energy: "Söhbət üçün: buradakı hansı söhbət sənə həvəs verir, hansı yorur?",
+  follow_energy:
+    "Söhbət üçün: buradakı hansı söhbət sənə həvəs verir, hansı yorur?",
   follow_safety:
     "Söhbət üçün: hansı sualı yazıb sonra silmisən? İndi paylaşa bilərsən.",
   follow_usefulness:
@@ -67,9 +69,12 @@ const en: Record<keyof typeof az, string> = {
     "**{statement}**\n\nThanks to everyone who answered. There were fewer than 5 answers, so no result is shown, to keep everyone's answer private.",
   result_title: "📊 Result: {dimension}",
   average: "Average: **{average}** / 5 · answers: {votes}",
-  compare_up: "Last time this question averaged {average}, so it is higher now.",
-  compare_down: "Last time this question averaged {average}, so it is lower now.",
-  compare_same: "Last time this question averaged {average}, so it has hardly changed.",
+  compare_up:
+    "Last time this question averaged {average}, so it is higher now.",
+  compare_down:
+    "Last time this question averaged {average}, so it is lower now.",
+  compare_same:
+    "Last time this question averaged {average}, so it has hardly changed.",
 
   name_belonging: "belonging",
   name_competence: "competence",
@@ -81,15 +86,19 @@ const en: Record<keyof typeof az, string> = {
   statement_belonging: "I consider myself part of this community.",
   statement_competence: "What I know is useful to someone here.",
   statement_autonomy: "I choose for myself what I join here and when.",
-  statement_energy: "After spending time here I go back to my own work with energy.",
-  statement_safety: "I can ask even a simple-looking question here without hesitating.",
-  statement_usefulness: "In the last month I learned something here that helps my work.",
+  statement_energy:
+    "After spending time here I go back to my own work with energy.",
+  statement_safety:
+    "I can ask even a simple-looking question here without hesitating.",
+  statement_usefulness:
+    "In the last month I learned something here that helps my work.",
 
   follow_belonging:
     "To discuss: when did you first feel you fit in here, or what gets in the way?",
   follow_competence:
     "To discuss: what could you help someone with that nobody has asked about yet?",
-  follow_autonomy: "To discuss: what would you like to do differently here, your own way?",
+  follow_autonomy:
+    "To discuss: what would you like to do differently here, your own way?",
   follow_energy:
     "To discuss: which conversations here give you energy, and which ones drain it?",
   follow_safety:

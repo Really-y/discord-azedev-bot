@@ -143,7 +143,11 @@ async function trackLocked(input: TrackInput): Promise<ProgressEvent[]> {
         ? (STREAK_MILESTONE_POINTS[streak.milestone] ?? 0)
         : 0;
       if (bonus > 0) {
-        await awardPoints(discordId, bonus, `Streak: ${streak.milestone} weeks`);
+        await awardPoints(
+          discordId,
+          bonus,
+          `Streak: ${streak.milestone} weeks`,
+        );
         points += bonus;
       }
       events.push({
@@ -201,7 +205,10 @@ async function trackLocked(input: TrackInput): Promise<ProgressEvent[]> {
   return events;
 }
 
-type QuestMember = Pick<User, "id" | "discordId" | "motivationType" | "joinedAt">;
+type QuestMember = Pick<
+  User,
+  "id" | "discordId" | "motivationType" | "joinedAt"
+>;
 
 async function ensureQuests(user: QuestMember, day: string) {
   const { id: userId, discordId, motivationType } = user;

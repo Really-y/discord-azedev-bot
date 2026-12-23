@@ -23,7 +23,8 @@ const az = {
   topic_leaderboard: "Həftənin yekunu və liderlər",
   topic_welcome: "Yeni üzvləri burada salamlayırıq",
   topic_community: "Həftənin birgə hədəfi və qısa anonim sorğu",
-  topic_admin_report: "İcmanın ümumi vəziyyəti haqqında hesabatlar (yalnız adminlər)",
+  topic_admin_report:
+    "İcmanın ümumi vəziyyəti haqqında hesabatlar (yalnız adminlər)",
 
   view_title: "Bot tənzimləmələri",
   view_channels: "Kanallar",
@@ -72,7 +73,8 @@ const az = {
   setup_off: "⏸️ {label}: söndürülüb, açmaq üçün `/ayar channel`",
   setup_no_channels: "❌ {label}: botun **Manage Channels** icazəsi yoxdur",
   setup_no_roles: "❌ {label}: botun **Manage Roles** icazəsi yoxdur",
-  setup_failed: "❌ {label}: alınmadı. Botun icazələrini yoxla və yenidən cəhd et",
+  setup_failed:
+    "❌ {label}: alınmadı. Botun icazələrini yoxla və yenidən cəhd et",
   setup_private_note:
     "Admin hesabatı kanalını yalnız administratorlar və bot görür. Başqalarına girişi kanalın öz tənzimləmələrindən verə bilərsən.",
 
@@ -84,14 +86,16 @@ const az = {
   admins_added: "{user} artıq bot adminidir.",
   admins_removed: "{user} artıq bot admini deyil.",
   admins_not_listed: "{user} admin siyahısında deyil.",
-  admins_env: "{user} `.env` faylında göstərilib və yalnız oradan silinə bilər.",
+  admins_env:
+    "{user} `.env` faylında göstərilib və yalnız oradan silinə bilər.",
   admins_failed_title: "Dəyişiklik edilmədi",
 
   notify_too_long_title: "Mətn çox uzundur",
   notify_too_long:
     "Mətn {length} simvoldur, ən çoxu {max} ola bilər. Qısalt və yenidən göndər.",
   notify_channel_title: "Kanal uyğun deyil",
-  notify_channel: "Bu kanala mesaj göndərmək mümkün deyil. Başqa mətn kanalı seç.",
+  notify_channel:
+    "Bu kanala mesaj göndərmək mümkün deyil. Başqa mətn kanalı seç.",
   notify_preview_title: "Ön baxış",
   notify_preview:
     "Yuxarıdakı mesaj {channel} kanalına göndəriləcək və **@everyone** ilə hamıya bildiriş gedəcək.\nTəsdiqləmək üçün 15 dəqiqən var.",
@@ -201,9 +205,11 @@ const en: Record<keyof typeof az, string> = {
   setup_linked: "🔗 {label}: using the existing {target}",
   setup_created: "🆕 {label}: created {target}",
   setup_off: "⏸️ {label}: turned off, use `/ayar channel` to turn it on",
-  setup_no_channels: "❌ {label}: the bot lacks the **Manage Channels** permission",
+  setup_no_channels:
+    "❌ {label}: the bot lacks the **Manage Channels** permission",
   setup_no_roles: "❌ {label}: the bot lacks the **Manage Roles** permission",
-  setup_failed: "❌ {label}: didn't work. Check the bot's permissions and try again",
+  setup_failed:
+    "❌ {label}: didn't work. Check the bot's permissions and try again",
   setup_private_note:
     "Only administrators and the bot can see the admin report channel. Give others access in the channel's own settings.",
 
@@ -222,7 +228,8 @@ const en: Record<keyof typeof az, string> = {
   notify_too_long:
     "The text has {length} characters; the limit is {max}. Shorten it and try again.",
   notify_channel_title: "This channel doesn't work",
-  notify_channel: "Messages can't be sent to this channel. Pick another text channel.",
+  notify_channel:
+    "Messages can't be sent to this channel. Pick another text channel.",
   notify_preview_title: "Preview",
   notify_preview:
     "The message above will be posted in {channel} and will notify everyone through **@everyone**.\nYou have 15 minutes to confirm.",

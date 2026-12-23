@@ -82,11 +82,11 @@ async function openAnswerModal(
 }
 
 /** The bot must not write what the member could not write themselves. */
-function postRefusal(
+async function postRefusal(
   interaction: ModalSubmitInteraction,
   question: DailyQuestion,
-): "refused_old" | "refused_muted" | "refused_limit" | null {
-  if (!isOpen(question)) return "refused_old";
+): Promise<"refused_old" | "refused_muted" | "refused_limit" | null> {
+  if (!(await isOpen(question))) return "refused_old";
   const canWrite = interaction.memberPermissions?.any([
     PermissionFlagsBits.SendMessages,
     PermissionFlagsBits.SendMessagesInThreads,
@@ -126,7 +126,7 @@ async function submitAnswer(
     return;
   }
 
-  const refusal = postRefusal(interaction, question);
+  const refusal = await postRefusal(interaction, question);
   if (refusal) {
     await interaction.editReply({
       embeds: [

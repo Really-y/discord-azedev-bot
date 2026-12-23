@@ -14,9 +14,8 @@ const az = {
     "**Bağlıdır.** Qoşulsan, cümə günləri 15-20 dəqiqəlik söhbət üçün sənə təsadüfi həmsöhbət seçiləcək. Cütlər kanalda elan olunur.",
   celebrate_name: "🎉 Açıq təbriklər",
   celebrate_on:
-    "**Açıqdır.** Yeni rol qazananda və ya kömək etdiyinə görə nailiyyət alanda kanalda qısa təbrik yazılır.",
-  celebrate_off:
-    "**Bağlıdır.** Uğurların haqqında kanalda heç nə yazılmır.",
+    "**Açıqdır.** Yeni rol qazananda və ya kömək etdiyinə görə nailiyyət qazananda kanalda qısa təbrik yazılır.",
+  celebrate_off: "**Bağlıdır.** Uğurların haqqında kanalda heç nə yazılmır.",
   insights_name: "🧭 Fəaliyyət icmalı",
   insights_on: "**Razılıq vermisən.** İcmalı yalnız sən görürsən.",
   dm_enable: "Xatırlatmanı aç",

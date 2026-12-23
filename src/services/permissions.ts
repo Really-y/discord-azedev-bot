@@ -4,7 +4,9 @@ import { getAdminUserIds } from "./settings.js";
 import { opensPrivateChannels } from "./setup.js";
 
 /** Bot admins from .env or /ayar, plus anyone with Administrator. */
-export async function isBotAdmin(interaction: BaseInteraction): Promise<boolean> {
+export async function isBotAdmin(
+  interaction: BaseInteraction,
+): Promise<boolean> {
   if (interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
     return true;
   }

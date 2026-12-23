@@ -4,10 +4,10 @@ import type { Lang } from "./translate.js";
 const az = {
   announce_title: "☕ Bu həftənin qəhvə cütləri",
   announce_body:
-    "Cütlər 15-20 dəqiqə vaxt ayırıb tanış olur: yazışma, səsli söhbət və ya canlı görüş, hansı rahatdırsa.\n\nSən də istəyirsənsə, “Qoşul” düyməsini bas: gələn cümədən cütlərə daxil edilirsən.",
+    "Cütlər 15-20 dəqiqə vaxt ayırıb tanış olur: yazışma, səsli söhbət və ya canlı görüş, hansı rahatdırsa.\n\nSən də istəyirsənsə, “Qoşul” düyməsini bas: gələn cümədən sən də cütlərə qatılırsan.",
   invite_title: "☕ Hər cümə bir üzvlə tanışlıq",
   invite_body:
-    "Coffee Roulette hər cümə iştirakçılardan təsadüfi cütlər seçir. Hər cütə şəxsi mövzu açılır və söhbətə başlamaq üçün 3 sual verilir. 15-20 dəqiqə kifayətdir: yazışma, zəng və ya canlı görüş.\n\nYalnız özü qoşulanlar seçilir. Cütlər bu kanalda elan olunur, istədiyin vaxt çıxa bilərsən.",
+    "Coffee Roulette hər cümə iştirakçılardan təsadüfi cütlər seçir. Hər cüt üçün ayrıca gizli mövzu (thread) açılır və söhbətə başlamaq üçün 3 sual verilir. 15-20 dəqiqə kifayətdir: yazışma, zəng və ya canlı görüş.\n\nYalnız özü qoşulanlar seçilir. Cütlər bu kanalda elan olunur, istədiyin vaxt çıxa bilərsən.",
   sitting_out:
     "{user}, bu həftə iştirakçıların sayı tək oldu, ona görə sənə həmsöhbət düşmədi. Gələn dəfə birinci növbə sənindir.",
   button_done: "Görüşdük",

@@ -26,8 +26,8 @@ import {
   rerollQuest,
 } from "../services/progress.js";
 import type { QuestView } from "../services/progress.js";
-import { findWaitingMessages } from "../services/openQuestions.js";
 import { getLang } from "../services/settings.js";
+import { findWaiting } from "../services/waitingMessages.js";
 import type { ComponentHandler } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { messageUrl } from "../utils/text.js";
@@ -65,7 +65,7 @@ async function waitingLines(
   lang: Lang,
 ): Promise<string[]> {
   if (!interaction.inCachedGuild()) return [];
-  const waiting = await findWaitingMessages(interaction.member);
+  const waiting = await findWaiting(interaction.member);
   if (waiting.length === 0) return [];
   const links = waiting.map(({ channelId, messageId, createdAt }) =>
     tQuestsUi(lang, "waiting_line", {

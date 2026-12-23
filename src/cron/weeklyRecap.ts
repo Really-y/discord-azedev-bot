@@ -18,10 +18,7 @@ const GOAL_IN_SIGHT = 0.7;
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
-function podium(
-  entries: RankedScore[],
-  lang: Lang,
-): string {
+function podium(entries: RankedScore[], lang: Lang): string {
   return entries
     .map(({ discordId, rank, score }) => {
       const value = tLeaderboard(lang, "score_helpers", { score });

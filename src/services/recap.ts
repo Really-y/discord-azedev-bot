@@ -94,8 +94,9 @@ export async function getWeekRecap(
     favouriteQuestion(guildId, from, today),
   ]);
 
+  const named = current.filter(({ celebrate }) => celebrate);
   const helpers = rankScores(
-    current.map(({ discordId, counts }) => ({
+    named.map(({ discordId, counts }) => ({
       discordId,
       score: helperScore(counts),
     })),
@@ -106,7 +107,7 @@ export async function getWeekRecap(
     question,
     helpers,
     improved: mostImproved(
-      current.map(({ discordId, xp }) => ({ discordId, score: xp })),
+      named.map(({ discordId, xp }) => ({ discordId, score: xp })),
       new Map(previous.map(({ discordId, xp }) => [discordId, xp])),
       new Set(helpers.map(({ discordId }) => discordId)),
     ),

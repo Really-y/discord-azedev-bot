@@ -68,20 +68,27 @@ CREATE TABLE "CommunityGoal" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- AlterTable
-ALTER TABLE "DailyParticipation" ADD COLUMN "repliedAt" DATETIME;
+-- CreateTable
+CREATE TABLE "MemberPost" (
+    "messageId" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "repliedAt" DATETIME,
+    CONSTRAINT "MemberPost_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
 
 -- CreateTable
-CREATE TABLE "OpenQuestion" (
+CREATE TABLE "WaitingMessage" (
     "messageId" TEXT NOT NULL PRIMARY KEY,
     "userId" TEXT NOT NULL,
     "channelId" TEXT NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "OpenQuestion_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "WaitingMessage_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateIndex
-CREATE INDEX "OpenQuestion_channelId_idx" ON "OpenQuestion"("channelId");
+CREATE INDEX "WaitingMessage_channelId_idx" ON "WaitingMessage"("channelId");
 
 -- CreateTable
 CREATE TABLE "NewcomerWatch" (
@@ -227,11 +234,6 @@ CREATE INDEX "Purchase_userId_createdAt_idx" ON "Purchase"("userId", "createdAt"
 -- A pair without a thread ID counts as not announced yet, so this week's pairs
 -- would be announced and paid a second time.
 UPDATE "CoffeePair" SET "threadId" = 'legacy';
-
--- Coffee Roulette is opt-in from now on. Whoever took part before stays in.
-UPDATE "User" SET "coffeeOptIn" = true WHERE "id" IN (
-    SELECT "user1Id" FROM "CoffeePair" UNION SELECT "user2Id" FROM "CoffeePair"
-);
 
 -- Known members have written before; their next message is not their first.
 UPDATE "User" SET "firstMessageAt" = "createdAt" WHERE "lastActive" IS NOT NULL;

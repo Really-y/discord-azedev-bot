@@ -19,8 +19,12 @@ const FIRST_TARGETS: Record<GoalMetric, number> = {
   newcomerReplies: 3,
 };
 
-/** Below this a goal is met by one or two people. */
-const LOWEST_TARGET = 3;
+/** Below this one person meets the goal in a few minutes. */
+const LOWEST_TARGETS: Record<GoalMetric, number> = {
+  replies: 5,
+  dailyAnswers: 5,
+  newcomerReplies: 3,
+};
 
 /** Part of a normal week. Reaching it most weeks is what makes it shared. */
 const SHARE_OF_NORMAL = 0.9;
@@ -58,7 +62,15 @@ function median(values: readonly number[]): number {
 
 function roundDownNicely(value: number): number {
   const step =
-    value < 10 ? 1 : value <= 50 ? 5 : value <= 200 ? 10 : value <= 1000 ? 50 : 100;
+    value < 10
+      ? 1
+      : value <= 50
+        ? 5
+        : value <= 200
+          ? 10
+          : value <= 1000
+            ? 50
+            : 100;
   return Math.floor(value / step) * step;
 }
 
@@ -75,7 +87,7 @@ export function goalTarget(
   if (recentWeeks.length === 0) return FIRST_TARGETS[metric];
   // Rounded first, so that floating point cannot take a whole step away.
   const target = Math.round(median(recentWeeks) * SHARE_OF_NORMAL * 100) / 100;
-  return Math.max(LOWEST_TARGET, roundDownNicely(target));
+  return Math.max(LOWEST_TARGETS[metric], roundDownNicely(target));
 }
 
 /** From Monday morning to Thursday: later there is too little week left. */

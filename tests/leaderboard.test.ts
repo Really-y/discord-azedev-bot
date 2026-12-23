@@ -199,6 +199,11 @@ describe("weekly recap", () => {
     const text = JSON.stringify(channel.sent[0].embeds);
     for (const part of ["🥇 <@c>", "<@up>", "**5 üzv**"]) expect(text).toContain(part);
     expect(text).not.toMatch(/\{\w+\}/);
+    // Whoever turned announcements off is counted, but not named.
+    await db.user.updateMany({ where: { discordId: { in: ["c", "up"] } }, data: { levelUpNotices: false } });
+    const discreet = await getWeekRecap("1", "2026-07-12");
+    expect(discreet.active).toBe(5);
+    expect(JSON.stringify(recapEmbed(discreet, "az"))).not.toMatch(/<@(c|up)>/);
   });
 
   it("links the question that most members answered, and hides a goal out of reach", async () => {

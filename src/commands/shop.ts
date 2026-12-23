@@ -23,7 +23,10 @@ import {
 const MAX_NAME_LENGTH = 50;
 const MAX_PRICE = 1_000_000;
 
-function addProblemText(problem: AddItemProblem | "private", lang: Lang): string {
+function addProblemText(
+  problem: AddItemProblem | "private",
+  lang: Lang,
+): string {
   switch (problem) {
     case "name":
       return tShop(lang, "add_name");

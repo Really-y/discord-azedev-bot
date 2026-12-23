@@ -62,13 +62,16 @@ async function announceResult(
     const channel = await sendableChannel(client, channelId);
     if (!channel) return;
     if (messageId) {
-      const question = await channel.messages.fetch(messageId).catch(() => null);
+      const question = await channel.messages
+        .fetch(messageId)
+        .catch(() => null);
       await question?.edit({
         embeds: [closedEmbed(lang, pulse)],
         components: [],
       });
     }
-    if (result) await channel.send({ embeds: [resultEmbed(lang, pulse, result)] });
+    if (result)
+      await channel.send({ embeds: [resultEmbed(lang, pulse, result)] });
   } catch (error) {
     logger.warn("pulse: could not post the result", {
       error: error instanceof Error ? error.message : String(error),

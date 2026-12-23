@@ -112,20 +112,23 @@ export function takeWelcomeSlot(): boolean {
   return true;
 }
 
-/** Starts watching for a reply when this is a newcomer's first message. */
+/**
+ * Starts watching for a reply when this is a newcomer's first message. Returns
+ * whether it is.
+ */
 export async function noteFirstMessage(input: {
   discordId: string;
   username: string;
   joinedAt: Date | null;
   channelId: string;
   messageId: string;
-}): Promise<void> {
+}): Promise<boolean> {
   const { discordId, username, channelId, messageId } = input;
-  if (spoken.has(discordId)) return;
+  if (spoken.has(discordId)) return false;
 
-  await withMemberLock(discordId, async () => {
+  return withMemberLock(discordId, async () => {
     const before = await db.user.findUnique({ where: { discordId } });
-    if (before?.trackingOptOut) return;
+    if (before?.trackingOptOut) return false;
     const joinedAt = input.joinedAt ?? before?.joinedAt ?? null;
     const present = { joinedAt, leftAt: null };
     const user = await db.user.upsert({
@@ -138,7 +141,11 @@ export async function noteFirstMessage(input: {
       where: { discordId, firstMessageAt: null },
       data: { firstMessageAt: now },
     });
-    if (claimed.count === 1 && joinedAt && isNewcomer(joinedAt.getTime())) {
+    const isFirst =
+      claimed.count === 1 &&
+      joinedAt !== null &&
+      isNewcomer(joinedAt.getTime());
+    if (isFirst) {
       await db.newcomerWatch.upsert({
         where: { userId: user.id },
         update: {},
@@ -146,7 +153,29 @@ export async function noteFirstMessage(input: {
       });
     }
     spoken.add(discordId);
+    return isFirst;
   });
+}
+
+/**
+ * Forgets deleted first messages. Their authors get another chance: whatever
+ * they write next is watched instead.
+ */
+export async function forgetFirstMessages(messageIds: string[]): Promise<void> {
+  const watches = await db.newcomerWatch.findMany({
+    where: { messageId: { in: messageIds }, repliedAt: null },
+    select: { userId: true, user: { select: { discordId: true } } },
+  });
+  for (const { userId, user } of watches) {
+    await withMemberLock(user.discordId, async () => {
+      await db.newcomerWatch.deleteMany({ where: { userId } });
+      await db.user.updateMany({
+        where: { id: userId },
+        data: { firstMessageAt: null },
+      });
+      forgetNewcomer(user.discordId);
+    });
+  }
 }
 
 /**
@@ -170,35 +199,19 @@ export async function noteReplyTo(targetId: string): Promise<boolean> {
   return true;
 }
 
-/** True for exactly one caller: the one with the first reply. */
 async function markReplied(
   where: { user: { discordId: string } } | { userId: string },
   repliedAt: Date,
-): Promise<boolean> {
-  const { count } = await db.newcomerWatch.updateMany({
+): Promise<void> {
+  await db.newcomerWatch.updateMany({
     where: { ...where, repliedAt: null },
     data: { repliedAt },
   });
-  return count === 1;
 }
 
-/** Records any human reply to a member. True when it is the first one. */
-export function claimFirstReply(discordId: string): Promise<boolean> {
-  return markReplied({ user: { discordId } }, new Date());
-}
-
-/**
- * The member whose watched message this is, or null. Introductions are posted
- * by the bot, so a reply to one has to be traced back to the newcomer.
- */
-export async function newcomerForMessage(
-  messageId: string,
-): Promise<string | null> {
-  const watch = await db.newcomerWatch.findFirst({
-    where: { messageId },
-    select: { user: { select: { discordId: true } } },
-  });
-  return watch?.user.discordId ?? null;
+/** Records any human reply to a member who is being watched. */
+export async function recordReply(discordId: string): Promise<void> {
+  await markReplied({ user: { discordId } }, new Date());
 }
 
 export type IntroStatus = "available" | "already_posted" | "opted_out";

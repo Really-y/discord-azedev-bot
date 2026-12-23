@@ -41,8 +41,10 @@ const az = {
   recap_newcomers: "👋 İlk mesajını yazan yeni üzv: **{count}**",
   recap_goal: "🎯 Həftənin birgə hədəfi",
   recap_goal_done: "Hədəfə çatdıq: **{total}/{target}** ✅",
-  recap_goal_open: "`{bar}` **{total}/{target}**. Hədəf gecə 00:00-a qədər açıqdır.",
-  recap_footer: "Sabah yeni həftədir: həftəlik siyahı hamı üçün sıfırdan başlayır",
+  recap_goal_open:
+    "`{bar}` **{total}/{target}**. Hədəf gecə 00:00-a qədər açıqdır.",
+  recap_footer:
+    "Sabah yeni həftədir: həftəlik siyahı hamı üçün sıfırdan başlayır",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -54,7 +56,8 @@ const en: Record<keyof typeof az, string> = {
   score_points: "{score} AzC",
   score_helpers: "helper score {score}",
   score_streak: "{score} wk",
-  empty_week: "A new week starts from zero for everyone. First place is still open.",
+  empty_week:
+    "A new week starts from zero for everyone. First place is still open.",
   empty_all: "The board is still empty. You could be the first.",
   you: "{user}, your place: **#{rank}** ({score}).",
   you_gap: "Needed to move up one place: {gap}.",
@@ -85,8 +88,10 @@ const en: Record<keyof typeof az, string> = {
   recap_newcomers: "👋 New members who wrote their first message: **{count}**",
   recap_goal: "🎯 This week's shared goal",
   recap_goal_done: "We reached it: **{total}/{target}** ✅",
-  recap_goal_open: "`{bar}` **{total}/{target}**. The goal is open until midnight (00:00).",
-  recap_footer: "A new week starts tomorrow, and the weekly board starts from zero for everyone",
+  recap_goal_open:
+    "`{bar}` **{total}/{target}**. The goal is open until midnight (00:00).",
+  recap_footer:
+    "A new week starts tomorrow, and the weekly board starts from zero for everyone",
 };
 
 export const tLeaderboard = createTranslator({ az, en });

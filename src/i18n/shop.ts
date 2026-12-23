@@ -3,7 +3,8 @@ import { createTranslator } from "./translate.js";
 const az = {
   title: "🛍️ Mağaza",
   balance: "Balansın: **{balance} AzC**",
-  empty: "Mağazada hələ rol yoxdur. Yeni rol əlavə olunana qədər xalların yığılır.",
+  empty:
+    "Mağazada hələ rol yoxdur. Rol əlavə olunana qədər xalların itmir, yığılır.",
   line: "**{name}** · {price} AzC",
   role_body: "{role} rolu",
   blocked_already_owned: "Səndə artıq var",
@@ -30,8 +31,7 @@ const az = {
   added_title: "Məhsul əlavə olundu",
   added_body: "**{name}** · {price} AzC · {role}",
   removed_title: "Məhsul satışdan çıxarıldı",
-  removed_body:
-    "**{name}** artıq satılmır. Onu əvvəl alanlarda rol qalır.",
+  removed_body: "**{name}** artıq satılmır. Onu əvvəl alanlarda rol qalır.",
   not_added_title: "Məhsul əlavə olunmadı",
   not_removed_title: "Məhsul tapılmadı",
   add_name: "Ad boş ola bilməz.",
@@ -42,7 +42,8 @@ const az = {
 const en: Record<keyof typeof az, string> = {
   title: "🛍️ Shop",
   balance: "Your balance: **{balance} AzC**",
-  empty: "There are no roles in the shop yet. Your points stay until there are.",
+  empty:
+    "There are no roles in the shop yet. Your points stay until there are.",
   line: "**{name}** · {price} AzC",
   role_body: "The {role} role",
   blocked_already_owned: "You already have it",
@@ -65,11 +66,13 @@ const en: Record<keyof typeof az, string> = {
     "You need {missing} more AzC for this. You can earn it with quests: `/quests`.",
   refused_opted_out:
     "You turned activity recording off, so the shop is closed. To join in again: `/mydata resume`.",
-  refused_failed: "The role could not be given, so you got all your points back.",
+  refused_failed:
+    "The role could not be given, so you got all your points back.",
   added_title: "Item added",
   added_body: "**{name}** · {price} AzC · {role}",
   removed_title: "Item removed",
-  removed_body: "**{name}** is no longer sold. Members who bought it keep the role.",
+  removed_body:
+    "**{name}** is no longer sold. Members who bought it keep the role.",
   not_added_title: "Item not added",
   not_removed_title: "Item not found",
   add_name: "The name can't be empty.",

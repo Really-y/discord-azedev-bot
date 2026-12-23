@@ -141,6 +141,14 @@ describe("a question nobody answered", () => {
     expect((await postDailyQuestion(env.client)).status).toBe("posted");
   });
 
+  it("counts answers that came before today's was due", async () => {
+    const env = await posted();
+    vi.setSystemTime(new Date("2026-07-09T05:00:00Z"));
+    await submit(env, env.question.id, newId(), "Səhər yazılan cavab").run();
+    next(1);
+    expect((await postDailyQuestion(env.client)).status).toBe("posted");
+  });
+
   it("does not hold back the next one when it was answered, or when an admin asks", async () => {
     const env = await posted();
     next(1);
@@ -322,6 +330,10 @@ describe("answering", () => {
     await submit(env, env.question.id, late, "Bir az gec cavab").run();
     expect(await balance(late)).toHaveLength(1);
     vi.setSystemTime(Date.now() + DAY);
+    const night = newId();
+    await submit(env, env.question.id, night, "Yenisi hələ yoxdur").run();
+    expect(await balance(night)).toHaveLength(1);
+    await postDailyQuestion(env.client);
     const tooLate = newId();
     const { interaction, run } = submit(env, env.question.id, tooLate, "Çox gec cavab");
     await run();

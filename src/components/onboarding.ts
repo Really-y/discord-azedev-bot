@@ -15,6 +15,7 @@ import type {
 import { tOnboarding } from "../i18n/onboarding.js";
 import type { Lang } from "../i18n/translate.js";
 import { applyLevelRoles, progressLines } from "../services/celebrations.js";
+import { noteMemberPost } from "../services/memberPosts.js";
 import {
   claimIntro,
   introStatus,
@@ -25,6 +26,7 @@ import type { IntroStatus } from "../services/newcomers.js";
 import { track } from "../services/progress.js";
 import { joinButton } from "../services/roulette.js";
 import { getChannelIds, getLang } from "../services/settings.js";
+import { addWaiting } from "../services/waitingMessages.js";
 import type { ComponentHandler } from "../types/index.js";
 import { XP_VALUES } from "../utils/constants.js";
 import { brandEmbed, infoEmbed, successEmbed } from "../utils/embedBuilder.js";
@@ -203,6 +205,8 @@ async function submitIntro(
     channelId: channel.id,
     messageId,
   });
+  await noteMemberPost(discordId, messageId, "intro");
+  await addWaiting(discordId, { channelId: channel.id, messageId });
   const events = await track({
     discordId,
     username,

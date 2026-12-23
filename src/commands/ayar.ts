@@ -132,7 +132,9 @@ async function turnOff(
   await setSetting(spec.key, TURNED_OFF);
   return successEmbed(
     tAdmin(lang, "channel_off_title"),
-    tAdmin(lang, "channel_off", { label: tAdmin(lang, `channel_${spec.type}`) }),
+    tAdmin(lang, "channel_off", {
+      label: tAdmin(lang, `channel_${spec.type}`),
+    }),
   );
 }
 

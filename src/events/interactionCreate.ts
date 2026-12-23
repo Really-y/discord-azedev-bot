@@ -74,7 +74,9 @@ async function handleComponent(
   await match.handler.execute(interaction, match.args);
 }
 
-async function replyWithError(interaction: RepliableInteraction): Promise<void> {
+async function replyWithError(
+  interaction: RepliableInteraction,
+): Promise<void> {
   const lang = await getLang();
   const payload = {
     embeds: [
