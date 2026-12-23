@@ -176,6 +176,7 @@ describe("introduction", () => {
     };
     // Features without a channel are not advertised.
     expect((await about()).last().embeds[0].fields).toHaveLength(2);
+    expect((await about()).last().components).toEqual([]);
     await setSetting(SETTING_KEYS.dailyQuestionChannelId, "11");
     await setSetting(SETTING_KEYS.coffeeRouletteChannelId, "22");
     for (const lang of ["az", "en"]) {
@@ -186,6 +187,7 @@ describe("introduction", () => {
       const shown = await about();
       expect(shown.last().ephemeral).toBe(true);
       expect(shown.last().embeds[0].fields).toHaveLength(4);
+      expect(JSON.stringify(shown.last().components)).toContain("coffee:join");
       expect(shown.text()).not.toMatch(/\{\w+\}/);
     }
   });

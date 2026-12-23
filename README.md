@@ -8,14 +8,14 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 
 | Nə | Necə işləyir | Nə vaxt |
 |---|---|---|
-| **Yeni üzvün qarşılanması** | Tək bir asan sual və “Özünü təqdim et” düyməsi. İlk mesajına 20 dəqiqə cavab verən olmasa, “Greeter” rolu xəbərdar edilir | Üzv qoşulanda |
-| **Günün sualı** | AI-nin yazdığı sual (AI işləməsə, hazır suallardan biri), cavablar üçün ayrıca mövzu (thread) | Hər gün 10:00 |
-| **Gündəlik tapşırıqlar** | 3 kiçik tapşırıq. Yeni üzvə asanları düşür, serverdə mümkün olmayan tapşırıq verilmir | Hər gün |
-| **Seriya** | Ardıcıl aktiv günlər. Buraxılan günü “qoruyucu” avtomatik bağlayır | Hər gün |
-| **Birgə hədəf** | Hamının birlikdə çatdığı hədəf, töhfə verən hər kəsə eyni mükafat | Bazar ertəsi 10:30 |
-| **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Bazar ertəsi 12:00 – cümə axşamı 12:00 |
-| **Coffee Roulette** | İki üzvə şəxsi mövzu və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir | Cümə 12:00 |
-| **Həftənin yekunu** | Əvvəlcə birlikdə görülən işlər, sonra kömək edənlər və ilk üçlük | Bazar 20:00 |
+| **Yeni üzvün qarşılanması** | Tək bir asan sual və “Özünü təqdim et” düyməsi. İlk mesajına 20 dəqiqə cavab verən olmasa, “Greeter” rolu xəbərdar edilir. Təqdimatına kimsə cavab yazanda yeni üzvə bildiriş gedir | Üzv qoşulanda |
+| **Günün sualı** | AI-nin yazdığı sual (AI işləməsə, hazır suallardan biri), cavablar üçün ayrıca mövzu (thread). Heç kim cavab yazmasa, sual daha bir gün açıq qalır | Hər gün 10:00 |
+| **Gündəlik tapşırıqlar** | 3 kiçik tapşırıq. Yeni üzvə asanları düşür, serverdə mümkün olmayan tapşırıq verilmir. `/quests` həm də cavab gözləyən real mesajların linkini göstərir | Hər gün |
+| **Seriya** | Ardıcıl aktiv həftələr. Həftədə bir gün yazmaq bəsdir, bir həftə buraxanda seriya itmir | Hər həftə |
+| **Birgə hədəf** | Adi həftədən bir az aşağı, yəni çatmaq mümkün olan hədəf; töhfə verən hər kəsə eyni mükafat | Bazar ertəsi 10:30 |
+| **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Çərşənbə axşamı 12:00 – cümə axşamı 12:00 |
+| **Coffee Roulette** | Yalnız özü qoşulanlar üçün: təsadüfi cütə şəxsi mövzu və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir. İştirakçı çatmasa, ən çoxu 4 həftədə bir dəfə qısa dəvət paylaşılır | Cümə 12:00 |
+| **Həftənin yekunu** | Birlikdə görülən işlər, kömək edənlər və ən çox cavab alan sual | Bazar 20:00 |
 | **İcmanın vəziyyəti** | Admin üçün ümumi rəqəmlər və “bu həftə nə etməli” tövsiyələri | Bazar ertəsi 09:00 və ya `/health` |
 
 Saatlar Bakı vaxtı ilədir. Bot həmin vaxt işləmirsə, həmin gün bir az gec paylaşır.
@@ -85,8 +85,10 @@ npm run build && npm start
 Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 
 - Bot artıq aktiv olmayanlara özbaşına şəxsi mesaj yazmır. Xatırlatmanı üzv `/preferences` ilə özü açır.
+- Coffee Roulette-ə hər kəs özü qoşulur: “Qoşul” düyməsi və ya `/preferences`. Əvvəl cütlərdə olmuş üzvlər siyahıda qalır və istədikləri vaxt çıxa bilər.
 - Coffee Roulette `@everyone` işlətmir və xalı yalnız hər iki üzv görüşü təsdiqləyəndən sonra verir.
 - Mesaja görə XP gündə 150 ilə məhdudlaşır, yəni çox yazmaq üstünlük vermir.
+- `/profile` və `/leaderboard` yalnız yazan üzvə görünür, istəsə “Kanalda paylaş” düyməsini basır. Kanalda yalnız yeni rol və kömək nailiyyətləri təbrik olunur.
 - `/daily` indi `/daily view` və `/daily trigger` əmrlərinə bölünüb.
 - “Active Member”, “Veteran” və “Elite” rollarını indi hər üzv qeyd (ping) edə bilir. Server ayarlarında bu üç rolda **Allow anyone to @mention this role** seçimini söndür. “Greeter” rolunda açıq qalsın.
 - Yeni kanallar (`welcome`, `community`, `admin-report`) yalnız `/ayar setup` yazandan sonra yaranır.
@@ -95,6 +97,7 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 
 - Mesajların mətni saxlanmır, loga yazılmır və AI-yə göndərilmir. AI-yə ad və ID də getmir.
 - Kimin kimə yazdığı saxlanmır, yalnız günlük saylar saxlanır.
+- Cavabsız qalan sualın mətni yox, yalnız linki qeyd olunur: cavab gələnə qədər, ən çoxu 7 gün.
 - Fərdi icmalı yalnız üzvün özü görür. Adminə 5 nəfərdən kiçik qruplar göstərilmir.
 - Həftəlik sorğu bağlananda səsləri üzvlərlə əlaqələndirən açar silinir.
 - `/mydata delete` hər şeyi silir və bot həmin üzvü bir daha qeyd etmir. Silinənlərin izi hər gecə 04:20-də baza faylından da təmizlənir. Öz ehtiyat nüsxələrini (backup) köhnələndə özün sil.

@@ -182,6 +182,37 @@ export function matchMembers(
   };
 }
 
+/**
+ * Two or three members run out of new faces at once. They are matched as usual,
+ * but only into a pair that has not met for `minWeeks`; if there is none, nobody
+ * is paired.
+ */
+export function matchFew(
+  members: readonly CoffeeMember[],
+  past: readonly PastPair[],
+  minWeeks: number,
+  random: () => number = Math.random,
+): CoffeeMatching {
+  const recent = new Set(
+    past
+      .filter(({ weeksAgo }) => weeksAgo < minWeeks)
+      .map(({ a, b }) => pairKey(a, b)),
+  );
+  const mayMeet = ([a, b]: readonly CoffeeMember[]) =>
+    !recent.has(pairKey(a.id, b.id));
+  const without = (out: CoffeeMember) =>
+    members.filter((member) => member !== out);
+
+  if (members.length === 2 && mayMeet(members)) {
+    return matchMembers(members, past, random);
+  }
+  const candidates =
+    members.length === 3 ? members.filter((out) => mayMeet(without(out))) : [];
+  if (candidates.length === 0) return { pairs: [], sittingOut: null };
+  const out = chooseSittingOut(shuffle(candidates, random), past);
+  return { ...matchMembers(without(out), past, random), sittingOut: out.id };
+}
+
 /** One question per level, so a conversation starts easy and gets more personal. */
 export function pickIcebreakers(
   levels: readonly (readonly string[])[],

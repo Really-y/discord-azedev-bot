@@ -174,7 +174,7 @@ CREATE TABLE "new_User" (
     "longestStreak" INTEGER NOT NULL DEFAULT 0,
     "lastStreakWeek" TEXT,
     "dmOptIn" BOOLEAN NOT NULL DEFAULT false,
-    "coffeeOptOut" BOOLEAN NOT NULL DEFAULT false,
+    "coffeeOptIn" BOOLEAN NOT NULL DEFAULT false,
     "levelUpNotices" BOOLEAN NOT NULL DEFAULT true,
     "trackingOptOut" BOOLEAN NOT NULL DEFAULT false,
     "insightsConsentAt" DATETIME,
@@ -227,6 +227,11 @@ CREATE INDEX "Purchase_userId_createdAt_idx" ON "Purchase"("userId", "createdAt"
 -- A pair without a thread ID counts as not announced yet, so this week's pairs
 -- would be announced and paid a second time.
 UPDATE "CoffeePair" SET "threadId" = 'legacy';
+
+-- Coffee Roulette is opt-in from now on. Whoever took part before stays in.
+UPDATE "User" SET "coffeeOptIn" = true WHERE "id" IN (
+    SELECT "user1Id" FROM "CoffeePair" UNION SELECT "user2Id" FROM "CoffeePair"
+);
 
 -- Known members have written before; their next message is not their first.
 UPDATE "User" SET "firstMessageAt" = "createdAt" WHERE "lastActive" IS NOT NULL;

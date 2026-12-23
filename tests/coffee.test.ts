@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coffeeComponents } from "../src/components/coffee.js";
-import { matchMembers, pickIcebreakers } from "../src/domain/coffeeMatching.js";
+import { runCoffeeRoulette } from "../src/cron/coffeeRoulette.js";
+import { matchFew, matchMembers, pickIcebreakers } from "../src/domain/coffeeMatching.js";
 import type { CoffeeMember, PastPair } from "../src/domain/coffeeMatching.js";
 import { ICEBREAKERS } from "../src/i18n/coffee.js";
 import { db } from "../src/services/database.js";
@@ -108,7 +109,7 @@ describe("matching", () => {
 let counter = 0;
 async function addUser(data: object = {}) {
   const discordId = `c${++counter}`;
-  return db.user.create({ data: { discordId, username: `name-${discordId}`, lastActive: new Date(), ...data } });
+  return db.user.create({ data: { discordId, username: `name-${discordId}`, lastActive: new Date(), coffeeOptIn: true, ...data } });
 }
 
 function setup(options: { threads?: boolean } = {}) {
@@ -145,6 +146,7 @@ const user = (discordId: string) => db.user.findUniqueOrThrow({ where: { discord
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: FRIDAY });
   await db.coffeePair.deleteMany();
+  await db.setting.deleteMany({ where: { key: { startsWith: "LAST_RUN:" } } });
   await db.user.updateMany({ data: { lastActive: null } });
   await setSetting(SETTING_KEYS.coffeeRouletteChannelId, "");
   await setSetting(SETTING_KEYS.language, "az");
@@ -157,7 +159,7 @@ describe("weekly round", () => {
   it("pairs only active members who want to take part", async () => {
     const ok = [await addUser(), await addUser()];
     await addUser({ lastActive: new Date(Date.now() - 15 * DAY) });
-    await addUser({ coffeeOptOut: true });
+    await addUser({ coffeeOptIn: false });
     await addUser({ trackingOptOut: true });
     await addUser({ leftAt: new Date() });
     await round();
@@ -167,15 +169,20 @@ describe("weekly round", () => {
     expect(pairs[0].week).toBe(WEEK);
   });
 
-  it("mentions only the pairs, never everyone, and gives each a private thread", async () => {
+  it("lists the pairs silently and notifies each in a private thread", async () => {
     const users = await Promise.all(Array.from({ length: 4 }, () => addUser()));
     const { channel, threads } = await round();
     expect(channel.sent).toHaveLength(1);
     const [message] = channel.sent;
     expect(message.content).not.toContain("@everyone");
     expect(message.content).not.toContain("name-");
-    expect(message.allowedMentions.users.sort()).toEqual(users.map((u) => u.discordId).sort());
+    for (const { discordId } of users) expect(message.content).toContain(`<@${discordId}>`);
+    expect(message.allowedMentions).toEqual({ parse: [] });
+    expect(JSON.stringify(message)).toContain("coffee:join");
+    expect(JSON.stringify(message)).toContain("coffee:leave");
     expect(threads).toHaveLength(2);
+    const notified = threads.flatMap((t: any) => t.sent[0].allowedMentions.users);
+    expect(notified.sort()).toEqual(users.map(({ discordId }) => discordId).sort());
     expect(threads[0].members.add).toHaveBeenCalledTimes(2);
     const text = JSON.stringify(threads[0].sent[0]);
     expect(text).toContain(`coffee:done:${WEEK}`);
@@ -215,17 +222,44 @@ describe("weekly round", () => {
     expect(await db.coffeePair.count()).toBe(1);
   });
 
-  it("falls back to the channel without thread permission, then recovers", async () => {
-    await Promise.all(Array.from({ length: 4 }, () => addUser()));
+  it("notifies in the channel, once, without thread permission", async () => {
+    const users = await Promise.all(Array.from({ length: 4 }, () => addUser()));
     const env = await round({ threads: false });
     expect(env.channel.sent).toHaveLength(2);
-    expect(env.channel.sent[1].embeds[0].description).toContain("**1.**");
-    await runCoffeeRound(env.client);
-    expect(env.channel.sent).toHaveLength(2);
+    const [list, notice] = env.channel.sent;
+    expect(list.allowedMentions).toEqual({ parse: [] });
+    expect(notice.allowedMentions.users.sort()).toEqual(users.map((u) => u.discordId).sort());
+    expect(notice.embeds[0].description).toContain("**1.**");
+    expect(JSON.stringify(notice)).toContain(`coffee:done:${WEEK}`);
+    // Threads now would notify the same people again.
     env.allowed.threads = true;
     await runCoffeeRound(env.client);
     expect(env.channel.sent).toHaveLength(2);
-    expect(env.threads).toHaveLength(2);
+    expect(env.threads).toHaveLength(0);
+  });
+
+  it("notifies in the channel only the pair whose thread failed", async () => {
+    await Promise.all(Array.from({ length: 4 }, () => addUser()));
+    const env = setup();
+    await setSetting(SETTING_KEYS.coffeeRouletteChannelId, env.channel.id);
+    env.channel.threads.create.mockRejectedValueOnce(new Error("Discord is down"));
+    await runCoffeeRound(env.client);
+    expect(env.threads).toHaveLength(1);
+    const added = env.threads[0].members.add.mock.calls.flat();
+    const pinged = env.channel.sent[1].allowedMentions.users;
+    expect(new Set([...added, ...pinged]).size).toBe(4);
+    expect(pinged).toHaveLength(2);
+  });
+
+  it("still notifies pairs that were listed before a crash", async () => {
+    await Promise.all(Array.from({ length: 2 }, () => addUser()));
+    await createPairs(WEEK);
+    const env = setup();
+    await db.coffeePair.updateMany({ data: { threadId: env.channel.id } });
+    await setSetting(SETTING_KEYS.coffeeRouletteChannelId, env.channel.id);
+    await runCoffeeRound(env.client);
+    expect(env.channel.sent).toHaveLength(0);
+    expect(env.threads[0].members.add).toHaveBeenCalledTimes(2);
   });
 
   it("splits long lists within Discord's limits", async () => {
@@ -234,16 +268,18 @@ describe("weekly round", () => {
         discordId: String(100000000000000000n + BigInt(i)),
         username: "x",
         lastActive: new Date(),
+        coffeeOptIn: true,
       })),
     });
-    const { channel } = await round();
-    expect(channel.sent).toHaveLength(3);
-    for (const message of channel.sent) expect(message.allowedMentions.users.length).toBeLessThanOrEqual(100);
-    expect(channel.sent.flatMap((m: any) => m.allowedMentions.users)).toHaveLength(130);
+    const { channel } = await round({ threads: false });
+    expect(channel.sent).toHaveLength(6);
+    const notices = channel.sent.slice(3);
+    for (const message of notices) expect(message.allowedMentions.users.length).toBeLessThanOrEqual(100);
+    expect(notices.flatMap((m: any) => m.allowedMentions.users)).toHaveLength(130);
     expect(channel.sent[2].content).toContain("birinci növbə sənindir");
   });
 
-  it("does nothing without a channel or without enough members", async () => {
+  it("does nothing without a channel, and pairs nobody alone", async () => {
     const env = setup();
     await addUser();
     await runCoffeeRound(env.client);
@@ -265,6 +301,81 @@ describe("weekly round", () => {
       await db.coffeePair.deleteMany({ where: { week: "2026-W29" } });
       expect((await createPairs("2026-W29")).sittingOut).not.toBe(sittingOut);
     }
+  });
+});
+
+describe("a small group", () => {
+  const nextFriday = async (weeks = 1) => {
+    vi.setSystemTime(Date.now() + weeks * 7 * DAY);
+    await db.user.updateMany({ where: { coffeeOptIn: true, lastActive: { not: null } }, data: { lastActive: new Date() } });
+  };
+  const invitations = (env: ReturnType<typeof setup>) =>
+    env.channel.sent.filter((m: any) => m.embeds[0]?.title.includes("Hər cümə"));
+
+  it("does not pair the same two people again for four weeks", async () => {
+    await addUser();
+    await addUser();
+    const env = await round();
+    const pairsAfter = [];
+    for (let week = 1; week <= 4; week++) {
+      await nextFriday();
+      await runCoffeeRound(env.client);
+      pairsAfter.push(await db.coffeePair.count());
+    }
+    expect(pairsAfter).toEqual([1, 1, 1, 2]);
+  });
+
+  it("finds the one pair of three that has not met", () => {
+    const three = [member("a"), member("b"), member("c")];
+    const past = [{ a: "a", b: "b", weeksAgo: 4 }, { a: "a", b: "c", weeksAgo: 3 }, { a: "b", b: "c", weeksAgo: 2 }];
+    for (let i = 0; i < 20; i++) {
+      const { pairs, sittingOut } = matchFew(three, past, 4, random);
+      expect([pairs.map(key), sittingOut]).toEqual([["a|b"], "c"]);
+    }
+    const all = past.map((pair) => ({ ...pair, weeksAgo: 1 }));
+    expect(matchFew(three, all, 4, random)).toEqual({ pairs: [], sittingOut: null });
+    expect(matchFew([{ ...three[0], waiting: true }, three[1], three[2]], [], 4, random).sittingOut).not.toBe("a");
+  });
+
+  it("posts one invitation, then stays silent for four weeks", async () => {
+    await addUser();
+    const env = await round();
+    await runCoffeeRound(env.client);
+    expect(env.channel.sent).toHaveLength(1);
+    expect(env.channel.sent[0].allowedMentions).toEqual({ parse: [] });
+    expect(JSON.stringify(env.channel.sent[0])).toContain("coffee:join");
+    const sent = [];
+    for (let week = 1; week <= 4; week++) {
+      await nextFriday();
+      await runCoffeeRound(env.client);
+      sent.push(invitations(env).length);
+    }
+    expect(sent).toEqual([1, 1, 1, 2]);
+  });
+
+  it("tries the invitation again when it could not be sent", async () => {
+    const env = setup();
+    await setSetting(SETTING_KEYS.coffeeRouletteChannelId, env.channel.id);
+    const { send } = env.channel;
+    env.channel.send = vi.fn().mockRejectedValue(new Error("Discord is down"));
+    await expect(runCoffeeRoulette(env.client)).rejects.toThrow();
+    env.channel.send = send;
+    await runCoffeeRoulette(env.client);
+    expect(invitations(env)).toHaveLength(1);
+  });
+
+  it("does not draw again on the same Friday for those who just joined", async () => {
+    const env = setup();
+    await setSetting(SETTING_KEYS.coffeeRouletteChannelId, env.channel.id);
+    await runCoffeeRoulette(env.client);
+    await addUser();
+    await addUser();
+    await runCoffeeRoulette(env.client);
+    expect(await db.coffeePair.count()).toBe(0);
+    await nextFriday();
+    await runCoffeeRoulette(env.client);
+    expect(await db.coffeePair.count()).toBe(1);
+    expect(invitations(env)).toHaveLength(1);
   });
 });
 
@@ -311,14 +422,23 @@ describe("confirming", () => {
     expect((await user(a)).azcPoints).toBe(0);
   });
 
-  it("leaves on every click and offers a way back", async () => {
+  it("joins and leaves in one click, however often it is pressed", async () => {
     const id = `new-${++counter}`;
+    const [joined] = await Promise.all([click(id, "join"), click(id, "join")]);
+    expect((await user(id)).coffeeOptIn).toBe(true);
+    expect(joined.last().ephemeral).toBe(true);
+    expect(joined.text()).toContain("coffee:leave");
     await click(id, "leave");
-    const again = await click(id, "leave");
-    expect((await user(id)).coffeeOptOut).toBe(true);
-    expect(again.text()).toContain("coffee:join");
-    await click(id, "join");
-    expect((await user(id)).coffeeOptOut).toBe(false);
+    const left = await click(id, "leave");
+    expect((await user(id)).coffeeOptIn).toBe(false);
+    expect(left.text()).toContain("coffee:join");
+  });
+
+  it("records nothing for members who opted out of tracking", async () => {
+    const { discordId } = await addUser({ trackingOptOut: true, coffeeOptIn: false });
+    const reply = await click(discordId, "join");
+    expect(reply.text()).toContain("/mydata resume");
+    expect((await user(discordId)).coffeeOptIn).toBe(false);
   });
 
   it("renders in English", async () => {
@@ -346,14 +466,16 @@ describe("Sunday reminder", () => {
     expect(threads[0].sent).toHaveLength(2);
   });
 
-  it("stays quiet for members who left and for pairs without a thread", async () => {
+  it("stays quiet for members who left the server or the programme, and for pairs without a thread", async () => {
     const a = await addUser();
     await addUser();
     const env = await round();
-    await db.user.update({ where: { id: a.id }, data: { leftAt: new Date() } });
-    await nudgePairs(env.client);
-    expect(env.threads[0].sent).toHaveLength(1);
-    await db.user.update({ where: { id: a.id }, data: { leftAt: null } });
+    for (const gone of [{ leftAt: new Date() }, { coffeeOptIn: false }, { trackingOptOut: true }]) {
+      await db.user.update({ where: { id: a.id }, data: gone });
+      await nudgePairs(env.client);
+      expect(env.threads[0].sent).toHaveLength(1);
+      await db.user.update({ where: { id: a.id }, data: { leftAt: null, coffeeOptIn: true, trackingOptOut: false } });
+    }
     await db.coffeePair.updateMany({ data: { threadId: env.channel.id } });
     await nudgePairs(env.client);
     expect(env.channel.sent).toHaveLength(1);

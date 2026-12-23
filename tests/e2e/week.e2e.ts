@@ -30,14 +30,16 @@ beforeAll(async () => {
 
 afterAll(() => harness.dispose());
 
-it("Monday: opens the goal, the pulse and the daily question once each", async () => {
+it("Monday and Tuesday: opens the goal, the daily question and the pulse once each", async () => {
   const community = harness.channel("community").id;
   const daily = harness.channel("daily-question").id;
   const questionsBefore = harness.posts(daily).length;
   for (const time of ["12:05", "13:05"]) {
     await harness.run(at(0, time), "services/dailyQuestion.js", "catchUpDailyQuestion");
     await harness.run(at(0, time), "cron/communityGoal.js", "runCommunityGoal");
-    await harness.run(at(0, time), "cron/pulse.js", "runPulse");
+  }
+  for (const time of ["12:05", "13:05"]) {
+    await harness.run(at(1, time), "cron/pulse.js", "runPulse");
   }
   expect(harness.posts(community)).toHaveLength(2);
   expect(harness.posts(daily)).toHaveLength(questionsBefore + 1);
@@ -56,9 +58,9 @@ it("everyone talks, votes and spends time in voice", async () => {
   expect(await db.pulseResponse.count()).toBe(MEMBERS.length);
 
   discord.speak(first, voice.id);
-  await harness.run(at(0, "15:02"), "cron/voiceActivity.js", "runVoiceTick");
+  await harness.run(at(1, "15:02"), "cron/voiceActivity.js", "runVoiceTick");
   discord.speak(second, voice.id);
-  await harness.run(at(0, "15:07"), "cron/voiceActivity.js", "runVoiceTick");
+  await harness.run(at(1, "15:07"), "cron/voiceActivity.js", "runVoiceTick");
   const spoken = await db.dailyActivity.findMany({ where: { voiceMinutes: { gt: 0 } }, include: { user: true } });
   expect(spoken.map((row) => [row.user.discordId, row.voiceMinutes]).sort()).toEqual(
     [[first, 5], [second, 5]].sort(),
@@ -73,10 +75,26 @@ it("Thursday: closes the pulse with the average and no names", async () => {
   expect(harness.posts(community).some((m) => buttonsOf(m).some((b) => b.custom_id.startsWith("pulse:")))).toBe(false);
 });
 
-it("Friday: pairs members for coffee and pays both once both confirm", async () => {
+it("Friday: invites when nobody joined, and draws no pairs", async () => {
   const coffee = harness.channel("coffee-roulette").id;
-  await harness.run(at(4, "12:05"), "services/roulette.js", "runCoffeeRound");
-  await harness.run(at(4, "13:05"), "services/roulette.js", "runCoffeeRound");
+  await harness.run(at(4, "12:05"), "cron/coffeeRoulette.js", "runCoffeeRoulette");
+  await harness.run(at(4, "13:05"), "cron/coffeeRoulette.js", "runCoffeeRoulette");
+  expect(await db.coffeePair.count()).toBe(0);
+  expect(harness.posts(coffee)).toHaveLength(1);
+  const [invitation] = harness.posts(coffee);
+  for (const id of MEMBERS) {
+    const reply = await discord.press(id, coffee, invitation, "coffee:join");
+    expect(reply.ephemeral).toBe(true);
+  }
+  expect(await db.user.count({ where: { coffeeOptIn: true } })).toBe(MEMBERS.length);
+});
+
+it("next Friday: pairs those who joined and pays both once both confirm", async () => {
+  const coffee = harness.channel("coffee-roulette").id;
+  await harness.run(at(11, "12:05"), "cron/coffeeRoulette.js", "runCoffeeRoulette");
+  await harness.run(at(11, "13:05"), "cron/coffeeRoulette.js", "runCoffeeRoulette");
+  expect(harness.posts(coffee)).toHaveLength(2);
+  expect(harness.posts(coffee)[1].allowed_mentions).toMatchObject({ parse: [] });
   const pairs = await db.coffeePair.findMany({ include: { user1: true, user2: true } });
   expect(pairs).toHaveLength(3);
   expect(harness.posts(coffee).filter((m) => m.content.includes("@everyone"))).toEqual([]);
@@ -102,19 +120,21 @@ it("Friday: pairs members for coffee and pays both once both confirm", async () 
 });
 
 it("sells a role once and gives it to the buyer", async () => {
+  // Not one of the two still in voice, who may earn points at any minute.
+  const buyer = MEMBERS[2];
   const role = [...discord.roles.values()].find((r) => r.position === 1);
   await discord.command(ADMIN, general.id, "shop", {
     sub: "add", values: { name: "Gecə quşu", price: 60, role: role.id }, admin: true,
   });
-  await db.user.update({ where: { discordId: first }, data: { azcPoints: 100 } });
-  const shop = await discord.command(first, general.id, "shop", { sub: "view" });
+  await db.user.update({ where: { discordId: buyer }, data: { azcPoints: 100 } });
+  const shop = await discord.command(buyer, general.id, "shop", { sub: "view" });
   const buy = buttonsOf(shop.body).find((b) => b.label.includes("Gecə quşu"));
-  const ask = await discord.press(first, general.id, shop.body, buy.custom_id);
+  const ask = await discord.press(buyer, general.id, shop.body, buy.custom_id);
   const confirm = buttonsOf(ask.body).find((b) => b.custom_id.startsWith("shop:confirm")).custom_id;
-  await Promise.all([1, 2, 3].map(() => discord.press(first, general.id, ask.body, confirm)));
-  expect((await harness.member(first))!.azcPoints).toBe(40);
+  await Promise.all([1, 2, 3].map(() => discord.press(buyer, general.id, ask.body, confirm)));
+  expect((await harness.member(buyer))!.azcPoints).toBe(40);
   expect(await db.purchase.count()).toBe(1);
-  expect(discord.members.get(first).roles).toContain(role.id);
+  expect(discord.members.get(buyer).roles).toContain(role.id);
 });
 
 it("Sunday and Monday: posts the recap, the private report and a new goal", async () => {

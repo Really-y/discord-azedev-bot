@@ -12,9 +12,10 @@ conversation, and nobody notices either. The bot works on those three things.
    matter are a newcomer's first reply, a thank-you with a reason, and two
    people who meet. Points for sheer volume are capped.
 2. **Opt-in for anything personal.** Contacting or analysing a member needs
-   their consent. This is also what Discord's Developer Policy asks for.
-3. **Never punish absence.** Streaks are repaired automatically, a restart is a
-   welcome and not a loss, and reminders stop after two.
+   their consent, and so does naming them next to a stranger (Coffee Roulette).
+   This is also what Discord's Developer Policy asks for.
+3. **Never punish absence.** Streaks count weeks and forgive one, a restart is
+   a welcome and not a loss, and reminders stop after two.
 4. **Admins see the community, not individuals.** Groups under five people are
    hidden.
 5. **Fail gracefully.** Every AI call has a built-in fallback, every scheduled
@@ -29,10 +30,12 @@ clichés and no guilt. Code, comments and commits are in English.
 | Choice | Based on |
 |---|---|
 | Alert greeters when a newcomer's first message has no reply for 20 minutes | In six newsgroups, newcomers whose first post got a reply came back more often ([Joyce & Kraut 2006](https://doi.org/10.1111/j.1083-6101.2006.00033.x)). A correlation, not an experiment |
-| Streaks use automatic freezes; losses are never announced | Highlighting a broken streak lowers engagement, less so when it can be repaired ([Silverman & Barasch 2023](https://doi.org/10.1093/jcr/ucac029)) |
+| Streaks count weeks, not days, and forgive a missed one; losses are never announced | Highlighting a broken streak lowers engagement, less so when it can be repaired ([Silverman & Barasch 2023](https://doi.org/10.1093/jcr/ucac029)). Weeks are a design judgement: a daily streak resets everyone who is here on working days only |
+| `/quests` links to messages nobody has answered, and the bot tells members about the first reply to what it posted for them | The same finding about replies: a reply only helps if it is written, and seen |
 | "Closest achievements" and small daily targets | Effort rises near a goal ([Kivetz, Urminsky & Zheng 2006](https://business.columbia.edu/faculty/research/goal-gradient-hypothesis-resurrected-purchase-acceleration-illusionary-goal)); shown for loyalty programmes |
 | Quests adapt to a chosen way of taking part, can be swapped, and are never required | Self-Determination Theory: autonomy, competence, relatedness. A framework, not a tested effect of quests |
-| Shared weekly goal with one equal reward | A design judgement: ranking discourages those at the bottom |
+| Shared weekly goal slightly below a normal week, with one equal reward | A design judgement: ranking discourages those at the bottom, and so does a goal that fails every week |
+| Few public celebrations: new roles and help given | A design judgement: in a small server, announcing every step makes the bot the loudest member |
 
 These studies were done elsewhere. Whether they hold here is what `/health` and
 the weekly pulse are for. The thresholds in `src/domain/health.ts` are
@@ -45,8 +48,9 @@ with SQLite, node-cron, Gemini with Groq as the fallback, vitest.
 
 One process serves one community. Settings, points and statistics are not split
 by server, so every other server is ignored (`services/homeGuild.ts`): its
-administrators would otherwise be admins here. SQLite is enough for that, and it makes in-memory locks safe. Running two instances
-against one database is **not** supported.
+administrators would otherwise be admins here. SQLite is enough for that, and it
+makes in-memory locks safe. Running two instances against one database is
+**not** supported.
 
 ## 3. Layers
 
@@ -89,7 +93,7 @@ Everything a member does goes through `track()` in `services/progress.ts`:
 ```
 event → messageActivity / kudos / components → track(metrics, xp, points)
           1. DailyActivity counters
-          2. streak (first own action of the day)
+          2. streak (first own action of the week)
           3. quests
           4. achievements
           5. level
@@ -113,10 +117,10 @@ skips overlapping runs.
 
 | Job | Runs | How it avoids duplicates and catches up |
 |---|---|---|
-| `dailyQuestion` | hourly 10–19 | One row per day, written after sending |
+| `dailyQuestion` | hourly 10–19 | One row per day, written after sending. Skips a day when nobody answered yesterday's |
 | `communityGoal` | every hour at :30 | One row per ISO week |
-| `pulse` | hourly | One row per ISO week; opens Mon 12:00, closes Thu 12:00 |
-| `coffeeRoulette` | Fri hourly 12–20 | Pairs without `threadId` are not announced yet |
+| `pulse` | hourly | One row per ISO week; opens Tue 12:00, closes Thu 12:00 |
+| `coffeeRoulette` | Fri hourly 12–20 | `onceAWeek`; `CoffeePair.threadId` records how far each pair got. With nobody to pair, one invitation in four weeks |
 | `coffeeNudge` | Sun hourly 18–21 | `onceAWeek` |
 | `weeklyRecap` | Sun hourly 20–23 | `onceAWeek` |
 | `healthReport` | Mon hourly 9–20 | `onceAWeek` |
@@ -155,9 +159,11 @@ Changing one means changing those texts too.
 | Individual analysis: own data, after consent, ephemeral | `insights.ts`, `quiz.ts` |
 | Groups under five are hidden from admins, and the report is worked out once a day so that two reports cannot be compared | `domain/health.ts`, `services/health.ts` |
 | Who thanked whom is recognisable for one day only | `housekeeping.ts` |
+| An unanswered question is kept as a link with its author, never as text, until someone answers or for a week | `openQuestions.ts` |
 | Deleted rows are also erased from the database file | `housekeeping.ts` |
 | Pulse votes are keyed with a secret that is erased on closing | `pulse.ts` |
 | Direct messages only with `dmOptIn` | `reengagement.ts` |
+| Paired with another member only with `coffeeOptIn` | `roulette.ts` |
 | Deletion leaves only the ID and the opt-out mark | `memberData.ts` |
 
 A new table with member data must cascade on user deletion and be added to

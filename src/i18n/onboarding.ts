@@ -34,7 +34,7 @@ const az = {
     "Hər gün üç kiçik tapşırıq, məsələn, kiməsə cavab yazmaq. Baxmaq üçün: `/quests`",
   about_coffee_name: "☕ Coffee Roulette",
   about_coffee:
-    "Həftədə bir dəfə təsadüfi seçilmiş bir üzvlə qısa söhbət. Kanal: <#{channel}>. İstəmirsənsə, `/preferences` ilə çıxa bilərsən.",
+    "Cümə günləri təsadüfi seçilmiş bir üzvlə 15-20 dəqiqəlik söhbət. Yalnız istəyənlər üçündür: aşağıdakı “Qoşul” düyməsini bas. Cütlər <#{channel}> kanalında elan olunur.",
   about_dm_name: "✉️ Xatırlatma istəyirsən?",
   about_dm:
     "Sən açmasan, bot sənə şəxsi mesaj yazmır. Xatırlatmanı `/preferences` ilə aça bilərsən.",
@@ -76,7 +76,7 @@ const en: Record<keyof typeof az, string> = {
     "Three small quests a day, such as replying to someone. See yours: `/quests`",
   about_coffee_name: "☕ Coffee Roulette",
   about_coffee:
-    "Once a week, a short chat with a randomly chosen member. Find it in <#{channel}>. Not for you? Leave it with `/preferences`.",
+    "On Fridays, a 15-20 minute chat with a randomly chosen member. Only for those who want it: press “Join” below. Pairs are announced in <#{channel}>.",
   about_dm_name: "✉️ Want reminders?",
   about_dm:
     "The bot never messages you privately unless you turn it on. You can turn reminders on with `/preferences`.",

@@ -66,7 +66,7 @@ const az = {
     "Problem həll olunanda səbəbi bir cümlə ilə yaz ki, sonra axtaran da tapsın.",
   ].join("\n"),
   ways_connector: [
-    "Coffee Roulette həmsöhbətinə yaz və 15 dəqiqəlik söhbət üçün vaxt təklif et.",
+    "Coffee Roulette-ə qoşul və həmsöhbətinə 15 dəqiqəlik söhbət üçün vaxt təklif et.",
     "Eyni mövzu ilə məşğul olan iki üzvü bir mesajda tanış et.",
     "Səsli kanala gir və mövzunu əvvəlcədən yaz ki, qoşulmaq asan olsun.",
   ].join("\n"),
@@ -183,7 +183,7 @@ const en: Record<keyof typeof az, string> = {
     "When a problem is solved, write the cause in one sentence so the next person can find it.",
   ].join("\n"),
   ways_connector: [
-    "Message your Coffee Roulette match and suggest a time for a 15-minute chat.",
+    "Join Coffee Roulette and offer your partner a time for a 15-minute chat.",
     "Introduce two members who are working on the same thing, in one message.",
     "Join a voice channel and post the topic first, so it is easy for others to drop in.",
   ].join("\n"),

@@ -74,6 +74,8 @@ it("welcomes a newcomer, posts their introduction and credits whoever replies", 
   discord.say(AYSEL, welcomeId, "Xoş gəldin! Go üçün hansı kitabı oxuyursan?", intro);
   await until("newcomer reply credit", async () =>
     (await db.dailyActivity.findFirst({ where: { user: { discordId: AYSEL }, newcomerReplies: 1 } })));
+  const notice = await until("reply notice", () => lastIn(welcomeId, (m) => m.content.includes("təqdimatına cavab")));
+  expect(notice.allowed_mentions.users).toEqual([NEWBIE]);
   const watch = await db.newcomerWatch.findFirstOrThrow({ where: { user: { discordId: NEWBIE } } });
   expect(watch.repliedAt).not.toBeNull();
 });

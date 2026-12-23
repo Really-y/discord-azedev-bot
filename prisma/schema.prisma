@@ -34,7 +34,7 @@ model User {
 
   // Preferences. Anything that contacts or analyses a member is opt-in.
   dmOptIn           Boolean   @default(false)
-  coffeeOptOut      Boolean   @default(false)
+  coffeeOptIn       Boolean   @default(false)
   levelUpNotices    Boolean   @default(true)
   trackingOptOut    Boolean   @default(false)
   insightsConsentAt DateTime?

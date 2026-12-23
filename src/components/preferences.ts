@@ -20,7 +20,7 @@ const TOGGLES: readonly {
   isOn: (preferences: Preferences) => boolean;
 }[] = [
   { key: "dm", isOn: (preferences) => preferences.dmOptIn },
-  { key: "coffee", isOn: (preferences) => !preferences.coffeeOptOut },
+  { key: "coffee", isOn: (preferences) => preferences.coffeeOptIn },
   { key: "celebrate", isOn: (preferences) => preferences.levelUpNotices },
 ];
 
@@ -31,8 +31,8 @@ const TOGGLES: readonly {
 const CHANGES: Record<string, Parameters<typeof updatePreferences>[1]> = {
   "dm:on": { dmOptIn: true },
   "dm:off": { dmOptIn: false },
-  "coffee:on": { coffeeOptOut: false },
-  "coffee:off": { coffeeOptOut: true },
+  "coffee:on": { coffeeOptIn: true },
+  "coffee:off": { coffeeOptIn: false },
   "celebrate:on": { levelUpNotices: true },
   "celebrate:off": { levelUpNotices: false },
   "insights:off": { insightsConsentAt: null },

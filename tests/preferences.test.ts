@@ -53,7 +53,7 @@ describe("/preferences", () => {
       const interaction = fakeInteraction();
       await preferencesCommand.execute(interaction as never);
       expect(interaction.last().ephemeral).toBe(true);
-      expect(buttonIds(interaction.last())).toEqual(["prefs:dm:on", "prefs:coffee:off", "prefs:celebrate:off"]);
+      expect(buttonIds(interaction.last())).toEqual(["prefs:dm:on", "prefs:coffee:on", "prefs:celebrate:off"]);
       expect(await db.user.count({ where: { discordId: interaction.user.id } })).toBe(0);
     }
   });
@@ -64,9 +64,11 @@ describe("/preferences", () => {
     const second = await press(id, "prefs:dm:on");
     expect(second.last().method).toBe("update");
     expect(buttonIds(second.last())).toContain("prefs:dm:off");
-    await press(id, "prefs:coffee:off");
+    await press(id, "prefs:coffee:on");
     await press(id, "prefs:celebrate:off");
-    expect(await user(id)).toMatchObject({ dmOptIn: true, coffeeOptOut: true, levelUpNotices: false });
+    expect(await user(id)).toMatchObject({ dmOptIn: true, coffeeOptIn: true, levelUpNotices: false });
+    await press(id, "prefs:coffee:off");
+    expect(await user(id)).toMatchObject({ dmOptIn: true, coffeeOptIn: false });
   });
 
   it("offers to withdraw insights consent only when it exists", async () => {
@@ -142,6 +144,7 @@ describe("/mydata", () => {
       expect(file[key].length, key).toBeGreaterThan(0);
     }
     expect(file.newcomer).not.toBeNull();
+    expect(file.coffeeOptIn).toBe(false);
     expect(file.coffeeChats.map((chat: { confirmedByYou: boolean }) => chat.confirmedByYou)).toEqual([true, false]);
     expect(file.coffeeChats[0].partnerDiscordId).toBe(partner.discordId);
     expect(JSON.stringify(file)).not.toContain('"partner"');

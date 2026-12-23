@@ -9,8 +9,9 @@ const az = {
   dm_off: "**Bağlıdır.** Bot sənə xatırlatma yazmır.",
   coffee_name: "☕ Coffee Roulette",
   coffee_on:
-    "**Açıqdır.** Həftəlik söhbət üçün sənə təsadüfi həmsöhbət seçilə bilər.",
-  coffee_off: "**Bağlıdır.** Cütlərə daxil edilmirsən.",
+    "**Açıqdır.** Cümə günləri 15-20 dəqiqəlik söhbət üçün sənə təsadüfi həmsöhbət seçilir. Cütlər kanalda elan olunur.",
+  coffee_off:
+    "**Bağlıdır.** Qoşulsan, cümə günləri 15-20 dəqiqəlik söhbət üçün sənə təsadüfi həmsöhbət seçiləcək. Cütlər kanalda elan olunur.",
   celebrate_name: "🎉 Açıq təbriklər",
   celebrate_on:
     "**Açıqdır.** Yeni rol qazananda və ya kömək etdiyinə görə nailiyyət alanda kanalda qısa təbrik yazılır.",
@@ -39,8 +40,10 @@ const en: Record<keyof typeof az, string> = {
     "**On.** If you don't write for more than 7 days, the bot sends you two short messages at most.",
   dm_off: "**Off.** The bot doesn't send you reminders.",
   coffee_name: "☕ Coffee Roulette",
-  coffee_on: "**On.** You can be paired with another member for a weekly chat.",
-  coffee_off: "**Off.** You are left out of the pairings.",
+  coffee_on:
+    "**On.** On Fridays you get a random partner for a 15-20 minute chat. Pairs are announced in the channel.",
+  coffee_off:
+    "**Off.** If you join, you get a random partner for a 15-20 minute chat on Fridays. Pairs are announced in the channel.",
   celebrate_name: "🎉 Public celebrations",
   celebrate_on:
     "**On.** A short note appears in the channel when you earn a role or an achievement for helping others.",

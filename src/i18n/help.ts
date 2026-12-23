@@ -14,7 +14,7 @@ const az = {
     "`/thanks` kömək edənə təşəkkür (mesajına cavab olaraq `!təşəkkür` də olar)",
     "`/goal` həftənin birgə hədəfi",
     "`/shop` AzC xallarını xərcləmək",
-    "☕ Coffee Roulette hər həftə səni bir üzvlə tanış edir",
+    "☕ Coffee Roulette qoşulanları hər həftə bir üzvlə tanış edir: `/preferences`",
   ].join("\n"),
   progress: "📈 İrəliləyişim",
   progress_value: [
@@ -52,7 +52,7 @@ const en: Record<keyof typeof az, string> = {
     "`/thanks` thank someone who helped (or reply to their message with `!thanks`)",
     "`/goal` this week's shared goal",
     "`/shop` spend your AzC points",
-    "☕ Coffee Roulette introduces you to another member every week",
+    "☕ Coffee Roulette introduces those who join to another member every week: `/preferences`",
   ].join("\n"),
   progress: "📈 My progress",
   progress_value: [

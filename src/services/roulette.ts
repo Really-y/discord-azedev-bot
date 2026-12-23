@@ -6,9 +6,14 @@ import {
   ThreadAutoArchiveDuration,
 } from "discord.js";
 import type { Client, SendableChannels, TextChannel } from "discord.js";
+import type { Prisma } from "@prisma/client";
 import { db } from "./database.js";
 import { getChannelIds, getLang } from "./settings.js";
-import { matchMembers, pickIcebreakers } from "../domain/coffeeMatching.js";
+import {
+  matchFew,
+  matchMembers,
+  pickIcebreakers,
+} from "../domain/coffeeMatching.js";
 import type { CoffeeMember, PastPair } from "../domain/coffeeMatching.js";
 import { ICEBREAKERS, tCoffee } from "../i18n/coffee.js";
 import type { Lang } from "../i18n/translate.js";
@@ -36,9 +41,22 @@ const HISTORY_WEEKS = 26;
 /** Keeps a message under 2000 characters and 100 mentioned members. */
 const PAIRS_PER_MESSAGE = 30;
 
+/** With fewer members than this, new pairs run out within weeks. */
+const SMALL_GROUP = 4;
+/** How long a small group waits for a repeated pair or another invitation. */
+const SMALL_GROUP_WEEKS = 4;
+const INVITED_KEY = "LAST_RUN:coffeeInvite";
+
+/**
+ * `CoffeePair.threadId` also records how far a pair got, so an interrupted round
+ * continues where it stopped: null is not listed yet, the channel's own ID is
+ * listed but not notified, a thread's ID or NO_THREAD is done.
+ */
+const NO_THREAD = "none";
+
 /** Members the roulette may pair or address. */
 const AVAILABLE = {
-  coffeeOptOut: false,
+  coffeeOptIn: true,
   trackingOptOut: false,
   leftAt: null,
 } as const;
@@ -47,6 +65,10 @@ const WITH_MEMBERS = {
   user1: { select: { discordId: true, username: true } },
   user2: { select: { discordId: true, username: true } },
 } as const;
+
+type PairWithMembers = Prisma.CoffeePairGetPayload<{
+  include: typeof WITH_MEMBERS;
+}>;
 
 const mention = (discordId: string) => `<@${discordId}>`;
 
@@ -59,6 +81,21 @@ const REWARD = {
   xp: XP_VALUES.coffeeRoulette,
 };
 
+export function joinButton(lang: Lang): ButtonBuilder {
+  return new ButtonBuilder()
+    .setCustomId("coffee:join")
+    .setLabel(tCoffee(lang, "button_join"))
+    .setEmoji("☕")
+    .setStyle(ButtonStyle.Primary);
+}
+
+export function leaveButton(lang: Lang): ButtonBuilder {
+  return new ButtonBuilder()
+    .setCustomId("coffee:leave")
+    .setLabel(tCoffee(lang, "button_leave"))
+    .setStyle(ButtonStyle.Secondary);
+}
+
 export function coffeeButtons(
   week: string,
   lang: Lang,
@@ -69,10 +106,7 @@ export function coffeeButtons(
       .setLabel(tCoffee(lang, "button_done"))
       .setEmoji("✅")
       .setStyle(ButtonStyle.Success),
-    new ButtonBuilder()
-      .setCustomId("coffee:leave")
-      .setLabel(tCoffee(lang, "button_leave"))
-      .setStyle(ButtonStyle.Secondary),
+    leaveButton(lang),
   );
 }
 
@@ -100,7 +134,8 @@ async function findWaiting(
 
 /**
  * Pairs everyone eligible and stores the pairs for `week` in one transaction.
- * Returns the Discord ID of the member left over, if any.
+ * A small group gets no pair when all of them have met recently. Returns the
+ * Discord ID of the member left over, if any.
  */
 export async function createPairs(
   week: string,
@@ -138,21 +173,21 @@ export async function createPairs(
   );
 
   const newcomerSince = now - NEWCOMER_DAYS * DAY_MS;
-  const members = users.map(
-    (user): CoffeeMember => ({
-      id: user.id,
-      isNewcomer: (user.joinedAt?.getTime() ?? 0) >= newcomerSince,
-      waiting: waiting.has(user.id),
-    }),
-  );
-  const past = history.map(
-    (pair): PastPair => ({
-      a: pair.user1Id,
-      b: pair.user2Id,
-      weeksAgo: daysBetween(weekStart(dayKey(pair.pairedAt)), thisWeek) / 7,
-    }),
-  );
-  const { pairs, sittingOut } = matchMembers(members, past, random);
+  const members = users.map((user): CoffeeMember => ({
+    id: user.id,
+    isNewcomer: (user.joinedAt?.getTime() ?? 0) >= newcomerSince,
+    waiting: waiting.has(user.id),
+  }));
+  const past = history.map((pair): PastPair => ({
+    a: pair.user1Id,
+    b: pair.user2Id,
+    weeksAgo: daysBetween(weekStart(dayKey(pair.pairedAt)), thisWeek) / 7,
+  }));
+  const { pairs, sittingOut } =
+    members.length < SMALL_GROUP
+      ? matchFew(members, past, SMALL_GROUP_WEEKS, random)
+      : matchMembers(members, past, random);
+  if (pairs.length === 0) return { created: 0, sittingOut: null };
   const pairedAt = new Date(now);
   await db.coffeePair.createMany({
     data: pairs.map(([user1Id, user2Id]) => ({
@@ -169,29 +204,46 @@ export async function createPairs(
   };
 }
 
-/**
- * Lists this week's pairs in the channel. `threadId` doubles as the marker: null
- * means not announced yet, the channel's own ID means announced without a
- * thread. So an interrupted run continues where it stopped.
- */
+const pairLine = ({ user1, user2 }: PairWithMembers) =>
+  `☕ ${mention(user1.discordId)} + ${mention(user2.discordId)}`;
+
+/** This week's pairs that got as far as `threadId`, in message-sized groups. */
+async function pairsAt(
+  week: string,
+  threadId: string | null,
+): Promise<PairWithMembers[][]> {
+  const pairs = await db.coffeePair.findMany({
+    where: { week, threadId },
+    include: WITH_MEMBERS,
+  });
+  const groups: PairWithMembers[][] = [];
+  for (let i = 0; i < pairs.length; i += PAIRS_PER_MESSAGE) {
+    groups.push(pairs.slice(i, i + PAIRS_PER_MESSAGE));
+  }
+  return groups;
+}
+
+async function markPairs(
+  pairs: readonly PairWithMembers[],
+  threadId: string,
+): Promise<void> {
+  await db.coffeePair.updateMany({
+    where: { id: { in: pairs.map((pair) => pair.id) } },
+    data: { threadId },
+  });
+}
+
+/** Lists the pairs in the channel. Silent: each pair is notified separately. */
 async function announcePairs(
   channel: SendableChannels,
   week: string,
   lang: Lang,
   sittingOut: string | null,
-): Promise<number> {
-  const pairs = await db.coffeePair.findMany({
-    where: { week, threadId: null },
-    include: WITH_MEMBERS,
-  });
-  for (let i = 0; i < pairs.length; i += PAIRS_PER_MESSAGE) {
-    const chunk = pairs.slice(i, i + PAIRS_PER_MESSAGE);
-    const lines = chunk.map(
-      ({ user1, user2 }) =>
-        `☕ ${mention(user1.discordId)} + ${mention(user2.discordId)}`,
-    );
-    const isLast = i + PAIRS_PER_MESSAGE >= pairs.length;
-    if (isLast && sittingOut) {
+): Promise<void> {
+  const groups = await pairsAt(week, null);
+  for (const [i, pairs] of groups.entries()) {
+    const lines = pairs.map(pairLine);
+    if (i === groups.length - 1 && sittingOut) {
       lines.push(
         "",
         tCoffee(lang, "sitting_out", { user: mention(sittingOut) }),
@@ -204,24 +256,20 @@ async function announcePairs(
           ? [
               brandEmbed(
                 tCoffee(lang, "announce_title"),
-                tCoffee(lang, "announce_body", REWARD),
+                tCoffee(lang, "announce_body"),
               ),
             ]
           : [],
-      components: [coffeeButtons(week, lang)],
-      allowedMentions: {
-        users: chunk.flatMap(({ user1, user2 }) => [
-          user1.discordId,
-          user2.discordId,
-        ]),
-      },
+      components: [
+        new ActionRowBuilder<ButtonBuilder>().addComponents(
+          joinButton(lang),
+          leaveButton(lang),
+        ),
+      ],
+      allowedMentions: { parse: [] },
     });
-    await db.coffeePair.updateMany({
-      where: { id: { in: chunk.map((pair) => pair.id) } },
-      data: { threadId: channel.id },
-    });
+    await markPairs(pairs, channel.id);
   }
-  return pairs.length;
 }
 
 function startersText(lang: Lang): string {
@@ -230,64 +278,113 @@ function startersText(lang: Lang): string {
     .join("\n");
 }
 
+async function openThread(
+  channel: SendableChannels,
+  { id, user1, user2 }: PairWithMembers,
+  week: string,
+  lang: Lang,
+): Promise<void> {
+  const thread = await (channel as TextChannel).threads.create({
+    name: tCoffee(lang, "thread_name", { week }),
+    type: ChannelType.PrivateThread,
+    invitable: false,
+    autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek,
+  });
+  // Being added may be silent, so the greeting is what notifies them.
+  for (const { discordId } of [user1, user2]) {
+    await thread.members.add(discordId).catch((error: unknown) =>
+      logger.warn("Coffee roulette: could not add a member to a thread", {
+        error: errorText(error),
+      }),
+    );
+  }
+  await thread.send({
+    content: tCoffee(lang, "thread_hello", {
+      user1: mention(user1.discordId),
+      user2: mention(user2.discordId),
+    }),
+    embeds: [
+      infoEmbed(
+        tCoffee(lang, "starters_title"),
+        tCoffee(lang, "thread_body", {
+          questions: startersText(lang),
+          ...REWARD,
+        }),
+      ),
+    ],
+    components: [coffeeButtons(week, lang)],
+    allowedMentions: { users: [user1.discordId, user2.discordId] },
+  });
+  await db.coffeePair.update({
+    where: { id },
+    data: { threadId: thread.id },
+  });
+}
+
 /**
- * Opens a private thread for every announced pair that has none. Returns false
- * when Discord refuses, which nearly always means a missing permission.
+ * Notifies every listed pair exactly once: in a private thread, or in the
+ * channel when Discord refuses the thread (usually a missing permission).
  */
-async function openThreads(
+async function notifyPairs(
   channel: SendableChannels,
   week: string,
   lang: Lang,
-): Promise<boolean> {
-  const pairs = await db.coffeePair.findMany({
-    where: { week, threadId: channel.id, completedAt: null },
-    include: WITH_MEMBERS,
-  });
-  for (const { id, user1, user2 } of pairs) {
+): Promise<void> {
+  for (const pair of (await pairsAt(week, channel.id)).flat()) {
     try {
-      const thread = await (channel as TextChannel).threads.create({
-        name: tCoffee(lang, "thread_name", { week }),
-        type: ChannelType.PrivateThread,
-        invitable: false,
-        autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek,
-      });
-      await db.coffeePair.update({
-        where: { id },
-        data: { threadId: thread.id },
-      });
-      for (const { discordId } of [user1, user2]) {
-        await thread.members.add(discordId).catch((error: unknown) =>
-          logger.warn("Coffee roulette: could not add a member to a thread", {
-            error: errorText(error),
-          }),
-        );
-      }
-      await thread.send({
-        content: tCoffee(lang, "thread_hello", {
-          user1: mention(user1.discordId),
-          user2: mention(user2.discordId),
-        }),
-        embeds: [
-          infoEmbed(
-            tCoffee(lang, "starters_title"),
-            tCoffee(lang, "thread_body", {
-              questions: startersText(lang),
-              ...REWARD,
-            }),
-          ),
-        ],
-        components: [coffeeButtons(week, lang)],
-        // The announcement has just mentioned them.
-        allowedMentions: { parse: [] },
-      });
+      await openThread(channel, pair, week, lang);
     } catch (error) {
       logger.warn("Coffee roulette: could not open a private thread", {
         error: errorText(error),
       });
-      return false;
     }
   }
-  return true;
+  for (const pairs of await pairsAt(week, channel.id)) {
+    await channel.send({
+      content: pairs.map(pairLine).join("\n"),
+      embeds: [
+        infoEmbed(
+          tCoffee(lang, "starters_title"),
+          tCoffee(lang, "channel_body", {
+            questions: startersText(lang),
+            ...REWARD,
+          }),
+        ),
+      ],
+      components: [coffeeButtons(week, lang)],
+      allowedMentions: {
+        users: pairs.flatMap(({ user1, user2 }) => [
+          user1.discordId,
+          user2.discordId,
+        ]),
+      },
+    });
+    await markPairs(pairs, NO_THREAD);
+  }
+}
+
+/** Asks for more people, at most once in SMALL_GROUP_WEEKS. */
+async function inviteMembers(
+  channel: SendableChannels,
+  lang: Lang,
+): Promise<void> {
+  const today = dayKey();
+  const last = await db.setting.findUnique({ where: { key: INVITED_KEY } });
+  if (last && daysBetween(last.value, today) < SMALL_GROUP_WEEKS * 7) return;
+  await channel.send({
+    embeds: [
+      brandEmbed(tCoffee(lang, "invite_title"), tCoffee(lang, "invite_body")),
+    ],
+    components: [
+      new ActionRowBuilder<ButtonBuilder>().addComponents(joinButton(lang)),
+    ],
+    allowedMentions: { parse: [] },
+  });
+  await db.setting.upsert({
+    where: { key: INVITED_KEY },
+    update: { value: today },
+    create: { key: INVITED_KEY, value: today },
+  });
 }
 
 async function fetchCoffeeChannel(
@@ -299,12 +396,15 @@ async function fetchCoffeeChannel(
   return channel?.isSendable() ? channel : null;
 }
 
-/** Runs this week's round. Repeating it only does what is still missing. */
-export async function runCoffeeRound(client: Client): Promise<void> {
+/**
+ * Runs this week's round. Repeating it only does what is still missing. Returns
+ * false when there is no channel to run it in.
+ */
+export async function runCoffeeRound(client: Client): Promise<boolean> {
   const channel = await fetchCoffeeChannel(client);
   if (!channel) {
     logger.warn("Coffee roulette: channel is not set or not reachable");
-    return;
+    return false;
   }
   const lang = await getLang();
   const week = isoWeek(dayKey());
@@ -312,24 +412,15 @@ export async function runCoffeeRound(client: Client): Promise<void> {
   if ((await db.coffeePair.count({ where: { week } })) === 0) {
     const round = await createPairs(week);
     if (round.created === 0) {
-      logger.info("Coffee roulette: fewer than two active members");
-      return;
+      logger.info("Coffee roulette: nobody to pair this week");
+      await inviteMembers(channel, lang);
+      return true;
     }
     sittingOut = round.sittingOut;
   }
-
-  const announced = await announcePairs(channel, week, lang, sittingOut);
-  const threadsOpened = await openThreads(channel, week, lang);
-  if (!threadsOpened && announced > 0) {
-    await channel.send({
-      embeds: [
-        infoEmbed(
-          tCoffee(lang, "starters_title"),
-          tCoffee(lang, "channel_body", { questions: startersText(lang) }),
-        ),
-      ],
-    });
-  }
+  await announcePairs(channel, week, lang, sittingOut);
+  await notifyPairs(channel, week, lang);
+  return true;
 }
 
 export type ConfirmResult =
@@ -389,21 +480,10 @@ export async function confirmMeeting(
   };
 }
 
-export async function setCoffeeOptOut(
-  discordId: string,
-  username: string,
-  coffeeOptOut: boolean,
-): Promise<{ trackingOptOut: boolean }> {
-  return db.user.upsert({
-    where: { discordId },
-    // Not the username: this must also work for members who opted out of tracking.
-    update: { coffeeOptOut },
-    create: { discordId, username, coffeeOptOut },
-    select: { trackingOptOut: true },
-  });
-}
-
-/** Reminds pairs in their own thread. Runs once, on the round's Sunday. */
+/**
+ * Reminds pairs in their own thread. Runs once, on the round's Sunday. A pair is
+ * left alone when either of the two is no longer available.
+ */
 export async function nudgePairs(client: Client): Promise<void> {
   const lang = await getLang();
   const week = isoWeek(dayKey());
@@ -411,7 +491,8 @@ export async function nudgePairs(client: Client): Promise<void> {
     where: {
       week,
       completedAt: null,
-      threadId: { not: null },
+      // Also excludes null.
+      threadId: { not: NO_THREAD },
       user1: AVAILABLE,
       user2: AVAILABLE,
     },

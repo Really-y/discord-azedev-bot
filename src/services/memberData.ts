@@ -7,7 +7,7 @@ import { withdrawVote } from "./pulse.js";
 export interface Preferences {
   trackingOptOut: boolean;
   dmOptIn: boolean;
-  coffeeOptOut: boolean;
+  coffeeOptIn: boolean;
   levelUpNotices: boolean;
   insightsConsentAt: Date | null;
 }
@@ -15,7 +15,7 @@ export interface Preferences {
 const PREFERENCE_COLUMNS = {
   trackingOptOut: true,
   dmOptIn: true,
-  coffeeOptOut: true,
+  coffeeOptIn: true,
   levelUpNotices: true,
   insightsConsentAt: true,
 } as const;
@@ -24,7 +24,7 @@ const PREFERENCE_COLUMNS = {
 const DEFAULT_PREFERENCES: Preferences = {
   trackingOptOut: false,
   dmOptIn: false,
-  coffeeOptOut: false,
+  coffeeOptIn: false,
   levelUpNotices: true,
   insightsConsentAt: null,
 };
@@ -41,7 +41,7 @@ export async function getPreferences(discordId: string): Promise<Preferences> {
 export function updatePreferences(
   member: { discordId: string; username: string },
   change: Partial<
-    Pick<Preferences, "dmOptIn" | "coffeeOptOut" | "levelUpNotices">
+    Pick<Preferences, "dmOptIn" | "coffeeOptIn" | "levelUpNotices">
   > & { insightsConsentAt?: null },
 ): Promise<Preferences> {
   const { discordId, username } = member;
