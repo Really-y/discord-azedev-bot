@@ -43,7 +43,7 @@ const az = {
   channel_off:
     "{label}: söndürüldü. Kanalın özü silinmədi. Yenidən açmaq üçün `/ayar channel`.",
   role_off:
-    "{label}: söndürüldü. Rolun özü və onu alanlar yerində qalır. Yenidən açmaq üçün `/ayar role`.",
+    "{label}: söndürüldü. Rol silinmədi, üzvlərdən də alınmadı. Yenidən açmaq üçün `/ayar role`.",
   channel_problem_missing:
     "⚠️ Bu kanal silinib. Başqasını seç (`/ayar channel`) və ya yenisini yarat (`/ayar setup`).",
   channel_problem_public:
@@ -59,7 +59,7 @@ const az = {
   role_problem_too_high:
     "Bu rol botun rolundan yuxarıdadır. Server tənzimləmələrində botun rolunu ondan yuxarı qaldır.",
   role_problem_dangerous:
-    "Bu rolun idarəetmə icazələri var, bot belə rolu paylamır. Server Settings → Roles bölməsində bu rolun, sonra kanal tənzimləmələrində ona verilmiş idarəetmə icazələrini söndür.",
+    "Bu rolun idarəetmə icazələri var, bot belə rolu paylamır. Bu icazələri Server Settings → Roles bölməsində söndür. Kanal tənzimləmələrində də bu rola belə icazə verilibsə, onu da söndür.",
   role_missing:
     "⚠️ Bu rol silinib. Başqasını seç (`/ayar role`) və ya yenisini yarat (`/ayar setup`).",
   greeters_none:
@@ -88,13 +88,13 @@ const az = {
     "Admin hesabatı kanalını yalnız administratorlar və bot görür. Başqalarına girişi kanalın öz tənzimləmələrindən verə bilərsən.",
 
   setup_created_note:
-    "Yaradılanlardan birinə oxşar öz kanalın və ya rolun varsa, `/ayar channel` və ya `/ayar role` ilə onu seç, sonra botun yaratdığını silə bilərsən.",
+    "Oxşar kanalın və ya rolun artıq varsa, onu `/ayar channel` və ya `/ayar role` ilə seç. Sonra botun yaratdığını silə bilərsən.",
   setup_next: [
     "**Növbəti addımlar**",
     "1. ⚠️ və ❌ ilə başlayan sətirləri düzəlt, sonra `/ayar view` ilə yoxla.",
-    "2. “Greeter” rolunu 2-3 nəfərə ver: yeni üzv cavabsız qalanda bot onları çağırır.",
+    "2. “Greeter” (Qarşılayanlar) rolunu 2-3 nəfərə ver: yeni üzv cavabsız qalanda bot onları çağırır.",
     "3. `/health` yaz: bu həftənin addımını göstərir. Hesabat hər bazar ertəsi saat 09:00-da özü gəlir.",
-    "4. Üzvlərə xəbər ver: `/notify` mətnsiz yazılanda hazır elan təklif edir.",
+    "4. Üzvlərə xəbər ver: `/notify` əmrini mətnsiz yazsan, bot hazır elan təklif edir.",
   ].join("\n"),
 
   admins_title: "Bot adminləri",

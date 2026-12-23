@@ -45,7 +45,7 @@ const az = {
   follow_title_many: "🔁 {weeks} həftə əvvəlki addım: {step}",
   follow_then: "{label}: o vaxt **{then}**.",
   follow_then_now: "{label}: o vaxt **{then}**, indi **{now}**.",
-  reading_early: "Müqayisə üçün hələ tezdir, vaxtı: {date}.",
+  reading_early: "Müqayisə üçün hələ tezdir, ən tez tarix: {date}.",
   reading_better: "Yaxşılaşıb.",
   reading_worse: "Pisləşib.",
   reading_same: "Təxminən eynidir: belə fərq təsadüfi də ola bilər.",
@@ -68,7 +68,7 @@ const az = {
 
   figure: "{label}: **{value}**",
   under_five: "5 nəfərdən az",
-  all_but_few: "hamısı, 5 nəfərdən azı istisna olmaqla",
+  all_but_few: "demək olar ki, hamısı (qalanı 5 nəfərdən az)",
   minutes: "{value} dəq",
   hours: "{value} saat",
   with_usual: "{value} (adətən {usual})",
@@ -140,7 +140,7 @@ const az = {
     "Adamı ikinci həftədə tanış ad və ya yarımçıq söhbət qaytarır.",
   step_retention: "Yeni üzvlərin əvvəlki söhbətinə qayıt",
   how_retention:
-    "{welcome} kanalında 1-2 həftə əvvəl yazmış 3 nəfəri tap və mesajına cavab yaz: “O məsələ necə oldu?”",
+    "{welcome} kanalında 1-2 həftə əvvəl yazmış 3 nəfəri tap və hər birinin mesajına cavab yaz: “O məsələ necə oldu?”",
   alt_retention:
     "3 yeni üzvün hər birini eyni mövzu ilə məşğul olan köhnə bir üzvlə tanış et: ikisinin də adını kanalda @ ilə yaz və bir ortaq sual ver.",
   done_retention: "3 yeni üzvlə söhbət davam edir.",
@@ -158,7 +158,7 @@ const az = {
   how_pulse_autonomy:
     "{community} kanalında növbəti mövzu və ya tədbir üçün üç variantlı səsvermə aç və qalib variantı bu həftə yerinə yetir.",
   how_pulse_energy:
-    "{community} kanalında soruş: “Burada nə həvəs verir, nə yorur?” Ən çox təkrarlanan bir şeyi bu həftə dəyiş.",
+    "{community} kanalında soruş: “Burada nə həvəs verir, nə yorur?” Yoran şeylərdən ən çox adı çəkiləni bu həftə dəyiş.",
   how_pulse_safety:
     "{community} kanalında özün sadə bir sual ver və bilmədiyini açıq yaz: “Bunu heç vaxt tam başa düşməmişəm”. Gələn ilk cavaba təşəkkür et.",
   how_pulse_usefulness:
@@ -197,10 +197,9 @@ const az = {
     "2 üzvlə razılaş: {daily} kanalında ilk cavabı növbə ilə onlar yazsın. Sual maraqsızdırsa və hələ cavab yoxdursa, `/daily trigger` ilə dəyiş.",
   done_daily_question: "5 gün dalbadal hər sualın ən azı 3 cavabı var.",
 
-  label_stickiness:
-    "Həftə ərzində aktiv olanlardan adi bir gündə gələnlərin payı",
+  label_stickiness: "Həftəlik aktiv üzvlərdən orta hesabla bir gündə gələnlər",
   reason_stickiness:
-    "Üzvlər gəlir, amma növbəti dəfə nə vaxt qayıtmalı olduqlarını bilmirlər.",
+    "Sabit gün olanda üzv nə vaxt qayıdacağını əvvəlcədən bilir.",
   step_stickiness: "Həftənin bir gününə sabit mövzu təyin et",
   how_stickiness:
     "{community} kanalında çərşənbə günü “Nə üzərində işləyirsən?” mövzusunu aç (ən canlı vaxt: {time}). Hər həftə eyni gün, eyni saat.",
@@ -374,7 +373,7 @@ const en: Record<keyof typeof az, string> = {
   how_pulse_autonomy:
     "Open a vote with three options for the next topic or event in {community}, and carry out the winner this week.",
   how_pulse_energy:
-    "Ask in {community}: “What here gives you energy, and what drains it?” Change the one thing named most this week.",
+    "Ask in {community}: “What here gives you energy, and what drains it?” Of the things that drain, change the one named most this week.",
   how_pulse_safety:
     "Ask a simple question in {community} yourself and admit that you don't know: “I never fully understood this”. Thank the first person who answers.",
   how_pulse_usefulness:
@@ -415,7 +414,8 @@ const en: Record<keyof typeof az, string> = {
     "Every question has at least 3 answers, 5 days in a row.",
 
   label_stickiness: "Share of weekly active members here on an average day",
-  reason_stickiness: "People come, but don't know when to come back next.",
+  reason_stickiness:
+    "With a fixed day, members know in advance when to come back.",
   step_stickiness: "Give one day of the week a fixed topic",
   how_stickiness:
     "On Wednesday, open a “What are you working on?” thread in {community} (liveliest: {time}). Same day, same time, every week.",

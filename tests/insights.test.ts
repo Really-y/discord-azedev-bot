@@ -210,6 +210,18 @@ describe("/insights", () => {
     await db.dailyQuestion.deleteMany();
   });
 
+  it("has another idea each week for someone who does everything", async () => {
+    const all = { messages: 3, replies: 2, newcomerReplies: 1, dailyAnswers: 1, channelsUsed: 3, questsCompleted: 1 };
+    const userId = await seed(20, {}, all);
+    const steps = new Set<string>();
+    for (const day of ["08", "15", "22"]) {
+      vi.setSystemTime(new Date(`2026-07-${day}T08:00:00Z`));
+      const fields = (await open(userId)).last().embeds[0].fields!;
+      steps.add(fields.find((field) => field.name.includes("Bir kiçik addım"))!.value);
+    }
+    expect(steps.size).toBe(3);
+  });
+
   it("remembers its step for next time, and forgets it with the consent", async () => {
     const userId = await seed(10, {}, { messages: 1 });
     await open(userId);
@@ -221,7 +233,7 @@ describe("/insights", () => {
     vi.setSystemTime(new Date("2026-07-16T08:00:00Z"));
     const later = await open(userId);
     expect(later.text()).toContain("Keçən dəfəki addım");
-    expect(later.text()).toContain("sənlik deyildi");
+    expect(later.text()).toContain("uyğun olmaya bilər");
     expect(await stored()).not.toBe(first);
     await click("withdraw", userId);
     expect(await stored()).toBeNull();

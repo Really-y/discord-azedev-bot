@@ -8,27 +8,29 @@ const az = {
     "Cavab anonimdir, bir düymə bəs edir. Sorğu cümə axşamı saat 12:00-da bağlanır, o vaxta qədər fikrini dəyişə bilərsən.",
   ].join("\n\n"),
   privacy:
-    "Cavab adınla saxlanmır. Təkrar səsi tanımağa kömək edən açar sorğu bağlananda silinir.",
+    "Cavab adınla saxlanmır. Təkrar səsi tanıyan texniki açar da sorğu bağlananda silinir.",
   voted:
     "Cavabın qeyd olundu: **{score}/5**. Cümə axşamı saat 12:00-a qədər dəyişə bilərsən. Nəticə sorğu bağlanandan sonra görünəcək.",
   closed_vote: "Bu sorğu artıq bağlanıb.",
   closed_title: "📊 Sorğu bağlandı",
   closed_body: "**{statement}**\n\nCavab verənlərə təşəkkürlər.",
   too_few:
-    "**{statement}**\n\nCavab verənlərə təşəkkürlər. 5-dən az cavab gəldi, ona görə nəticə göstərilmir ki, heç kimin cavabı bilinməsin.",
+    "**{statement}**\n\nCavab verənlərə təşəkkürlər. 5-dən az cavab gəldi. Heç kimin cavabı bilinməsin deyə nəticə göstərilmir.",
   result_title: "📊 Nəticə: {dimension}",
   average: "Orta bal: **{average}** / 5 · cavab sayı: {votes}",
-  compare_up: "Bu sual əvvəl veriləndə orta {average} idi, indi yüksəkdir.",
-  compare_down: "Bu sual əvvəl veriləndə orta {average} idi, indi aşağıdır.",
+  compare_up:
+    "Bu sual əvvəl veriləndə orta bal {average} idi, indi ondan yüksəkdir.",
+  compare_down:
+    "Bu sual əvvəl veriləndə orta bal {average} idi, indi ondan aşağıdır.",
   compare_same:
-    "Bu sual əvvəl veriləndə orta {average} idi. Fərq təsadüfi ola biləcək qədər kiçikdir.",
+    "Bu sual əvvəl veriləndə orta bal {average} idi. Fərq kiçikdir, təsadüfi də ola bilər.",
 
   name_belonging: "mənsubluq hissi",
-  name_competence: "biliklərin lazım olması",
+  name_competence: "başqalarına kömək edə bilmək",
   name_autonomy: "söz sahibi olmaq",
   name_energy: "həvəs",
   name_safety: "rahat sual vermək",
-  name_usefulness: "fayda",
+  name_usefulness: "işə yarayan biliklər",
 
   statement_belonging: "Özümü bu icmanın bir hissəsi sayıram.",
   statement_competence: "Bildiklərim burada kiməsə lazım olur.",
@@ -38,7 +40,7 @@ const az = {
   statement_usefulness: "Son bir ayda burada işimə yarayan bir şey öyrənmişəm.",
 
   follow_belonging:
-    "Söhbət üçün: burada özünü ilk dəfə nə vaxt “öz yerində” hiss etdin, ya da buna nə mane olur?",
+    "Söhbət üçün: özünü bu icmanın bir hissəsi kimi ilk dəfə nə vaxt hiss etdin, ya da buna nə mane olur?",
   follow_competence:
     "Söhbət üçün: hansı mövzuda kiməsə kömək edə bilərsən, amma hələ heç kim soruşmayıb?",
   follow_autonomy:
@@ -46,7 +48,7 @@ const az = {
   follow_energy:
     "Söhbət üçün: buradakı hansı söhbət sənə həvəs verir, hansı yorur?",
   follow_safety:
-    "Söhbət üçün: hansı sualı yazıb sonra silmisən? İndi paylaşa bilərsən.",
+    "Söhbət üçün: yazıb sonra sildiyin sual olub? İstəsən, indi paylaş.",
   follow_usefulness:
     "Söhbət üçün: bu ay burada nə öyrəndin, ya da nə öyrənmək istərdin?",
 };
@@ -77,11 +79,11 @@ const en: Record<keyof typeof az, string> = {
     "Last time this question averaged {average}. The difference is small enough to be chance.",
 
   name_belonging: "belonging",
-  name_competence: "being useful to others",
+  name_competence: "being able to help others",
   name_autonomy: "having a say",
   name_energy: "enthusiasm",
   name_safety: "comfort asking questions",
-  name_usefulness: "usefulness",
+  name_usefulness: "knowledge you can use",
 
   statement_belonging: "I consider myself part of this community.",
   statement_competence: "What I know is useful to someone here.",
@@ -101,7 +103,7 @@ const en: Record<keyof typeof az, string> = {
   follow_energy:
     "To discuss: which conversations here give you energy, and which ones drain it?",
   follow_safety:
-    "To discuss: which question did you write and then delete? You can post it now.",
+    "To discuss: is there a question you wrote and then deleted? If you like, post it now.",
   follow_usefulness:
     "To discuss: what is one thing you learned here this month, or would like to learn?",
 };

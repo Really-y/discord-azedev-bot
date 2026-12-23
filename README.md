@@ -23,8 +23,8 @@ Saatlar Bakı vaxtı ilədir. Bot həmin vaxt işləmirsə, həmin gün bir az g
 
 ### Psixoloji hissə
 
-- **`/quiz`**: 6 qısa vəziyyət. Üzv serverdə necə iştirak etməyi sevdiyini tapır (kömək edən, əlaqə quran, hədəf qoyan, kəşf edən) və tapşırıqları buna uyğunlaşır. Cavablar bir istiqamətə yığılmasa, bot ad qoymur, üzv istəsə, özü seçir.
-- **`/insights`**: üzvün son 28 gündə nə etdiyi, `/quiz`-də nəyi seçdiyi və ikisinin nə qədər uyğun gəldiyi. Sonda bir kiçik addım və harada başlamaq: cavab gözləyən real mesaj və ya günün sualı. Növbəti dəfə keçən addımdan nə alındığı görünür. Qiymət (bal) verilmir, yalnız öz əvvəlki 28 günü ilə müqayisə olunur. Yalnız özü razılıq verəndən sonra və yalnız özünə görünür.
+- **`/quiz`**: 6 qısa vəziyyət. Üzv serverdə necə iştirak etməyi sevdiyini tapır (kömək edən, əlaqə quran, hədəf qoyan, kəşf edən) və tapşırıqları buna uyğunlaşır. Cavablarda heç bir üsul üstün olmasa, bot nəticə çıxarmır; üzv istəsə, üsulu özü seçir.
+- **`/insights`**: üzvün son 28 gündə nə etdiyi, `/quiz`-də nəyi seçdiyi və ikisinin nə qədər uyğun gəldiyi. Sonda bir kiçik addım təklif olunur və haradan başlamaq göstərilir: cavab gözləyən real mesaj və ya günün sualı. Növbəti dəfə əvvəlki addımın nəticəsi görünür. Qiymət (bal) verilmir, yalnız öz əvvəlki 28 günü ilə müqayisə olunur. Yalnız özü razılıq verəndən sonra və yalnız özünə görünür.
 - **`/health`**: adminə bu həftə üçün bir konkret addım və icmanın ümumi mənzərəsi. Yeni üzvlərin neçə faizi cavab alır, neçə nəfər uzaqlaşır (ad yox, say), hansı saatlar canlıdır. Həftəlik hesabat verdiyi addımı yadda saxlayır və vaxtı çatanda “o vaxt / indi” müqayisəsini göstərir. Bunun üçün admin hesabatı kanalı təyin olunmalıdır.
 
 Bunlar diaqnoz və ya şəxsiyyət testi deyil: bot yalnız fəaliyyət saylarını oxuyur.
@@ -73,7 +73,7 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
    npm start
    ```
    Prisma-nın yeni versiya təklifinə məhəl qoyma.
-4. Discord-da `/ayar setup` yaz. Oxşar kanalın artıq varsa (məsələn, `#ümumi`), əvvəlcə onu `/ayar channel` ilə seç, bot ikincisini yaratmasın. Sonra server tənzimləmələrində botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter, Daily Question) yuxarı çək. `/ayar view` işləməyən tənzimləməni ⚠️ ilə göstərir.
+4. Discord-da `/ayar setup` yaz. Oxşar kanalın artıq varsa (məsələn, `#ümumi`), əvvəlcə onu `/ayar channel` ilə seç ki, bot ikincisini yaratmasın. Sonra server tənzimləmələrində botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter, Daily Question) yuxarı çək. `/ayar view` işləməyən tənzimləməni ⚠️ ilə göstərir.
 5. “Greeter” rolunu yeni üzvləri qarşılamaq istəyən 2-3 nəfərə ver.
 6. Bot daim işləməlidir. Server yenidən başlayanda və ya xəta olanda özü qalxsın deyə, `npm start` əvəzinə pm2 işlət:
 
@@ -86,7 +86,7 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
 
    Loglar: `pm2 logs azedev`. `--kill-timeout` vacibdir: bot dayananda başladığı paylaşımı bitirir, yoxsa eyni paylaşım iki dəfə gedə bilər.
 
-**Bir funksiyanı söndürmək:** `/ayar off` ilə onun kanalını və ya rolunu seç. Kanalı sadəcə silmə: bot günün sualı, Coffee Roulette və liderlər kanallarını növbəti dəfə işə düşəndə yenidən yaradır.
+**Bir funksiyanı söndürmək:** `/ayar off` ilə onun kanalını və ya rolunu seç. Kanalı silmək kifayət deyil: bot günün sualı, Coffee Roulette və liderlər kanallarını növbəti dəfə işə düşəndə yenidən yaradır.
 
 ### Köhnə versiyadan keçid
 
@@ -108,7 +108,7 @@ npm start                                # daimi işləmək üçün: yuxarıdak�
 1. Oxşar kanalların varsa, `/ayar channel` ilə seç, sonra `/ayar setup` yaz. Bunsuz qarşılama, birgə hədəf, sorğu və admin hesabatı işləmir.
 2. `/ayar view` yaz və ⚠️ ilə başlayan sətirləri düzəlt.
 3. “Greeter” rolunu 2-3 nəfərə ver.
-4. “Active Member”, “Veteran” və “Elite” rollarını indi hər üzv qeyd (ping) edə bilir. Server ayarlarında bu üç rolda **Allow anyone to @mention this role** seçimini söndür. “Greeter” rolunda açıq qalsın.
+4. “Active Member”, “Veteran” və “Elite” rollarını indi hər üzv qeyd (ping) edə bilir. Server tənzimləmələrində bu üç rolda **Allow anyone to @mention this role** seçimini söndür. “Greeter” rolunda açıq qalsın.
 5. “Canlı görüş yarat” düyməsi üçün botun roluna **Create Events** icazəsi ver. Görüş gizli səsli kanalda olacaqsa, bot həmin kanalı görməli və ona qoşula bilməlidir (**View Channel**, **Connect**).
 6. Yeni üzvləri başqa bot da salamlayırsa, birini söndür.
 7. Üzvlərə `/notify` ilə xəbər ver.

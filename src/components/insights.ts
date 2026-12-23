@@ -33,7 +33,7 @@ import { findWaiting } from "../services/waitingMessages.js";
 import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { messageUrl } from "../utils/text.js";
-import { clock } from "../utils/time.js";
+import { clock, dayKey, daysBetween, weekStart } from "../utils/time.js";
 
 const PREFIX = "insights";
 interface InsightsView {
@@ -96,6 +96,12 @@ function factLines(
     if (facts.length === 0) return [];
     return [`${tInsights(lang, `dim_${dimension}`)}: ${facts.join(" · ")}`];
   });
+}
+
+/** Who does everything regularly gets another idea each week. */
+function balancedStep(): 0 | 1 | 2 {
+  const weeks = daysBetween("1970-01-05", weekStart(dayKey())) / 7;
+  return (weeks % 3) as 0 | 1 | 2;
 }
 
 function stepName({ dimension, motivation }: Step): string {
@@ -164,7 +170,9 @@ function reportEmbed(
   embed.addFields({
     name: tInsights(lang, "step_title"),
     value: [
-      step ? stepText(lang, step) : tInsights(lang, "step_balanced"),
+      step
+        ? stepText(lang, step)
+        : tInsights(lang, `step_balanced_${balancedStep()}`),
       ...(target ? [target.text] : []),
       ...(!isStepNew && progress ? [progress] : []),
       ...(motivation ? [] : [tInsights(lang, "quiz_hint")]),
@@ -264,7 +272,9 @@ async function lookAround(
     };
   }
   const { step } = report;
-  const isOwnChoice = step && SELF_DIRECTED.includes(stepName(step));
+  const isOwnChoice = step
+    ? SELF_DIRECTED.includes(stepName(step))
+    : balancedStep() !== 0;
   const [target, health] = await Promise.all([
     isOwnChoice
       ? null

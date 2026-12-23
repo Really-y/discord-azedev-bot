@@ -197,7 +197,7 @@ describe("weekly pulse", () => {
     for (const score of [4, 4, 4, 4, 4]) await vote(id, score);
     at(THURSDAY_NOON);
     await runPulse(client());
-    expect(channel.sent[1].embeds[0].description).toContain("orta 2,0 idi, indi yüksəkdir");
+    expect(channel.sent[1].embeds[0].description).toContain("orta bal 2,0 idi, indi ondan yüksəkdir");
   });
 
   it.each(["az", "en"])("renders every dimension (%s)", async (lang) => {

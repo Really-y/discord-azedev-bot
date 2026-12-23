@@ -18,12 +18,12 @@ const az = {
     "Bütün suallara cavab verdin. Düyməni bassan, nəticə göstəriləcək və tapşırıqlarını uyğunlaşdırmaq üçün saxlanacaq.",
   submit: "Nəticəni göstər və saxla",
   result_title: "{emoji} {type}",
-  mixed_title: "🧭 Cavabların bir istiqamətə yığılmayıb",
+  mixed_title: "🧭 Cavablarında bir üsul üstün deyil",
   mixed_body:
-    "Heç bir üsulu 6 dəfədən ən azı 3 dəfə seçməmisən, ona görə sənə ad qoymuram və heç nə saxlanmadı. Bu da normal nəticədir: çox adam bir neçə cür iştirak edir.",
+    "6 cavabında heç bir üsul 3 dəfə təkrarlanmayıb, ona görə konkret nəticə çıxmadı və heç nə saxlanmadı. Bu da normaldır: çox adam bir neçə cür iştirak edir.",
   mixed_choose:
     "İstəsən, gündəlik tapşırıqların üçün birini özün seç. Seçimin saxlanacaq, `/quiz` ilə istənilən vaxt silə bilərsən.",
-  secondary: "Buna yaxın ikinci üsulun: **{emoji} {type}**",
+  secondary: "Buna yaxın olan digər üsul: **{emoji} {type}**",
   counts: "Cavabların: {counts}",
   ways_title: "Bunları burada sınaya bilərsən",
   changes_title: "Nə dəyişir",
@@ -43,11 +43,11 @@ const az = {
   delete: "Nəticəni sil",
   deleted_title: "Nəticə silindi",
   deleted_body:
-    "Tapşırıqların artıq heç bir iştirak üsuluna üstünlük vermir. İstədiyin vaxt `/quiz` ilə yenidən keçə bilərsən.",
-  retake: "Yenidən keç",
+    "Tapşırıqların artıq heç bir iştirak üsuluna görə seçilmir. İstədiyin vaxt `/quiz` ilə suallara yenidən cavab verə bilərsən.",
+  retake: "Yenidən cavab ver",
   stale: "Bu düymə köhnəlib. `/quiz` yazıb yenisini aç.",
   public_body:
-    "{user} öz cavablarına görə: **{emoji} {type}**\n{line}\n\nÖzünkünə bax: `/quiz`",
+    "{user} öz cavablarına görə: **{emoji} {type}**\n{line}\n\nÖz nəticəni öyrən: `/quiz`",
   public_footer: "6 cavabın xülasəsidir, şəxsiyyət testi deyil.",
 
   type_helper: "Kömək edən",
@@ -55,22 +55,22 @@ const az = {
   type_achiever: "Hədəf qoyan",
   type_explorer: "Kəşf edən",
 
-  line_helper: "Cavablarında ən çox kiminsə probleminə qoşulmağı seçib.",
+  line_helper: "Cavablarında ən çox başqalarına kömək etməyi seçib.",
   line_connector: "Cavablarında ən çox insanlarla söhbəti seçib.",
   line_achiever: "Cavablarında ən çox aydın hədəfi seçib.",
   line_explorer: "Cavablarında ən çox yeni mövzuları seçib.",
 
   about_helper:
-    "Burada əsas olan kiminsə probleminə qoşulmaqdır. Hər suala cavab vermək sənin borcun deyil: öz işin yarımçıq qalırsa, sualı başqasına saxla.",
+    "Bu üsulda əsas olan başqasının problemini birlikdə həll etməkdir. Hər suala cavab vermək sənin borcun deyil: öz işin yarımçıq qalırsa, sualı başqasına saxla.",
   about_connector:
-    "Burada mövzudan çox, kimlərlə birlikdə olmağın önəmlidir. Söhbət uzananda əsas sual itə bilər, onu yada salmaq da köməkdir.",
+    "Bu üsulda mövzudan çox, kimlərlə söhbət etdiyin önəmlidir. Söhbət uzananda əsas sual itə bilər, onu yada salmaq da köməkdir.",
   about_achiever:
-    "Burada əsas olan aydın hədəf və tamamlanan işdir. Rəqəm yalnız işarədir: bəzən ən faydalı mesaj heç bir tapşırığa düşmür.",
+    "Bu üsulda əsas olan aydın hədəf və tamamlanan işdir. Rəqəm hər şeyi göstərmir: bəzən ən faydalı mesaj heç bir tapşırıqda sayılmır.",
   about_explorer:
-    "Burada əsas olan yeni mövzu və “bu necə işləyir?” sualıdır. Tapdığını bir-iki cümlə ilə yaz: həm özün unutmazsan, həm də başqasına lazım olar.",
+    "Bu üsulda əsas olan yeni mövzular və “bu necə işləyir?” sualıdır. Tapdığını bir-iki cümlə ilə yaz: həm özün unutmazsan, həm də başqasına lazım olar.",
 
   ways_helper: [
-    "`/preferences` ilə bildiyin mövzuları seç: cavabsız qalan suallar sənə çatsın. Tam həlli bilməsən, ilk nəyi yoxlamalı olduğunu göstər.",
+    "`/preferences` ilə bildiyin mövzuları seç: cavabsız qalan suallar sənə çatsın. Tam həlli bilməsən, ilk növbədə nəyi yoxlamaq lazım olduğunu yaz.",
     "Yeni üzvün ilk mesajına cavab ver və nə üzərində işlədiyini soruş.",
     "Problem həll olunanda səbəbi bir cümlə ilə yaz ki, sonra axtaran da tapsın.",
   ].join("\n"),
@@ -80,9 +80,9 @@ const az = {
     "Səsli kanala gir və mövzunu əvvəlcədən yaz ki, qoşulmaq asan olsun.",
   ].join("\n"),
   ways_achiever: [
-    "Bazar ertəsi bir cümlə yaz: “Bu həftə nəyi bitirirəm”. Cümə günü nəticəni əlavə et.",
-    "Günün üç tapşırığından birini seç və onu bitir. Üçü də məcburi deyil.",
-    "Bir sualı axıra qədər apar: cavab yaz, sonra işləyib-işləmədiyini soruş.",
+    "Bazar ertəsi bir cümlə yaz: “Bu həftə … bitirəcəyəm”. Cümə günü nəticəni əlavə et.",
+    "Günün üç tapşırığından birini seç və onu bitir. Üçünü də bitirmək məcburi deyil.",
+    "Bir sualı axıra qədər apar: cavab yaz, sonra cavabın işə yarayıb-yaramadığını soruş.",
   ].join("\n"),
   ways_explorer: [
     "Heç yazmadığın bir kanalda bir sual ver.",
@@ -99,18 +99,18 @@ const az = {
   q2: "Kimsə yazır: “Kodum işləmir, iki saatdır səbəbini tapmıram”. Sən nə edirsən?",
   q2_helper: "Kodu göndərməsini istəyirəm, birlikdə baxırıq",
   q2_connector: "Bu mövzunu bilən üzvü çağırıram, tanış olsunlar",
-  q2_achiever: "Nəyi hansı sıra ilə yoxlamalı olduğunu siyahı ilə yazıram",
+  q2_achiever: "Yoxlanacaq şeyləri sıra ilə yazıb göndərirəm",
   q2_explorer: "Xətanın özü maraqlıdır, niyə yarandığını araşdırıram",
 
-  q3: "Hakaton komandasındasan. Hansı işi özün götürürsən?",
+  q3: "Hakaton komandasındasan. Hansı işi öz üzərinə götürürsən?",
   q3_helper: "Kim ilişib qalsa, ona qoşulmağı",
-  q3_connector: "Hamının danışmasını və bir-birini eşitməsini təmin etməyi",
+  q3_connector: "Hamının söz deməsinə və bir-birini dinləməsinə fikir verməyi",
   q3_achiever: "Vaxt planını: demo saatında hər şey işləməlidir",
   q3_explorer: "Komandada heç kimin işlətmədiyi API-ni sınamağı",
 
   q4: "Layihəni bitirdin. Ən çox nə xoşuna gəlir?",
   q4_helper: "Kiminsə işini yüngülləşdirməsi",
-  q4_connector: "Onu kimlərlə birlikdə qurmağım",
+  q4_connector: "Onu başqaları ilə birlikdə qurmağım",
   q4_achiever: "Planladığım hər bəndin tamamlanması",
   q4_explorer: "Yolda öyrəndiyim gözlənilməz şeylər",
 
@@ -144,9 +144,9 @@ const en: Record<keyof typeof az, string> = {
     "You answered every question. The button shows your result and saves it so your quests can adapt.",
   submit: "Show and save my result",
   result_title: "{emoji} {type}",
-  mixed_title: "🧭 Your answers point in several directions",
+  mixed_title: "🧭 No single way stands out in your answers",
   mixed_body:
-    "You chose no single way of taking part in at least 3 of 6 answers, so I put no name on it and saved nothing. That is a normal result: many people take part in several ways.",
+    "No way of taking part came up 3 times in your 6 answers, so there is no clear result and nothing was saved. That is normal: many people take part in several ways.",
   mixed_choose:
     "If you like, choose one yourself for your daily quests. The choice is saved, and you can delete it with `/quiz` at any time.",
   secondary: "Close second: **{emoji} {type}**",
@@ -181,14 +181,13 @@ const en: Record<keyof typeof az, string> = {
   type_achiever: "Goal-setter",
   type_explorer: "Explorer",
 
-  line_helper:
-    "In their answers they mostly chose joining in on someone's problem.",
+  line_helper: "In their answers they mostly chose helping others.",
   line_connector: "In their answers they mostly chose talking with people.",
   line_achiever: "In their answers they mostly chose clear goals.",
   line_explorer: "In their answers they mostly chose new topics.",
 
   about_helper:
-    "This is about joining in on someone's problem. Answering every question is not your job: if your own work is slipping, leave one for somebody else.",
+    "What matters here is solving someone's problem together. Answering every question is not your job: if your own work is slipping, leave one for somebody else.",
   about_connector:
     "This is about who you are with, more than about the topic. Long chats can lose the original question, and bringing it back helps too.",
   about_achiever:
