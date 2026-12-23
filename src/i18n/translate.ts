@@ -1,7 +1,5 @@
 export type Lang = "az" | "en";
 
-export const LANGUAGES: readonly Lang[] = ["az", "en"];
-
 export type Vars = Record<string, string | number>;
 
 type Dictionary<K extends string> = Record<Lang, Record<K, string>>;

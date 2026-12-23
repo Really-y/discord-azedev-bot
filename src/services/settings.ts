@@ -148,36 +148,38 @@ export async function getGreeterRoleId(): Promise<string> {
   return getSetting(SETTING_KEYS.greeterRoleId);
 }
 
+function parseIds(list: string | undefined): string[] {
+  return (list ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+}
+
+/** The admins from .env. They cannot be removed with a command. */
+export function envAdminIds(): string[] {
+  return parseIds(process.env.ADMIN_USER_IDS);
+}
+
+/**
+ * The admins added by command. Read without the .env fallback of `getSetting`:
+ * a copy of those stored here would outlive their removal from .env.
+ */
+async function addedAdminIds(): Promise<string[]> {
+  const key = SETTING_KEYS.adminUserIds;
+  const row = await db.setting.findUnique({ where: { key } });
+  return parseIds(row?.value);
+}
+
 export async function getAdminUserIds(): Promise<string[]> {
-  const raw = await getSetting(SETTING_KEYS.adminUserIds);
-  const envIds = (process.env.ADMIN_USER_IDS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const dbIds = raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return [...new Set([...envIds, ...dbIds])];
+  return [...new Set([...envAdminIds(), ...(await addedAdminIds())])];
 }
 
 export async function addAdminUserId(userId: string): Promise<void> {
-  const current = await getSetting(SETTING_KEYS.adminUserIds);
-  const ids = current
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (ids.includes(userId)) return;
-  ids.push(userId);
-  await setSetting(SETTING_KEYS.adminUserIds, ids.join(","));
+  const ids = new Set(await addedAdminIds()).add(userId);
+  await setSetting(SETTING_KEYS.adminUserIds, [...ids].join(","));
 }
 
 export async function removeAdminUserId(userId: string): Promise<void> {
-  const current = await getSetting(SETTING_KEYS.adminUserIds);
-  const ids = current
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .filter((id) => id !== userId);
+  const ids = (await addedAdminIds()).filter((id) => id !== userId);
   await setSetting(SETTING_KEYS.adminUserIds, ids.join(","));
 }

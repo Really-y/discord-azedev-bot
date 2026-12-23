@@ -182,9 +182,9 @@ Changing one means changing those texts too.
 | Nothing is recorded about members with `trackingOptOut`, and nothing public shows that they opted out | every service |
 | Individual analysis: own data, after consent, ephemeral | `insights.ts`, `quiz.ts` |
 | Groups under five are hidden from admins, also when only one side of a share is that small, and the report is worked out once a day so that two reports cannot be compared | `domain/health.ts`, `services/health.ts` |
-| Who thanked whom is recognisable for one day only | `housekeeping.ts` |
+| Who thanked whom is recognisable until the following night only | `housekeeping.ts` |
 | An unanswered message is kept as a link with its author, never as text, until someone writes there or for a week. Its topic is a keyword match made when it arrives (`domain/helpTopics.ts`) | `waitingMessages.ts` |
-| Which introductions, daily answers and calls for help the bot posted for whom: 30 days | `memberPosts.ts` |
+| Which of its own posts stand for whom (introductions, daily answers, calls for help, alerts and reply notices): 30 days | `memberPosts.ts` |
 | Deleted rows are also erased from the database file | `housekeeping.ts` |
 | Pulse votes are keyed with a secret that is erased on closing | `pulse.ts` |
 | Direct messages only with `dmOptIn` | `reengagement.ts` |

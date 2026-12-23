@@ -143,7 +143,6 @@ async function findTarget(
 export const thanksCommand: PrefixCommand = {
   name: "thanks",
   aliases: ["təşəkkür", "tesekkur", "sağol", "sagol"],
-  description: "Üzvə təşəkkür et / Thank a member",
   async execute(message: Message, args: string[]): Promise<void> {
     if (!message.guild) return;
     const lang = await getLang();

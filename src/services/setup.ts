@@ -174,8 +174,9 @@ export function opensPrivateChannels(guild: Guild, role: Role): boolean {
 
 export async function fetchSendable(
   client: Client,
-  channelId: string,
+  channelId: string | null,
 ): Promise<SendableChannels | null> {
+  if (!channelId) return null;
   const channel = await client.channels.fetch(channelId).catch(() => null);
   return channel?.isSendable() ? channel : null;
 }

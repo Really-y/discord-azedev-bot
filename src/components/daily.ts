@@ -24,7 +24,7 @@ import { getLang, getPingRoleId } from "../services/settings.js";
 import { roleProblem } from "../services/setup.js";
 import { tDaily } from "../i18n/daily.js";
 import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
-import { DAILY_PARTICIPATION_POINTS, XP_VALUES } from "../utils/constants.js";
+import { DAILY_ANSWER_REWARD } from "../utils/constants.js";
 import {
   errorEmbed,
   successEmbed,
@@ -165,11 +165,7 @@ async function submitAnswer(
       discordId,
       username,
       metrics: { dailyAnswers: 1 },
-      xp: XP_VALUES.dailyParticipation,
-      points: {
-        amount: DAILY_PARTICIPATION_POINTS,
-        reason: "Daily question answer",
-      },
+      ...DAILY_ANSWER_REWARD,
     });
     if (interaction.guild) {
       await applyLevelRoles(interaction.guild, discordId, events);
@@ -180,8 +176,8 @@ async function submitAnswer(
   const lines = [
     tDaily(lang, "answered_where", { channel: `<#${channelId}>` }),
     tDaily(lang, CLAIM_TEXT[claim], {
-      points: DAILY_PARTICIPATION_POINTS,
-      xp: XP_VALUES.dailyParticipation,
+      points: DAILY_ANSWER_REWARD.points.amount,
+      xp: DAILY_ANSWER_REWARD.xp,
     }),
     ...progressLines(events, lang),
   ];

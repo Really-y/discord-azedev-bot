@@ -9,6 +9,8 @@ import type { Client, SendableChannels, TextChannel } from "discord.js";
 import type { Prisma } from "@prisma/client";
 import { db } from "./database.js";
 import { getChannelIds, getLang } from "./settings.js";
+import { fetchSendable } from "./setup.js";
+import { isNewcomer } from "../domain/newcomers.js";
 import {
   matchFew,
   matchMembers,
@@ -18,10 +20,8 @@ import type { CoffeeMember, PastPair } from "../domain/coffeeMatching.js";
 import { ICEBREAKERS, tCoffee } from "../i18n/coffee.js";
 import type { Lang } from "../i18n/translate.js";
 import {
-  COFFEE_ROULETTE_POINTS,
-  NEWCOMER_DAYS,
+  COFFEE_REWARD,
   ROULETTE_ACTIVE_WINDOW_DAYS,
-  XP_VALUES,
 } from "../utils/constants.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
@@ -75,11 +75,6 @@ const mention = (discordId: string) => `<@${discordId}>`;
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
-
-const REWARD = {
-  points: COFFEE_ROULETTE_POINTS,
-  xp: XP_VALUES.coffeeRoulette,
-};
 
 export function joinButton(lang: Lang): ButtonBuilder {
   return new ButtonBuilder()
@@ -148,7 +143,7 @@ export async function createPairs(
       ...AVAILABLE,
       lastActive: { gte: new Date(now - ROULETTE_ACTIVE_WINDOW_DAYS * DAY_MS) },
     },
-    select: { id: true, discordId: true, joinedAt: true },
+    select: { id: true, discordId: true, joinedAt: true, firstMessageAt: true },
   });
   if (users.length < 2) return { created: 0, sittingOut: null };
 
@@ -172,10 +167,9 @@ export async function createPairs(
       : null,
   );
 
-  const newcomerSince = now - NEWCOMER_DAYS * DAY_MS;
   const members = users.map((user): CoffeeMember => ({
     id: user.id,
-    isNewcomer: (user.joinedAt?.getTime() ?? 0) >= newcomerSince,
+    isNewcomer: isNewcomer(user),
     waiting: waiting.has(user.id),
   }));
   const past = history.map((pair): PastPair => ({
@@ -308,7 +302,7 @@ async function openThread(
         tCoffee(lang, "starters_title"),
         tCoffee(lang, "thread_body", {
           questions: startersText(lang),
-          ...REWARD,
+          ...COFFEE_REWARD,
         }),
       ),
     ],
@@ -347,7 +341,7 @@ async function notifyPairs(
           tCoffee(lang, "starters_title"),
           tCoffee(lang, "channel_body", {
             questions: startersText(lang),
-            ...REWARD,
+            ...COFFEE_REWARD,
           }),
         ),
       ],
@@ -392,8 +386,7 @@ async function fetchCoffeeChannel(
 ): Promise<SendableChannels | null> {
   const { coffeeRoulette } = await getChannelIds();
   if (!coffeeRoulette) return null;
-  const channel = await client.channels.fetch(coffeeRoulette).catch(() => null);
-  return channel?.isSendable() ? channel : null;
+  return fetchSendable(client, coffeeRoulette);
 }
 
 /**

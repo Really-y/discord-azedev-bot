@@ -1,3 +1,4 @@
+import { median } from "../utils/median.js";
 import type { ActivityMetric } from "./metrics.js";
 import { weekdayIndex } from "../utils/time.js";
 
@@ -49,15 +50,6 @@ export function nextGoalMetric(
     rotation.find((metric) => metric !== "newcomerReplies" || hasNewcomers) ??
     GOAL_METRICS[0]
   );
-}
-
-function median(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? sorted[middle]
-    : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 function roundDownNicely(value: number): number {

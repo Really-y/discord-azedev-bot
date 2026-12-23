@@ -5,11 +5,14 @@ import { canOpenPulse, isPulseDimension } from "../domain/pulse.js";
 import type { Lang } from "../i18n/translate.js";
 import {
   closeOverduePulses,
+  markPulseAnnounced,
   markPulsePosted,
   preparePulse,
+  unannouncedPulses,
 } from "../services/pulse.js";
 import type { ClosedPulse } from "../services/pulse.js";
 import { getChannelIds, getLang } from "../services/settings.js";
+import { fetchSendable } from "../services/setup.js";
 import { logger } from "../utils/logger.js";
 import { dayKey, localHour } from "../utils/time.js";
 
@@ -24,21 +27,17 @@ export function startPulse(client: Client): void {
 
 export async function runPulse(client: Client): Promise<void> {
   const lang = await getLang();
-  for (const pulse of await closeOverduePulses()) {
+  await closeOverduePulses();
+  for (const pulse of await unannouncedPulses()) {
     await announceResult(client, pulse, lang);
   }
   if (canOpenPulse(dayKey(), localHour())) await openPulse(client, lang);
 }
 
-async function sendableChannel(client: Client, channelId: string) {
-  const channel = await client.channels.fetch(channelId).catch(() => null);
-  return channel?.isSendable() ? channel : null;
-}
-
 async function openPulse(client: Client, lang: Lang): Promise<void> {
   const { community } = await getChannelIds();
   if (!community) return;
-  const channel = await sendableChannel(client, community);
+  const channel = await fetchSendable(client, community);
   if (!channel) {
     logger.warn("pulse: community channel is not reachable");
     return;
@@ -57,10 +56,12 @@ async function announceResult(
   lang: Lang,
 ): Promise<void> {
   const { channelId, messageId, result } = pulse;
-  if (!channelId) return;
   try {
-    const channel = await sendableChannel(client, channelId);
-    if (!channel) return;
+    const channel = await fetchSendable(client, channelId);
+    if (!channel) {
+      logger.warn("pulse: could not post the result, channel not reachable");
+      return;
+    }
     if (messageId) {
       const question = await channel.messages
         .fetch(messageId)
@@ -70,8 +71,10 @@ async function announceResult(
         components: [],
       });
     }
-    if (result)
+    if (result) {
       await channel.send({ embeds: [resultEmbed(lang, pulse, result)] });
+    }
+    await markPulseAnnounced(pulse.id);
   } catch (error) {
     logger.warn("pulse: could not post the result", {
       error: error instanceof Error ? error.message : String(error),

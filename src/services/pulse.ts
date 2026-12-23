@@ -22,6 +22,8 @@ export interface ClosedPulse {
   previousAverage: number | null;
 }
 
+const ANNOUNCE_WITHIN_MS = 24 * 60 * 60 * 1000;
+
 function pulseLock<T>(pulseId: string, task: () => Promise<T>): Promise<T> {
   return withLock(`pulse:${pulseId}`, task);
 }
@@ -94,35 +96,51 @@ export async function votePulse(
   });
 }
 
-/** Closes every pulse past its time and returns the ones to announce. */
-export async function closeOverduePulses(): Promise<ClosedPulse[]> {
+/** Closes every pulse past its time, whether or not Discord can be reached. */
+export async function closeOverduePulses(): Promise<void> {
   const today = dayKey();
   const hour = localHour();
   const open = await db.pulse.findMany({ where: { closedAt: null } });
-  const closed: ClosedPulse[] = [];
   for (const pulse of open) {
-    if (!isPulseOver(dayKey(pulse.openedAt), today, hour)) continue;
-    if (!(await closePulse(pulse))) continue;
-    const summary = await describePulse(pulse);
-    if (summary) closed.push(summary);
+    if (isPulseOver(dayKey(pulse.openedAt), today, hour)) {
+      await closePulse(pulse);
+    }
   }
-  return closed;
 }
 
-async function closePulse(pulse: Pulse): Promise<boolean> {
-  return pulseLock(pulse.id, async () => {
+/** Closed pulses whose result is still to be posted. Old ones are let go. */
+export async function unannouncedPulses(): Promise<ClosedPulse[]> {
+  const closed = await db.pulse.findMany({
+    where: {
+      closedAt: { gte: new Date(Date.now() - ANNOUNCE_WITHIN_MS) },
+      channelId: { not: null },
+    },
+  });
+  const described = await Promise.all(closed.map(describePulse));
+  return described.filter((pulse) => pulse !== null);
+}
+
+/** Forgets where a pulse was posted, which marks its result as announced. */
+export async function markPulseAnnounced(id: string): Promise<void> {
+  await db.pulse.update({
+    where: { id },
+    data: { channelId: null, messageId: null },
+  });
+}
+
+async function closePulse(pulse: Pulse): Promise<void> {
+  await pulseLock(pulse.id, async () => {
     if (!pulse.messageId) {
       // Never reached the channel. Removing it keeps its question in rotation.
       const { count } = await db.pulse.deleteMany({
         where: { id: pulse.id, closedAt: null, responses: { none: {} } },
       });
-      if (count > 0) return false;
+      if (count > 0) return;
     }
-    const { count } = await db.pulse.updateMany({
+    await db.pulse.updateMany({
       where: { id: pulse.id, closedAt: null },
       data: { closedAt: new Date(), secret: null },
     });
-    return count > 0;
   });
 }
 

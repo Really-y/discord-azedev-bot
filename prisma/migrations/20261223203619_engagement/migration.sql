@@ -188,7 +188,6 @@ CREATE TABLE "new_User" (
     "trackingOptOut" BOOLEAN NOT NULL DEFAULT false,
     "insightsConsentAt" DATETIME,
     "motivationType" TEXT,
-    "motivationAt" DATETIME,
     "helpTopics" TEXT,
     "helpAskedAt" DATETIME,
     "lastReminderAt" DATETIME,

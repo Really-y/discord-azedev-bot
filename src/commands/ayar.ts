@@ -7,10 +7,12 @@ import {
 import type { ChatInputCommandInteraction, EmbedBuilder } from "discord.js";
 import { tAdmin } from "../i18n/admin.js";
 import type { Lang } from "../i18n/translate.js";
+import { syncAllRoles } from "../services/gamification.js";
 import { isBotAdmin, mayOffer } from "../services/permissions.js";
 import {
   addAdminUserId,
   DAILY_HOURS,
+  envAdminIds,
   getAdminUserIds,
   getAllSettings,
   getDailyHour,
@@ -191,14 +193,6 @@ async function setup(interaction: Command, lang: Lang): Promise<EmbedBuilder> {
   );
   if (madePrivateChannel) lines.push("", tAdmin(lang, "setup_private_note"));
   return infoEmbed(tAdmin(lang, "setup_title"), lines.join("\n"));
-}
-
-/** The admins from .env. They cannot be removed with a command. */
-function envAdminIds(): string[] {
-  return (process.env.ADMIN_USER_IDS ?? "")
-    .split(",")
-    .map((id) => id.trim())
-    .filter(Boolean);
 }
 
 async function listAdmins(lang: Lang): Promise<EmbedBuilder> {
@@ -438,7 +432,12 @@ export const ayarCommand: SlashCommand = {
       });
       return;
     }
-    const run = SUBCOMMANDS[interaction.options.getSubcommand()];
-    await interaction.editReply({ embeds: [await run(interaction, lang)] });
+    const subcommand = interaction.options.getSubcommand();
+    const embed = await SUBCOMMANDS[subcommand](interaction, lang);
+    await interaction.editReply({ embeds: [embed] });
+    // Members may have reached a level before its role was chosen.
+    if (subcommand === "role" || subcommand === "setup") {
+      await syncAllRoles(interaction.guild);
+    }
   },
 };

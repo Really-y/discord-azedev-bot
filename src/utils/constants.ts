@@ -60,3 +60,18 @@ export const ROULETTE_ACTIVE_WINDOW_DAYS = 14;
 export const INACTIVITY_THRESHOLD_DAYS = 7;
 
 export const BOT_STATUS_TEXT = "Azedev Community";
+
+/** What both members get once they confirm that they met. */
+export const COFFEE_REWARD = {
+  points: COFFEE_ROULETTE_POINTS,
+  xp: XP_VALUES.coffeeRoulette,
+};
+
+/** What an answer to the daily question brings, in writing or by button. */
+export const DAILY_ANSWER_REWARD = {
+  xp: XP_VALUES.dailyParticipation,
+  points: {
+    amount: DAILY_PARTICIPATION_POINTS,
+    reason: "Daily question answer",
+  },
+};

@@ -2,6 +2,7 @@ import type { User } from "@prisma/client";
 import { db } from "./database.js";
 import { getChannelIds } from "./settings.js";
 import { questFit } from "../domain/quests.js";
+import { isNewcomer } from "../domain/newcomers.js";
 import type { QuestFit } from "../domain/quests.js";
 import { NEWCOMER_DAYS } from "../utils/constants.js";
 import { addDays, dayKeyToDate } from "../utils/time.js";
@@ -10,7 +11,7 @@ const VOICE_LOOKBACK_DAYS = 14;
 
 /** Which quests suit this member today, given what is going on in the server. */
 export async function loadQuestFit(
-  user: Pick<User, "id" | "joinedAt">,
+  user: Pick<User, "id" | "joinedAt" | "firstMessageAt">,
   day: string,
 ): Promise<QuestFit> {
   const newcomerSince = dayKeyToDate(addDays(day, -NEWCOMER_DAYS));
@@ -40,7 +41,7 @@ export async function loadQuestFit(
     hasDailyQuestion: channels.dailyQuestion !== "",
     hasNewcomers: newcomers > 0,
     voiceInUse: voice > 0,
-    isNewcomer: user.joinedAt !== null && user.joinedAt >= newcomerSince,
+    isNewcomer: isNewcomer(user),
     yesterday: yesterday.map((quest) => quest.questKey),
   });
 }

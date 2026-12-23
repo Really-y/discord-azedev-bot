@@ -2,8 +2,7 @@ import { db } from "./database.js";
 import { THANKS_ENTRY } from "./kudos.js";
 import { forgetOldPosts } from "./memberPosts.js";
 import { forgetOldWaiting } from "./waitingMessages.js";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { dayKey, localMoment } from "../utils/time.js";
 
 /**
  * Removes what may no longer be kept. Thanks carry a fingerprint of the giver
@@ -14,7 +13,7 @@ export async function cleanUp(): Promise<void> {
   await db.transaction.updateMany({
     where: {
       description: { startsWith: `${THANKS_ENTRY} #` },
-      createdAt: { lt: new Date(Date.now() - DAY_MS) },
+      createdAt: { lt: localMoment(dayKey(), "00:00") },
     },
     data: { description: THANKS_ENTRY },
   });

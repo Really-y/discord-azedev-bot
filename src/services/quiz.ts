@@ -24,7 +24,7 @@ export async function saveMotivation(
   await ensureUser(discordId, username);
   await db.user.update({
     where: { discordId },
-    data: { motivationType: type, motivationAt: new Date() },
+    data: { motivationType: type },
   });
   return true;
 }
@@ -32,7 +32,7 @@ export async function saveMotivation(
 export async function deleteMotivation(discordId: string): Promise<void> {
   await db.user.updateMany({
     where: { discordId },
-    data: { motivationType: null, motivationAt: null },
+    data: { motivationType: null },
   });
 }
 

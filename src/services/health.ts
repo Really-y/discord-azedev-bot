@@ -1,4 +1,5 @@
 import { db } from "./database.js";
+import { memberSince } from "../domain/newcomers.js";
 import { lastClosedPulse } from "./pulse.js";
 import { HISTORY_DAYS, PERIOD_DAYS, buildHealth } from "../domain/health.js";
 import type { GivenStep, HealthReport } from "../domain/health.js";
@@ -131,13 +132,14 @@ async function computeHealthReport(): Promise<HealthReport | null> {
     lastClosedPulse(dayKeyToDate(addDays(today, -PULSE_FRESH_DAYS))),
   ]);
 
+  const dayOf = (date: Date | null) => date && dayKey(date);
   return buildHealth({
     today,
     dataStart,
     members: members.map((member) => ({
       id: member.id,
-      joinedDay: member.joinedAt && dayKey(member.joinedAt),
-      lastActiveDay: member.lastActive && dayKey(member.lastActive),
+      joinedDay: dayOf(memberSince(member)),
+      lastActiveDay: dayOf(member.lastActive),
       hasWritten: member.firstMessageAt !== null,
       hasLeft: member.leftAt !== null,
     })),

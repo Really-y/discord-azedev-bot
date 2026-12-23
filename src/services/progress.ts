@@ -207,7 +207,7 @@ async function trackLocked(input: TrackInput): Promise<ProgressEvent[]> {
 
 type QuestMember = Pick<
   User,
-  "id" | "discordId" | "motivationType" | "joinedAt"
+  "id" | "discordId" | "motivationType" | "joinedAt" | "firstMessageAt"
 >;
 
 async function ensureQuests(user: QuestMember, day: string) {

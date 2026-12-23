@@ -9,6 +9,7 @@ import {
   ensureGoal,
   getGoalStatus,
   goalEmbed,
+  releaseCompletion,
   rewardContributors,
   saveGoalMessage,
 } from "../services/communityGoal.js";
@@ -76,13 +77,15 @@ async function celebrateGoal(
   await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
 }
 
-async function logFailure(post: () => Promise<void>): Promise<void> {
+async function posted(post: () => Promise<void>): Promise<boolean> {
   try {
     await post();
+    return true;
   } catch (error) {
     logger.error("Could not post community goal", {
       error: error instanceof Error ? error.message : String(error),
     });
+    return false;
   }
 }
 
@@ -98,14 +101,14 @@ async function updateGoal(
   const completedNow = await claimCompletion(status);
   if (completedNow) status = (await getGoalStatus(day)) ?? status;
 
-  // The celebration is announced once, so nothing may stop it or the rewards.
+  // A failed post must not stop the celebration or the rewards.
   const latest = status;
-  await logFailure(() => showProgress(client, channel, latest, lang));
-  if (completedNow) {
-    await logFailure(() => celebrateGoal(channel, latest, lang));
-  }
+  await posted(() => showProgress(client, channel, latest, lang));
+  const celebrated =
+    !completedNow || (await posted(() => celebrateGoal(channel, latest, lang)));
 
   if (!latest.goal.completedAt) return;
+  if (!celebrated) await releaseCompletion(latest.goal.week);
   for (const { discordId, events } of await rewardContributors(latest)) {
     if (!channel.isDMBased()) {
       await applyLevelRoles(channel.guild, discordId, events);

@@ -39,7 +39,6 @@ model User {
   trackingOptOut    Boolean   @default(false)
   insightsConsentAt DateTime?
   motivationType    String?
-  motivationAt      DateTime?
 
   /// Topics the member offered to help with, as "backend,design".
   helpTopics  String?

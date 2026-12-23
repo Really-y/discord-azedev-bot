@@ -20,9 +20,8 @@ import { tCoffee } from "../i18n/coffee.js";
 import type { Lang } from "../i18n/translate.js";
 import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
 import {
-  COFFEE_ROULETTE_POINTS,
+  COFFEE_REWARD,
   ROULETTE_ACTIVE_WINDOW_DAYS,
-  XP_VALUES,
 } from "../utils/constants.js";
 import {
   infoEmbed,
@@ -30,11 +29,6 @@ import {
   warningEmbed,
 } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
-
-const REWARD = {
-  points: COFFEE_ROULETTE_POINTS,
-  xp: XP_VALUES.coffeeRoulette,
-};
 
 /** Tells the partner, in the pair's own thread only. */
 async function postInThread(
@@ -64,8 +58,8 @@ async function reward(
       events: await track({
         discordId,
         username,
-        xp: REWARD.xp,
-        points: { amount: REWARD.points, reason: "Coffee Roulette" },
+        xp: COFFEE_REWARD.xp,
+        points: { amount: COFFEE_REWARD.points, reason: "Coffee Roulette" },
       }),
     })),
   );
@@ -92,7 +86,7 @@ async function reward(
       successEmbed(
         tCoffee(lang, "complete_title"),
         [
-          tCoffee(lang, "complete_body", REWARD),
+          tCoffee(lang, "complete_body", COFFEE_REWARD),
           ...progressLines(own, lang),
         ].join("\n"),
       ),
@@ -101,7 +95,7 @@ async function reward(
   const [user1, user2] = members.map((member) => `<@${member.discordId}>`);
   await postInThread(
     interaction,
-    tCoffee(lang, "complete_thread", { user1, user2, ...REWARD }),
+    tCoffee(lang, "complete_thread", { user1, user2, ...COFFEE_REWARD }),
   );
 }
 

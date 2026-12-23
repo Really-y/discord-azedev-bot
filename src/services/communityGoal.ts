@@ -87,12 +87,15 @@ export async function ensureGoal(today: string): Promise<void> {
   if (await db.communityGoal.findUnique({ where: { week } })) return;
 
   const startDay = weekStart(today);
+  const newSince = dayKeyToDate(addDays(today, -NEWCOMER_DAYS));
   const [previous, newcomers] = await Promise.all([
     db.communityGoal.findFirst({ orderBy: { startDay: "desc" } }),
     db.user.count({
       where: {
         ...VISIBLE_MEMBER,
-        joinedAt: { gte: dayKeyToDate(addDays(today, -NEWCOMER_DAYS)) },
+        joinedAt: { gte: newSince },
+        // Someone who wrote before that has only come back.
+        OR: [{ firstMessageAt: null }, { firstMessageAt: { gte: newSince } }],
       },
     }),
   ]);
@@ -128,6 +131,14 @@ export async function claimCompletion({
     data: { completedAt: new Date() },
   });
   return count === 1;
+}
+
+/** Lets the next run claim it again, after the celebration could not be posted. */
+export async function releaseCompletion(week: string): Promise<void> {
+  await db.communityGoal.update({
+    where: { week },
+    data: { completedAt: null },
+  });
 }
 
 /**

@@ -1,0 +1,157 @@
+import { PermissionsBitField } from "discord.js";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { runCommunityGoal } from "../src/cron/communityGoal.js";
+import { runPulse } from "../src/cron/pulse.js";
+import { guildMemberAddEvent } from "../src/events/guildMemberAdd.js";
+import { ensureGoal } from "../src/services/communityGoal.js";
+import { db } from "../src/services/database.js";
+import { syncAllRoles } from "../src/services/gamification.js";
+import { cleanUp } from "../src/services/housekeeping.js";
+import { noteReplyTo, recordJoin } from "../src/services/newcomers.js";
+import { track } from "../src/services/progress.js";
+import {
+  addAdminUserId, clearSettingsCache, getAdminUserIds, removeAdminUserId, setSetting, SETTING_KEYS,
+} from "../src/services/settings.js";
+import { fakeChannel, fakeGuild, fakeId, fakeMember, fakeUser } from "./helpers/discord.js";
+import { dayKey } from "../src/utils/time.js";
+
+const at = (time: string) => vi.setSystemTime(new Date(`${time}+04:00`));
+const LONG_AGO = { joinedAt: new Date("2025-01-01"), firstMessageAt: new Date("2025-01-02") };
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  at("2026-12-23T12:00:00");
+  await db.pulseResponse.deleteMany();
+  await db.pulse.deleteMany();
+  await db.communityGoal.deleteMany();
+  await db.transaction.deleteMany();
+  await db.user.deleteMany();
+  await db.setting.deleteMany();
+  clearSettingsCache();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+/** A community channel whose connection to Discord can be cut. */
+async function community() {
+  const channel = fakeChannel("community");
+  channel.guild = fakeGuild();
+  const edit = vi.fn(async () => ({}));
+  channel.messages.fetch = vi.fn(async () => ({ edit }));
+  const send = channel.send;
+  const state = { up: true };
+  channel.send = async (payload: unknown) => {
+    if (!state.up) throw new Error("503");
+    return send(payload);
+  };
+  await setSetting(SETTING_KEYS.communityChannelId, "community");
+  return { channel, edit, state, client: { channels: { fetch: async () => channel } } as never };
+}
+
+it("takes admin rights away together with the line in .env", async () => {
+  vi.stubEnv("ADMIN_USER_IDS", "1, 2");
+  await addAdminUserId("3");
+  await removeAdminUserId("4");
+  expect(await getAdminUserIds()).toEqual(["1", "2", "3"]);
+  vi.stubEnv("ADMIN_USER_IDS", "2");
+  expect(await getAdminUserIds()).toEqual(["2", "3"]);
+});
+
+it("does not treat members who came back as newcomers", async () => {
+  await db.user.create({ data: { discordId: "vet", username: "vet", ...LONG_AGO } });
+  await db.communityGoal.create({
+    data: { week: "2026-W52", metric: "dailyAnswers", target: 10, startDay: "2026-12-21", endDay: "2026-12-27" },
+  });
+  await recordJoin({ discordId: "vet", username: "vet", joinedAt: new Date() });
+  expect(await noteReplyTo("vet")).toBe(false);
+  at("2026-12-28T10:30:00");
+  await ensureGoal(dayKey());
+  expect(await db.communityGoal.findUnique({ where: { week: "2026-W53" } })).toMatchObject({ metric: "replies" });
+});
+
+it("forgets who thanked whom the following night, however late it was", async () => {
+  const { id: userId } = await db.user.create({ data: { discordId: "r", username: "r" } });
+  const thank = (time: string) =>
+    db.transaction.create({
+      data: { userId, amount: 5, type: "EARN", description: "Thanks received #abc", createdAt: new Date(`${time}+04:00`) },
+    });
+  await thank("2026-12-22T23:59:00");
+  await thank("2026-12-23T00:01:00");
+  at("2026-12-23T04:20:00");
+  await cleanUp();
+  const rows = await db.transaction.findMany({ orderBy: { createdAt: "asc" } });
+  expect(rows.map((row) => row.description)).toEqual(["Thanks received", "Thanks received #abc"]);
+});
+
+it("posts a poll result once Discord is back, and only once", async () => {
+  const { channel, edit, state, client } = await community();
+  at("2026-12-22T12:00:00");
+  await runPulse(client);
+  const { id: pulseId } = await db.pulse.findFirstOrThrow();
+  for (let i = 0; i < 6; i++) await db.pulseResponse.create({ data: { pulseId, voterKey: `k${i}`, score: 4 } });
+  state.up = false;
+  at("2026-12-24T12:00:00");
+  await runPulse(client);
+  expect(await db.pulse.findFirstOrThrow()).toMatchObject({ secret: null, closedAt: new Date() });
+  expect(channel.sent).toHaveLength(1);
+  state.up = true;
+  for (const hour of [13, 14]) {
+    at(`2026-12-24T${hour}:00:00`);
+    await runPulse(client);
+  }
+  expect(channel.sent).toHaveLength(2);
+  expect(edit).toHaveBeenCalled();
+});
+
+it("celebrates a goal once Discord is back, and pays once", async () => {
+  const { channel, state, client } = await community();
+  at("2026-12-21T10:30:00");
+  await runCommunityGoal(client);
+  const { metric, target } = await db.communityGoal.findFirstOrThrow();
+  await track({ discordId: "x", username: "x", metrics: { [metric]: target } });
+  state.up = false;
+  at("2026-12-21T11:30:00");
+  await runCommunityGoal(client);
+  const points = async () => (await db.user.findUniqueOrThrow({ where: { discordId: "x" } })).azcPoints;
+  const paid = await points();
+  state.up = true;
+  for (const hour of [12, 13]) {
+    at(`2026-12-21T${hour}:30:00`);
+    await runCommunityGoal(client);
+  }
+  expect(channel.sent).toHaveLength(2);
+  expect(await points()).toBe(paid);
+});
+
+it("gives level roles to members who come back or were there before the role", async () => {
+  await setSetting(SETTING_KEYS.activMemberRoleId, "role5");
+  const guild = fakeGuild();
+  const [late, back] = [fakeMember(fakeUser()), fakeMember(fakeUser())];
+  const known = new Map([late, back].map((member) => [member.id, member]));
+  guild.members.fetch = vi.fn(async (id: string) => known.get(id)!);
+  guild.roles.fetch = vi.fn(async (id) => ({ id, managed: false, permissions: new PermissionsBitField() })) as never;
+  let above = 1;
+  guild.members.me = {
+    permissions: new PermissionsBitField(PermissionsBitField.All),
+    roles: { highest: { comparePositionTo: () => above } },
+  } as never;
+  const member = (discordId: string, level: number, leftAt: Date | null = null) =>
+    db.user.create({ data: { discordId, username: discordId, level, ...LONG_AGO, leftAt } });
+  await member(back.id, 7, new Date());
+  await member(late.id, 5);
+  await member(fakeId(), 2);
+
+  await syncAllRoles(guild as never);
+  expect(late.roles.add).toHaveBeenCalledWith("role5");
+  expect(back.roles.add).not.toHaveBeenCalled();
+
+  above = -1;
+  Object.assign(back, { guild });
+  await guildMemberAddEvent.execute(back as never);
+  expect(back.roles.add).not.toHaveBeenCalled();
+  above = 1;
+  await guildMemberAddEvent.execute(back as never);
+  expect(back.roles.add).toHaveBeenCalledWith("role5");
+});

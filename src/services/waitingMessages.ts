@@ -10,7 +10,7 @@ import {
   looksLikeQuestion,
   saysSolved,
 } from "../domain/messageQuality.js";
-import { NEWCOMER_DAYS } from "../utils/constants.js";
+import { isNewcomer } from "../domain/newcomers.js";
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -138,11 +138,9 @@ export async function findWaiting(
       },
     },
     orderBy: { createdAt: "desc" },
-    include: { user: { select: { joinedAt: true } } },
+    include: { user: { select: { joinedAt: true, firstMessageAt: true } } },
   });
-  const newcomerSince = now - NEWCOMER_DAYS * DAY_MS;
-  const isNew = ({ user }: (typeof entries)[number]) =>
-    (user.joinedAt?.getTime() ?? 0) >= newcomerSince;
+  const isNew = ({ user }: (typeof entries)[number]) => isNewcomer(user);
   return [...entries.filter(isNew), ...entries.filter((e) => !isNew(e))]
     .filter(({ channelId }) => canAnswer(member, channelId))
     .slice(0, MAX_LINKS);

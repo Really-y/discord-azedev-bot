@@ -4,6 +4,7 @@ import { registerCommands } from "../commands/index.js";
 import { startAllCronJobs } from "../cron/index.js";
 import { runCommunityGoal } from "../cron/communityGoal.js";
 import { catchUpDailyQuestion } from "../services/dailyQuestion.js";
+import { syncAllRoles } from "../services/gamification.js";
 import { isHomeGuild, resolveHomeGuild } from "../services/homeGuild.js";
 import { cleanUp } from "../services/housekeeping.js";
 import { syncMembership } from "../services/newcomers.js";
@@ -18,7 +19,7 @@ export const readyEvent = {
   async execute(client: Client<true>): Promise<void> {
     logger.info(`Logged in as ${client.user.tag}`);
 
-    await resolveHomeGuild(client);
+    await catchUp("home server", () => resolveHomeGuild(client));
     await catchUp("clean-up", cleanUp);
 
     // Known commands keep working even when this fails.
@@ -59,6 +60,7 @@ export async function prepareGuild(guild: Guild): Promise<void> {
   await catchUp("membership", async () =>
     syncMembership(await guild.members.fetch()),
   );
+  await catchUp("level roles", () => syncAllRoles(guild));
 }
 
 /** Creates only the original channels and roles; the rest waits for /ayar setup. */

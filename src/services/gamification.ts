@@ -48,13 +48,61 @@ export async function syncRoles(
   discordId: string,
   level: number,
 ): Promise<void> {
+  const roleId = await roleForLevel(level);
+  if (!roleId) return;
   const member = await guild.members.fetch(discordId).catch(() => null);
-  if (!member) return;
+  if (!member || member.roles.cache.has(roleId)) return;
+  if (await mayAssign(guild, roleId)) await assignRole(member, roleId, level);
+}
 
-  const targetRoleId = await roleForLevel(level);
-  if (!targetRoleId) return;
+/**
+ * Gives members the level role they are due but do not have, because it was
+ * chosen after they reached the level.
+ */
+export async function syncAllRoles(guild: Guild): Promise<void> {
+  const users = await db.user.findMany({
+    where: {
+      level: { gte: ROLE_THRESHOLDS.activ },
+      trackingOptOut: false,
+      leftAt: null,
+    },
+    select: { discordId: true, level: true },
+  });
+  // Checked once per role, so that a misplaced one is reported once.
+  const allowed = new Map<string, boolean>();
+  for (const { discordId, level } of users) {
+    const roleId = await roleForLevel(level);
+    const member = await guild.members.fetch(discordId).catch(() => null);
+    if (!roleId || !member || member.roles.cache.has(roleId)) continue;
+    if (!allowed.has(roleId)) {
+      allowed.set(roleId, await mayAssign(guild, roleId));
+    }
+    if (allowed.get(roleId)) await assignRole(member, roleId, level);
+  }
+}
 
-  await assignRole(member, targetRoleId, level);
+/** Gives a member who came back their level role again. */
+export async function restoreRole(
+  guild: Guild,
+  discordId: string,
+): Promise<void> {
+  const user = await db.user.findUnique({
+    where: { discordId },
+    select: { level: true, trackingOptOut: true },
+  });
+  if (user && !user.trackingOptOut) {
+    await syncRoles(guild, discordId, user.level);
+  }
+}
+
+/** The role may have been given staff permissions since it was chosen. */
+async function mayAssign(guild: Guild, roleId: string): Promise<boolean> {
+  const role = await guild.roles.fetch(roleId).catch(() => null);
+  const problem = role ? roleProblem(guild, role) : "missing";
+  if (problem) {
+    logger.warn(`Level role ${roleId} cannot be assigned: ${problem}`);
+  }
+  return !problem;
 }
 
 async function assignRole(
@@ -62,15 +110,6 @@ async function assignRole(
   roleId: string,
   level: number,
 ): Promise<void> {
-  if (member.roles.cache.has(roleId)) return;
-  const role = await member.guild.roles.fetch(roleId).catch(() => null);
-  // The role may have been given staff permissions since it was chosen.
-  const problem = role ? roleProblem(member.guild, role) : "missing";
-  if (problem) {
-    logger.warn(`Level role ${roleId} was not assigned: ${problem}`);
-    return;
-  }
-
   try {
     await member.roles.add(roleId);
     logger.info(

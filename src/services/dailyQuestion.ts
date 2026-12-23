@@ -5,12 +5,7 @@ import {
   ButtonStyle,
   ThreadAutoArchiveDuration,
 } from "discord.js";
-import type {
-  Client,
-  EmbedBuilder,
-  Message,
-  SendableChannels,
-} from "discord.js";
+import type { Client, EmbedBuilder, Message } from "discord.js";
 import { Prisma } from "@prisma/client";
 import type { DailyQuestion } from "@prisma/client";
 import { generateDailyQuestion } from "./ai.js";
@@ -18,6 +13,7 @@ import { db } from "./database.js";
 import { noteMemberPost } from "./memberPosts.js";
 import { ensureUser } from "./points.js";
 import { isOptedOut } from "./progress.js";
+import { fetchSendable } from "./setup.js";
 import {
   getChannelIds,
   getDailyHour,
@@ -106,15 +102,6 @@ export function questionButtons(
     );
   }
   return row;
-}
-
-async function fetchSendable(
-  client: Client,
-  channelId: string | null,
-): Promise<SendableChannels | null> {
-  if (!channelId) return null;
-  const channel = await client.channels.fetch(channelId).catch(() => null);
-  return channel?.isSendable() ? channel : null;
 }
 
 async function chooseQuestion(

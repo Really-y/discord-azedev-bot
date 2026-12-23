@@ -1,40 +1,25 @@
 import { db } from "./database.js";
 import { ensureUser } from "./points.js";
 import { withMemberLock } from "./progress.js";
-import { NEWCOMER_DAYS } from "../utils/constants.js";
+import { isNewcomer } from "../domain/newcomers.js";
+import type { Arrival } from "../domain/newcomers.js";
 
-const DAY_MS = 86_400_000;
 const WELCOMES_PER_MINUTE = 5;
 
 /** Ledger type of the zero-amount entry that marks a posted introduction. */
 export const INTRO_ENTRY = "INTRO";
 
-/** Since when members are here, so replies do not query the database for every message. */
-const joinTimes = new Map<string, number>();
+/** When members arrived, so replies do not query the database for every message. */
+const arrivals = new Map<string, Arrival>();
 
 /** Members whose first message is already recorded. */
 const spoken = new Set<string>();
 
 let recentWelcomes: number[] = [];
 
-function isNewcomer(since: number): boolean {
-  return Date.now() - since <= NEWCOMER_DAYS * DAY_MS;
-}
-
-/** When a member first appeared. Rejoining does not make them new again. */
-function memberSince(user: {
-  joinedAt: Date | null;
-  firstMessageAt: Date | null;
-}): number | null {
-  const times = [user.joinedAt, user.firstMessageAt].flatMap((time) =>
-    time ? [time.getTime()] : [],
-  );
-  return times.length > 0 ? Math.min(...times) : null;
-}
-
 /** Drops everything remembered about a member, for data deletion. */
 export function forgetNewcomer(discordId: string): void {
-  joinTimes.delete(discordId);
+  arrivals.delete(discordId);
   spoken.delete(discordId);
 }
 
@@ -60,7 +45,7 @@ export function recordJoin(input: {
       create: { discordId, username, joinedAt },
     });
     // Read again when needed: they may have been here before.
-    joinTimes.delete(discordId);
+    arrivals.delete(discordId);
     return known === null;
   });
 }
@@ -142,9 +127,7 @@ export async function noteFirstMessage(input: {
       data: { firstMessageAt: now },
     });
     const isFirst =
-      claimed.count === 1 &&
-      joinedAt !== null &&
-      isNewcomer(joinedAt.getTime());
+      claimed.count === 1 && isNewcomer({ joinedAt, firstMessageAt: now });
     if (isFirst) {
       await db.newcomerWatch.upsert({
         where: { userId: user.id },
@@ -183,18 +166,18 @@ export async function forgetFirstMessages(messageIds: string[]): Promise<void> {
  * so the replier can be credited for welcoming them.
  */
 export async function noteReplyTo(targetId: string): Promise<boolean> {
-  let since = joinTimes.get(targetId);
-  if (since === undefined) {
+  let arrival = arrivals.get(targetId);
+  if (!arrival) {
     const user = await db.user.findUnique({
       where: { discordId: targetId },
       select: { joinedAt: true, firstMessageAt: true },
     });
     // Unknown join times are not cached: they are filled in later.
     if (!user?.joinedAt) return false;
-    since = memberSince(user) as number;
-    joinTimes.set(targetId, since);
+    arrival = user;
+    arrivals.set(targetId, arrival);
   }
-  if (!isNewcomer(since)) return false;
+  if (!isNewcomer(arrival)) return false;
   await markReplied({ user: { discordId: targetId } }, new Date());
   return true;
 }

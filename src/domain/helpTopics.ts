@@ -1,4 +1,4 @@
-import { plainText, withoutCode } from "./messageQuality.js";
+import { bareText, withoutCode } from "./messageQuality.js";
 
 export const HELP_TOPICS = [
   "frontend",
@@ -113,7 +113,7 @@ function fold(text: string): string {
 
 /** What a question seems to be about. Empty when no known word appears. */
 export function topicsOf(content: string): HelpTopic[] {
-  const text = fold(plainText(withoutCode(content)));
+  const text = fold(bareText(withoutCode(content)));
   return PATTERNS.filter(({ pattern }) => pattern.test(text)).map(
     ({ topic }) => topic,
   );

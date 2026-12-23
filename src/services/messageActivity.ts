@@ -6,10 +6,10 @@ import type { ProgressEvent } from "./progress.js";
 import { passOnReply, repliedMessageId, replyTarget } from "./replies.js";
 import { addWaiting, asksEveryone, closeWaiting } from "./waitingMessages.js";
 import { topicsOf } from "../domain/helpTopics.js";
-import { isMeaningful, plainText } from "../domain/messageQuality.js";
+import { bareText, isMeaningful } from "../domain/messageQuality.js";
 import type { MetricDelta } from "../domain/metrics.js";
 import {
-  DAILY_PARTICIPATION_POINTS,
+  DAILY_ANSWER_REWARD,
   XP_MESSAGE_COOLDOWN_MS,
   XP_VALUES,
 } from "../utils/constants.js";
@@ -80,7 +80,7 @@ export async function processMessage(
 
   const now = Date.now();
   const entry = memberDay(discordId);
-  const text = plainText(message.content).toLowerCase();
+  const text = bareText(message.content).toLowerCase();
   const repeated = text !== "" && text === entry.lastText;
   const counts = !repeated && now - entry.lastCountedAt >= COUNT_SPACING_MS;
   entry.lastText = text;
@@ -137,7 +137,7 @@ export async function processMessage(
   });
   if (answered) {
     metrics.dailyAnswers = 1;
-    xp += XP_VALUES.dailyParticipation;
+    xp += DAILY_ANSWER_REWARD.xp;
   }
 
   return track({
@@ -146,9 +146,7 @@ export async function processMessage(
     metrics,
     xp,
     passiveXp,
-    points: answered
-      ? { amount: DAILY_PARTICIPATION_POINTS, reason: "Daily question answer" }
-      : undefined,
+    points: answered ? DAILY_ANSWER_REWARD.points : undefined,
   });
 }
 

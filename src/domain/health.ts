@@ -1,3 +1,4 @@
+import { median } from "../utils/median.js";
 import { NEWCOMER_DAYS } from "../utils/constants.js";
 import { addDays, daysBetween } from "../utils/time.js";
 
@@ -150,14 +151,6 @@ function share(part: number, group: number): Figure {
   if (part <= hidden) return { atMost: hidden / group };
   if (group - part <= hidden) return { atLeast: 1 - hidden / group };
   return part / group;
-}
-
-function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? sorted[middle]
-    : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 export function lifecycleStage(

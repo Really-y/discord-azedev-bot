@@ -154,12 +154,6 @@ export const ACHIEVEMENTS = [
 
 export type AchievementKey = (typeof ACHIEVEMENTS)[number]["key"];
 
-export function achievementByKey(
-  key: string,
-): AchievementDefinition | undefined {
-  return ACHIEVEMENTS.find((achievement) => achievement.key === key);
-}
-
 export function newlyEarned(
   stats: AchievementStats,
   owned: ReadonlySet<string>,

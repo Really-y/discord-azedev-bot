@@ -2,6 +2,7 @@ import { Events } from "discord.js";
 import type { GuildMember } from "discord.js";
 import { welcomeButtons } from "../components/onboarding.js";
 import { tOnboarding } from "../i18n/onboarding.js";
+import { restoreRole } from "../services/gamification.js";
 import { recordJoin, takeWelcomeSlot } from "../services/newcomers.js";
 import { getChannelIds, getLang } from "../services/settings.js";
 import { logger } from "../utils/logger.js";
@@ -16,6 +17,7 @@ export const guildMemberAddEvent = {
       joinedAt: member.joinedAt ?? new Date(),
     });
     if (firstVisit) await postWelcome(member);
+    else await restoreRole(member.guild, member.id);
   },
 };
 

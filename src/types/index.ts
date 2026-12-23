@@ -23,7 +23,6 @@ export interface SlashCommand {
 export interface PrefixCommand {
   name: string;
   aliases?: string[];
-  description: string;
   execute(message: Message, args: string[]): Promise<void>;
 }
 

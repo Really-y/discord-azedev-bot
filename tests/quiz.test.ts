@@ -104,7 +104,6 @@ describe("/quiz", () => {
     const result = await click(buttons(review.last())[0].custom_id, { userId });
     const row = await userRow(userId);
     expect(row?.motivationType).toBe("connector");
-    expect(row?.motivationAt).toBeInstanceOf(Date);
     expect(buttons(result.last()).map((b) => b.custom_id.split(":")[1])).toEqual(["share", "start", "delete"]);
     expect(result.text()).not.toMatch(/\{\w+\}|undefined/);
   });
@@ -124,7 +123,7 @@ describe("/quiz", () => {
     expect(again.text()).toContain("Kəşf edən");
     const deleted = await click(buttons(again.last())[1].custom_id, { userId });
     expect(deleted.last().embeds[0].title).toBe("Nəticə silindi");
-    expect(await userRow(userId)).toMatchObject({ motivationType: null, motivationAt: null });
+    expect(await userRow(userId)).toMatchObject({ motivationType: null });
   });
 
   it("shares only on request and only once, even on a double click", async () => {
