@@ -73,10 +73,26 @@ it("Thursday: closes the pulse with the average and no names", async () => {
   expect(harness.posts(community).some((m) => buttonsOf(m).some((b) => b.custom_id.startsWith("pulse:")))).toBe(false);
 });
 
-it("Friday: pairs members for coffee and pays both once both confirm", async () => {
+it("Friday: invites when nobody joined, and draws no pairs", async () => {
   const coffee = harness.channel("coffee-roulette").id;
-  await harness.run(at(4, "12:05"), "services/roulette.js", "runCoffeeRound");
-  await harness.run(at(4, "13:05"), "services/roulette.js", "runCoffeeRound");
+  await harness.run(at(4, "12:05"), "cron/coffeeRoulette.js", "runCoffeeRoulette");
+  await harness.run(at(4, "13:05"), "cron/coffeeRoulette.js", "runCoffeeRoulette");
+  expect(await db.coffeePair.count()).toBe(0);
+  expect(harness.posts(coffee)).toHaveLength(1);
+  const [invitation] = harness.posts(coffee);
+  for (const id of MEMBERS) {
+    const reply = await discord.press(id, coffee, invitation, "coffee:join");
+    expect(reply.ephemeral).toBe(true);
+  }
+  expect(await db.user.count({ where: { coffeeOptIn: true } })).toBe(MEMBERS.length);
+});
+
+it("next Friday: pairs those who joined and pays both once both confirm", async () => {
+  const coffee = harness.channel("coffee-roulette").id;
+  await harness.run(at(11, "12:05"), "cron/coffeeRoulette.js", "runCoffeeRoulette");
+  await harness.run(at(11, "13:05"), "cron/coffeeRoulette.js", "runCoffeeRoulette");
+  expect(harness.posts(coffee)).toHaveLength(2);
+  expect(harness.posts(coffee)[1].allowed_mentions).toMatchObject({ parse: [] });
   const pairs = await db.coffeePair.findMany({ include: { user1: true, user2: true } });
   expect(pairs).toHaveLength(3);
   expect(harness.posts(coffee).filter((m) => m.content.includes("@everyone"))).toEqual([]);

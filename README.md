@@ -14,7 +14,7 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 | **Seriya** | Ardıcıl aktiv günlər. Buraxılan günü “qoruyucu” avtomatik bağlayır | Hər gün |
 | **Birgə hədəf** | Hamının birlikdə çatdığı hədəf, töhfə verən hər kəsə eyni mükafat | Bazar ertəsi 10:30 |
 | **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Bazar ertəsi 12:00 – cümə axşamı 12:00 |
-| **Coffee Roulette** | İki üzvə şəxsi mövzu və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir | Cümə 12:00 |
+| **Coffee Roulette** | Yalnız özü qoşulanlar üçün: təsadüfi cütə şəxsi mövzu və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir. İştirakçı çatmasa, ən çoxu 4 həftədə bir dəfə qısa dəvət paylaşılır | Cümə 12:00 |
 | **Həftənin yekunu** | Əvvəlcə birlikdə görülən işlər, sonra kömək edənlər və ilk üçlük | Bazar 20:00 |
 | **İcmanın vəziyyəti** | Admin üçün ümumi rəqəmlər və “bu həftə nə etməli” tövsiyələri | Bazar ertəsi 09:00 və ya `/health` |
 
@@ -85,6 +85,7 @@ npm run build && npm start
 Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 
 - Bot artıq aktiv olmayanlara özbaşına şəxsi mesaj yazmır. Xatırlatmanı üzv `/preferences` ilə özü açır.
+- Coffee Roulette-ə hər kəs özü qoşulur: “Qoşul” düyməsi və ya `/preferences`. Əvvəl cütlərdə olmuş üzvlər siyahıda qalır və istədikləri vaxt çıxa bilər.
 - Coffee Roulette `@everyone` işlətmir və xalı yalnız hər iki üzv görüşü təsdiqləyəndən sonra verir.
 - Mesaja görə XP gündə 150 ilə məhdudlaşır, yəni çox yazmaq üstünlük vermir.
 - `/daily` indi `/daily view` və `/daily trigger` əmrlərinə bölünüb.

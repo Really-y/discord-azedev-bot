@@ -24,6 +24,7 @@ beforeAll(() => {
   const user = sqlite.prepare("INSERT INTO User VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
   user.run("a", "1", "aysel", 40, 5000, 6, NOW, LONG_AGO, NOW);
   user.run("b", "2", "rashad", 10, 0, 1, null, LONG_AGO, NOW);
+  user.run("c", "3", "leyla", 0, 0, 1, null, LONG_AGO, NOW);
   const entry = sqlite.prepare("INSERT INTO \"Transaction\" VALUES (?, ?, ?, ?, ?, ?)");
   entry.run("t1", "a", 10, "EARN", "Thanked by rashad-old", NOW);
   entry.run("t2", "a", 30, "EARN", "Coffee Roulette", NOW);
@@ -50,6 +51,11 @@ it("does not hand out old achievements or announce old pairs again", async () =>
   expect(earned.map(({ userId, key }) => [userId, key])).toEqual([["a", "first_words"], ["a", "level_5"]]);
   expect(earned[0].earnedAt).toBeInstanceOf(Date);
   expect(await db.coffeePair.count({ where: { threadId: null } })).toBe(0);
+});
+
+it("keeps Coffee Roulette for those who took part, and only for them", async () => {
+  const users = await db.user.findMany({ orderBy: { id: "asc" } });
+  expect(users.map((user) => [user.id, user.coffeeOptIn])).toEqual([["a", true], ["b", true], ["c", false]]);
 });
 
 it("removes names from the ledger", async () => {

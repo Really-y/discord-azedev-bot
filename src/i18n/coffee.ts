@@ -4,19 +4,22 @@ import type { Lang } from "./translate.js";
 const az = {
   announce_title: "☕ Bu həftənin qəhvə cütləri",
   announce_body:
-    "Həmsöhbətinlə 15-20 dəqiqə vaxt ayırıb tanış ol: yazışma, səsli söhbət və ya canlı görüş, hansı rahatdırsa.\n\nGörüşəndən sonra hər ikiniz “Görüşdük” düyməsini basın: hər birinizə +{points} AzC, +{xp} XP verilir.",
+    "Cütlər 15-20 dəqiqə vaxt ayırıb tanış olur: yazışma, səsli söhbət və ya canlı görüş, hansı rahatdırsa.\n\nSən də istəyirsənsə, “Qoşul” düyməsini bas: gələn cümədən cütlərə daxil edilirsən.",
+  invite_title: "☕ Hər cümə bir üzvlə tanışlıq",
+  invite_body:
+    "Coffee Roulette hər cümə iştirakçılardan təsadüfi cütlər seçir. Hər cütə şəxsi mövzu açılır və söhbətə başlamaq üçün 3 sual verilir. 15-20 dəqiqə kifayətdir: yazışma, zəng və ya canlı görüş.\n\nYalnız özü qoşulanlar seçilir. Cütlər bu kanalda elan olunur, istədiyin vaxt çıxa bilərsən.",
   sitting_out:
     "{user}, bu həftə iştirakçıların sayı tək oldu, ona görə sənə həmsöhbət düşmədi. Gələn dəfə birinci növbə sənindir.",
   button_done: "Görüşdük",
   button_leave: "Coffee Roulette-dən çıx",
-  button_join: "Yenidən qoşul",
+  button_join: "Qoşul",
   thread_name: "☕ Qəhvə · {week}",
   thread_hello: "{user1}, {user2}, bu həftə Coffee Roulette sizi görüşdürür!",
   starters_title: "Söhbətə başlamaq üçün 3 sual",
   thread_body:
     "{questions}\n\nBirincidən başlayın, hər suala ikiniz də cavab verin. İstəmədiyiniz sualı ötürə bilərsiniz. Uyğun vaxtı elə burada razılaşdırın.\n\nGörüşəndən sonra hər ikiniz “Görüşdük” düyməsini basın: hər birinizə +{points} AzC, +{xp} XP verilir.",
   channel_body:
-    "{questions}\n\nHər suala ikiniz də cavab verin, istəmədiyinizi ötürə bilərsiniz. Söhbəti burada və ya sizə rahat olan başqa yerdə apara bilərsiniz.",
+    "{questions}\n\nHər suala ikiniz də cavab verin, istəmədiyinizi ötürə bilərsiniz. Söhbəti burada və ya sizə rahat olan başqa yerdə apara bilərsiniz.\n\nGörüşəndən sonra hər ikiniz “Görüşdük” düyməsini basın: hər birinizə +{points} AzC, +{xp} XP verilir.",
   not_member_title: "Bu cütlərin arasında deyilsən",
   not_member_body: "Görüşü yalnız cütün iki üzvü təsdiqləyə bilər.",
   expired_title: "Vaxt keçib",
@@ -34,12 +37,13 @@ const az = {
   already_body: "Mükafat hər ikinizin hesabına yazılıb.",
   left_title: "Coffee Roulette-dən çıxdın",
   left_body:
-    "Növbəti cütlərə daxil edilməyəcəksən, bu həftəki cütün isə qalır. Aşağıdakı düymə ilə və ya sonra `/preferences` ilə qayıda bilərsən.",
-  joined_title: "Yenidən siyahıdasan",
+    "Daha cütlərə daxil edilməyəcəksən. Bu həftə cütün varsa, o qalır. Fikrini dəyişsən, aşağıdakı düymə ilə və ya `/preferences` ilə yenidən qoşula bilərsən.",
+  joined_title: "Coffee Roulette-ə qoşuldun",
   joined_body:
-    "Cütlər cümə günləri seçilir. Həmin günə qədərki {days} gündə aktiv olmusansa, sən də daxil edilirsən.",
-  joined_untracked:
-    "Amma fəaliyyətinin qeydini dayandırmısan, ona görə bot səni cütlərə daxil edə bilmir. Qeydi `/mydata resume` ilə aça bilərsən.",
+    "Cütlər cümə günləri seçilir və kanalda elan olunur. Həmin günə qədərki {days} gündə serverdə aktiv olmusansa, sənə də həmsöhbət seçilir. İştirakçı az olanda bəzi həftələr cüt alınmaya bilər.\n\nÇıxana qədər hər həftə iştirak edirsən. Çıxmaq üçün aşağıdakı düyməni bas və ya `/preferences` yaz.",
+  untracked_title: "Hələ qoşula bilmirsən",
+  untracked_body:
+    "Fəaliyyətinin qeydini dayandırmısan, ona görə bot səni cütlərə daxil edə bilmir. Əvvəlcə `/mydata resume` yaz, sonra yenidən “Qoşul” düyməsini bas.",
   nudge_both:
     "{users}, hələ görüşməmisinizsə, 15 dəqiqəlik söhbət də kifayətdir. Bu həftə alınmasa, eybi yoxdur: təsdiq {date} tarixinədək açıqdır.",
   nudge_one:
@@ -49,12 +53,15 @@ const az = {
 const en: Record<keyof typeof az, string> = {
   announce_title: "☕ This week's coffee pairs",
   announce_body:
-    "Take 15-20 minutes to get to know your partner: by text, on a call or in person, whatever suits you both.\n\nAfterwards you both press “We met”: each of you gets +{points} AzC, +{xp} XP.",
+    "Each pair takes 15-20 minutes to get to know each other: by text, on a call or in person, whatever suits them.\n\nWant to take part too? Press “Join” and you are in the draw from next Friday.",
+  invite_title: "☕ Meet one member every Friday",
+  invite_body:
+    "Every Friday Coffee Roulette draws random pairs from those who joined. Each pair gets a private thread and 3 questions to start with. 15-20 minutes is enough: by text, on a call or in person.\n\nOnly people who joined are drawn. Pairs are announced in this channel, and you can leave at any time.",
   sitting_out:
     "{user}, we had an odd number of people this week, so you have no partner. You are first in line next time.",
   button_done: "We met",
   button_leave: "Leave Coffee Roulette",
-  button_join: "Join again",
+  button_join: "Join",
   thread_name: "☕ Coffee · {week}",
   thread_hello:
     "{user1}, {user2}, Coffee Roulette brings you together this week!",
@@ -62,7 +69,7 @@ const en: Record<keyof typeof az, string> = {
   thread_body:
     "{questions}\n\nStart with the first one, and both answer each question. Skip any you don't feel like answering. You can agree on a time right here.\n\nAfterwards you both press “We met”: each of you gets +{points} AzC, +{xp} XP.",
   channel_body:
-    "{questions}\n\nBoth of you answer each question, and skip any you don't feel like answering. Talk here or anywhere else that suits you.",
+    "{questions}\n\nBoth of you answer each question, and skip any you don't feel like answering. Talk here or anywhere else that suits you.\n\nAfterwards you both press “We met”: each of you gets +{points} AzC, +{xp} XP.",
   not_member_title: "You are not in these pairs",
   not_member_body: "Only the two members of a pair can confirm that they met.",
   expired_title: "Too late to confirm",
@@ -79,12 +86,13 @@ const en: Record<keyof typeof az, string> = {
   already_body: "You have both received the reward.",
   left_title: "You left Coffee Roulette",
   left_body:
-    "You will not be in the next pairs, but your pair this week stays. Come back with the button below, or later with `/preferences`.",
-  joined_title: "You are back in",
+    "You will not be in any more pairs. If you have a partner this week, that pair stays. If you change your mind, join again with the button below or with `/preferences`.",
+  joined_title: "You joined Coffee Roulette",
   joined_body:
-    "Pairs are drawn on Fridays. If you were active in the {days} days before, you are included.",
-  joined_untracked:
-    "But you turned activity recording off, so the bot cannot include you in the pairs. `/mydata resume` turns it on again.",
+    "Pairs are drawn on Fridays and announced in the channel. If you were active in the server in the {days} days before, you get a partner. While few people take part, some weeks may pass without a pair.\n\nYou take part every week until you leave. To leave, press the button below or use `/preferences`.",
+  untracked_title: "You can't join yet",
+  untracked_body:
+    "You turned activity recording off, so the bot cannot include you in the pairs. Use `/mydata resume` first, then press “Join” again.",
   nudge_both:
     "{users}, if you have not met yet, a 15-minute chat is plenty. If this week does not work out, that is fine: you can confirm until {date}.",
   nudge_one:

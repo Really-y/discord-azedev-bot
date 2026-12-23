@@ -12,7 +12,8 @@ conversation, and nobody notices either. The bot works on those three things.
    matter are a newcomer's first reply, a thank-you with a reason, and two
    people who meet. Points for sheer volume are capped.
 2. **Opt-in for anything personal.** Contacting or analysing a member needs
-   their consent. This is also what Discord's Developer Policy asks for.
+   their consent, and so does naming them next to a stranger (Coffee Roulette).
+   This is also what Discord's Developer Policy asks for.
 3. **Never punish absence.** Streaks are repaired automatically, a restart is a
    welcome and not a loss, and reminders stop after two.
 4. **Admins see the community, not individuals.** Groups under five people are
@@ -116,7 +117,7 @@ skips overlapping runs.
 | `dailyQuestion` | hourly 10–19 | One row per day, written after sending |
 | `communityGoal` | every hour at :30 | One row per ISO week |
 | `pulse` | hourly | One row per ISO week; opens Mon 12:00, closes Thu 12:00 |
-| `coffeeRoulette` | Fri hourly 12–20 | Pairs without `threadId` are not announced yet |
+| `coffeeRoulette` | Fri hourly 12–20 | `onceAWeek`; `CoffeePair.threadId` records how far each pair got. With nobody to pair, one invitation in four weeks |
 | `coffeeNudge` | Sun hourly 18–21 | `onceAWeek` |
 | `weeklyRecap` | Sun hourly 20–23 | `onceAWeek` |
 | `healthReport` | Mon hourly 9–20 | `onceAWeek` |
@@ -158,6 +159,7 @@ Changing one means changing those texts too.
 | Deleted rows are also erased from the database file | `housekeeping.ts` |
 | Pulse votes are keyed with a secret that is erased on closing | `pulse.ts` |
 | Direct messages only with `dmOptIn` | `reengagement.ts` |
+| Paired with another member only with `coffeeOptIn` | `roulette.ts` |
 | Deletion leaves only the ID and the opt-out mark | `memberData.ts` |
 
 A new table with member data must cascade on user deletion and be added to

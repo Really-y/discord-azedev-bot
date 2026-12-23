@@ -1,21 +1,18 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  MessageFlags,
-} from "discord.js";
-import type { ButtonInteraction } from "discord.js";
+import { ActionRowBuilder, MessageFlags } from "discord.js";
+import type { ButtonBuilder, ButtonInteraction } from "discord.js";
 import {
   applyLevelRoles,
   celebrate,
   progressLines,
 } from "../services/celebrations.js";
+import { updatePreferences } from "../services/memberData.js";
 import { track } from "../services/progress.js";
 import type { ProgressEvent } from "../services/progress.js";
 import {
   CONFIRM_DAYS,
   confirmMeeting,
-  setCoffeeOptOut,
+  joinButton,
+  leaveButton,
 } from "../services/roulette.js";
 import type { ConfirmResult } from "../services/roulette.js";
 import { getLang } from "../services/settings.js";
@@ -166,34 +163,43 @@ async function confirm(
 
 /**
  * Leaving always leaves and joining always joins, so a double click cannot undo
- * the choice. The reply to leaving carries the button that reverses it.
+ * the choice. Each reply carries the button that reverses it.
  */
 async function setParticipation(
   interaction: ButtonInteraction,
   joining: boolean,
 ): Promise<void> {
-  const { id, username } = interaction.user;
-  const { trackingOptOut } = await setCoffeeOptOut(id, username, !joining);
+  const { id: discordId, username } = interaction.user;
+  const { trackingOptOut } = await updatePreferences(
+    { discordId, username },
+    { coffeeOptIn: joining },
+  );
   const lang = await getLang();
+  if (joining && trackingOptOut) {
+    await interaction.reply({
+      embeds: [
+        warningEmbed(
+          tCoffee(lang, "untracked_title"),
+          tCoffee(lang, "untracked_body"),
+        ),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
   const state = joining ? "joined" : "left";
-  const join = new ButtonBuilder()
-    .setCustomId("coffee:join")
-    .setLabel(tCoffee(lang, "button_join"))
-    .setStyle(ButtonStyle.Secondary);
   await interaction.reply({
     embeds: [
       infoEmbed(
         tCoffee(lang, `${state}_title`),
-        joining && trackingOptOut
-          ? tCoffee(lang, "joined_untracked")
-          : tCoffee(lang, `${state}_body`, {
-              days: ROULETTE_ACTIVE_WINDOW_DAYS,
-            }),
+        tCoffee(lang, `${state}_body`, { days: ROULETTE_ACTIVE_WINDOW_DAYS }),
       ),
     ],
-    components: joining
-      ? []
-      : [new ActionRowBuilder<ButtonBuilder>().addComponents(join)],
+    components: [
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        joining ? leaveButton(lang) : joinButton(lang),
+      ),
+    ],
     flags: MessageFlags.Ephemeral,
   });
 }

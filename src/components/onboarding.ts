@@ -23,6 +23,7 @@ import {
 } from "../services/newcomers.js";
 import type { IntroStatus } from "../services/newcomers.js";
 import { track } from "../services/progress.js";
+import { joinButton } from "../services/roulette.js";
 import { getChannelIds, getLang } from "../services/settings.js";
 import type { ComponentHandler } from "../types/index.js";
 import { XP_VALUES } from "../utils/constants.js";
@@ -71,7 +72,10 @@ function introModal(lang: Lang): ModalBuilder {
     );
 }
 
-async function aboutEmbed(lang: Lang): Promise<EmbedBuilder> {
+async function aboutView(lang: Lang): Promise<{
+  embeds: EmbedBuilder[];
+  components: ActionRowBuilder<ButtonBuilder>[];
+}> {
   const channels = await getChannelIds();
   const embed = infoEmbed(tOnboarding(lang, "about_title"));
   if (channels.dailyQuestion) {
@@ -94,10 +98,17 @@ async function aboutEmbed(lang: Lang): Promise<EmbedBuilder> {
       }),
     });
   }
-  return embed.addFields({
+  embed.addFields({
     name: tOnboarding(lang, "about_dm_name"),
     value: tOnboarding(lang, "about_dm"),
   });
+  const row = new ActionRowBuilder<ButtonBuilder>();
+  return {
+    embeds: [embed],
+    components: channels.coffeeRoulette
+      ? [row.addComponents(joinButton(lang))]
+      : [],
+  };
 }
 
 function introEmbed(
@@ -221,7 +232,7 @@ async function pressButton(
     await openIntro(interaction, lang);
   } else if (action === "about") {
     await interaction.reply({
-      embeds: [await aboutEmbed(lang)],
+      ...(await aboutView(lang)),
       flags: MessageFlags.Ephemeral,
     });
   }
