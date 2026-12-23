@@ -8,8 +8,6 @@ const REQUIRED_ENV_VARS = [
   "DISCORD_TOKEN",
   "DISCORD_CLIENT_ID",
   "DATABASE_URL",
-  "GEMINI_API_KEY",
-  "GROQ_API_KEY",
 ] as const;
 
 function validateEnv(): void {
@@ -21,6 +19,9 @@ function validateEnv(): void {
   }
   if (missing.length > 0) {
     throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+  }
+  if (!process.env.GEMINI_API_KEY && !process.env.GROQ_API_KEY) {
+    logger.warn("No AI key is set: built-in questions and texts are used");
   }
 }
 
@@ -46,6 +47,8 @@ const client = new Client({
 
 const shutdown = async (signal: string): Promise<void> => {
   logger.info(`${signal} received. Shutting down...`);
+  // No new events first, so that nothing needs the database after it closes.
+  await client.destroy();
   try {
     await db.$disconnect();
     logger.info("Database disconnected");
@@ -54,7 +57,6 @@ const shutdown = async (signal: string): Promise<void> => {
       error: error instanceof Error ? error.message : String(error),
     });
   }
-  client.destroy();
   process.exit(0);
 };
 

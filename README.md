@@ -1,0 +1,109 @@
+# Azedev OS
+
+Azedev icmasının Discord botu. Məqsədi üzvləri xal dalınca qaçırmaq yox, bir-biri ilə tanış etmək, kömək edəni görünən etmək və adminə serverdə nəyin işləyib-işləmədiyini göstərməkdir.
+
+Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçün: `/ayar language`.
+
+## Nə edir
+
+| Nə | Necə işləyir | Nə vaxt |
+|---|---|---|
+| **Yeni üzvün qarşılanması** | Tək bir asan sual və “Özünü təqdim et” düyməsi. İlk mesajına 20 dəqiqə cavab verən olmasa, “Greeter” rolu xəbərdar edilir | Üzv qoşulanda |
+| **Günün sualı** | AI-nin yazdığı sual (AI işləməsə, hazır suallardan biri), cavablar üçün ayrıca mövzu (thread) | Hər gün 10:00 |
+| **Gündəlik tapşırıqlar** | 3 kiçik tapşırıq. Yeni üzvə asanları düşür, serverdə mümkün olmayan tapşırıq verilmir | Hər gün |
+| **Seriya** | Ardıcıl aktiv günlər. Buraxılan günü “qoruyucu” avtomatik bağlayır | Hər gün |
+| **Birgə hədəf** | Hamının birlikdə çatdığı hədəf, töhfə verən hər kəsə eyni mükafat | Bazar ertəsi 10:30 |
+| **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Bazar ertəsi 12:00 – cümə axşamı 12:00 |
+| **Coffee Roulette** | İki üzvə şəxsi mövzu və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir | Cümə 12:00 |
+| **Həftənin yekunu** | Əvvəlcə birlikdə görülən işlər, sonra kömək edənlər və ilk üçlük | Bazar 20:00 |
+| **İcmanın vəziyyəti** | Admin üçün ümumi rəqəmlər və “bu həftə nə etməli” tövsiyələri | Bazar ertəsi 09:00 və ya `/health` |
+
+Saatlar Bakı vaxtı ilədir. Bot həmin vaxt işləmirsə, həmin gün bir az gec paylaşır.
+
+### Psixoloji hissə
+
+- **`/quiz`**: 6 qısa vəziyyət. Üzv serverdə necə iştirak etməyi sevdiyini tapır (kömək edən, əlaqə quran, hədəf qoyan, kəşf edən) və tapşırıqları buna uyğunlaşır.
+- **`/insights`**: üzvün son 28 günü öz əvvəlki 28 günü ilə müqayisə olunur: əlaqə, töhfə, müntəzəmlik, maraq. Yalnız özü razılıq verəndən sonra və yalnız özünə görünür.
+- **`/health`**: adminə icmanın ümumi mənzərəsi. Yeni üzvlərin neçə faizi cavab alır, kim uzaqlaşır (ad yox, say), hansı saatlar canlıdır.
+
+Bunlar diaqnoz və ya şəxsiyyət testi deyil: bot yalnız fəaliyyət saylarını oxuyur.
+
+## Əmrlər
+
+| Hamı üçün | |
+|---|---|
+| `/help` | Nədən başlamalı |
+| `/quests`, `/daily view`, `/goal` | Bugünkü tapşırıqlar, günün sualı, birgə hədəf |
+| `/thanks` və ya `!təşəkkür` | Kömək edənə təşəkkür (gündə 5 nəfərə qədər) |
+| `/profile`, `/achievements`, `/leaderboard`, `/shop view` | İrəliləyiş, nailiyyətlər, liderlər, mağaza |
+| `/quiz`, `/insights` | Yuxarıdakı psixoloji hissə |
+| `/preferences`, `/mydata` | Seçimlər; öz məlumatlarını yükləmək və ya silmək |
+
+| Adminlər üçün | |
+|---|---|
+| `/ayar setup` | Çatışmayan kanal və rolları yaradır |
+| `/ayar view`, `channel`, `off`, `role`, `admin`, `language` | Tənzimləmələr |
+| `/health` | İcmanın vəziyyəti və tövsiyələr |
+| `/daily trigger` | Bugünkü sualı paylaşır və ya dəyişir (cavab yazan yoxdursa) |
+| `/shop add`, `/shop remove` | Rolu AzC ilə satışa çıxarmaq |
+| `/notify` | `@everyone` ilə elan (əvvəlcə önizləmə göstərilir) |
+
+## Quraşdırma
+
+Node.js 20.12 və ya daha yeni lazımdır.
+
+1. [Discord Developer Portal](https://discord.com/developers/applications)-da tətbiq yarat. **Bot** bölməsində **Server Members Intent** və **Message Content Intent** seçimlərini aç.
+2. Botu serverə dəvət et (`CLIENT_ID` yerinə öz tətbiqinin ID-sini yaz):
+
+   ```
+   https://discord.com/oauth2/authorize?client_id=CLIENT_ID&permissions=378225806352&scope=bot%20applications.commands
+   ```
+
+   Bu linkdəki icazələr: kanalları görmək, mesaj, embed, fayl və mövzu (thread) göndərmək, mesaj tarixçəsini oxumaq, rolları qeyd etmək, kanal və rolları idarə etmək. Administrator icazəsi lazım deyil.
+3. Kodu hazırla və işə sal:
+
+   ```bash
+   npm ci
+   cp .env.example .env      # DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_GUILD_ID yaz
+   npx prisma migrate deploy
+   npm run build
+   npm start
+   ```
+4. Discord-da `/ayar setup` yaz. Sonra server ayarlarında botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter) yuxarı çək.
+5. “Greeter” rolunu yeni üzvləri qarşılamaq istəyən 2-3 nəfərə ver.
+
+### Köhnə versiyadan keçid
+
+```bash
+cp prisma/dev.db prisma/dev.backup.db   # DATABASE_URL-dəki faylı köçür
+git pull && npm ci
+npx prisma migrate deploy
+npm run build && npm start
+```
+
+Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
+
+- Bot artıq aktiv olmayanlara özbaşına şəxsi mesaj yazmır. Xatırlatmanı üzv `/preferences` ilə özü açır.
+- Coffee Roulette `@everyone` işlətmir və xalı yalnız hər iki üzv görüşü təsdiqləyəndən sonra verir.
+- Mesaja görə XP gündə 150 ilə məhdudlaşır, yəni çox yazmaq üstünlük vermir.
+- `/daily` indi `/daily view` və `/daily trigger` əmrlərinə bölünüb.
+- Yeni kanallar (`welcome`, `community`, `admin-report`) yalnız `/ayar setup` yazandan sonra yaranır.
+
+## Məxfilik
+
+- Mesajların mətni saxlanmır, loga yazılmır və AI-yə göndərilmir. AI-yə ad və ID də getmir.
+- Kimin kimə yazdığı saxlanmır, yalnız günlük saylar saxlanır.
+- Fərdi icmalı yalnız üzvün özü görür. Adminə 5 nəfərdən kiçik qruplar göstərilmir.
+- Həftəlik sorğu bağlananda səsləri üzvlərlə əlaqələndirən açar silinir.
+- `/mydata delete` hər şeyi silir və bot həmin üzvü bir daha qeyd etmir.
+
+## İnkişaf etdirənlər üçün
+
+```bash
+npm run dev         # dəyişikliklə yenidən başlayan rejim
+npm test            # vahid testlər
+npm run test:e2e    # real bot prosesi, saxta Discord serveri ilə
+npm run lint
+```
+
+Quruluş, qaydalar və qərarların səbəbi: [ARCHITECTURE.md](ARCHITECTURE.md).

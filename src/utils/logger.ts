@@ -4,7 +4,7 @@ type LogLevel = keyof typeof LOG_LEVELS;
 
 function log(level: LogLevel, message: string, meta?: unknown): void {
   const envLevel = process.env.LOG_LEVEL as LogLevel | undefined;
-  const currentLevel = envLevel ? LOG_LEVELS[envLevel] : LOG_LEVELS.info;
+  const currentLevel = LOG_LEVELS[envLevel ?? "info"] ?? LOG_LEVELS.info;
   if (LOG_LEVELS[level] > currentLevel) return;
 
   const timestamp = new Date().toISOString();

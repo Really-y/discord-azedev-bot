@@ -3,17 +3,6 @@ import { Groq } from "groq-sdk";
 import { logger } from "../utils/logger.js";
 import type { Lang } from "../i18n/translate.js";
 
-export class AIServiceError extends Error {
-  constructor(
-    message: string,
-    public readonly provider: "gemini" | "groq",
-    public readonly originalError: unknown,
-  ) {
-    super(message);
-    this.name = "AIServiceError";
-  }
-}
-
 const GEMINI_TIMEOUT_MS = 15_000;
 const GROQ_TIMEOUT_MS = 10_000;
 
@@ -47,20 +36,12 @@ let geminiClient: GoogleGenAI | null = null;
 let groqClient: Groq | null = null;
 
 function getGeminiClient(): GoogleGenAI {
-  if (!geminiClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) throw new AIServiceError("GEMINI_API_KEY missing", "gemini", null);
-    geminiClient = new GoogleGenAI({ apiKey });
-  }
+  geminiClient ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   return geminiClient;
 }
 
 function getGroqClient(): Groq {
-  if (!groqClient) {
-    const apiKey = process.env.GROQ_API_KEY;
-    if (!apiKey) throw new AIServiceError("GROQ_API_KEY missing", "groq", null);
-    groqClient = new Groq({ apiKey });
-  }
+  groqClient ??= new Groq({ apiKey: process.env.GROQ_API_KEY });
   return groqClient;
 }
 
@@ -105,8 +86,8 @@ async function callGroq(prompt: string, lang: Lang): Promise<string> {
 }
 
 /**
- * Generates text, trying Gemini twice and then Groq. Returns null when every
- * provider fails, so callers must have a fallback.
+ * Generates text, trying Gemini twice and then Groq. Providers without a key
+ * are skipped. Returns null when none delivers, so callers need a fallback.
  *
  * Never pass member names, IDs or message text in `prompt`: Discord's developer
  * policy and the bot's own privacy promise both rule it out.
@@ -115,11 +96,12 @@ export async function generateText(
   prompt: string,
   lang: Lang,
 ): Promise<string | null> {
+  const { GEMINI_API_KEY, GROQ_API_KEY } = process.env;
   const attempts = [
-    { provider: "gemini", call: callGemini },
-    { provider: "gemini", call: callGemini },
-    { provider: "groq", call: callGroq },
-  ];
+    { provider: "gemini", call: callGemini, key: GEMINI_API_KEY },
+    { provider: "gemini", call: callGemini, key: GEMINI_API_KEY },
+    { provider: "groq", call: callGroq, key: GROQ_API_KEY },
+  ].filter(({ key }) => key);
   for (const { provider, call } of attempts) {
     try {
       return await call(prompt, lang);
@@ -129,7 +111,7 @@ export async function generateText(
       });
     }
   }
-  logger.error("All AI providers failed");
+  if (attempts.length > 0) logger.error("All AI providers failed");
   return null;
 }
 

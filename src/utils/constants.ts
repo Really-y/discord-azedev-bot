@@ -1,13 +1,17 @@
 export const PREFIX = "!";
 
-export const THANKS_POINTS = parseInt(process.env.THANKS_POINTS ?? "10", 10);
-export const DAILY_PARTICIPATION_POINTS = parseInt(
-  process.env.DAILY_PARTICIPATION_POINTS ?? "5",
-  10);
-export const COFFEE_ROULETTE_POINTS = parseInt(
-  process.env.COFFEE_ROULETTE_POINTS ?? "15",
-  10,
+/** A whole number from the environment; anything else means the default. */
+function envNumber(name: string, fallback: number): number {
+  const value = Number(process.env[name] || fallback);
+  return Number.isInteger(value) && value >= 0 ? value : fallback;
+}
+
+export const THANKS_POINTS = envNumber("THANKS_POINTS", 10);
+export const DAILY_PARTICIPATION_POINTS = envNumber(
+  "DAILY_PARTICIPATION_POINTS",
+  5,
 );
+export const COFFEE_ROULETTE_POINTS = envNumber("COFFEE_ROULETTE_POINTS", 15);
 
 export const XP_MESSAGE_COOLDOWN_MS = 60 * 1000;
 
@@ -50,7 +54,7 @@ export const ROLE_THRESHOLDS = {
   elit: 20,
 } as const;
 
-export const TIMEZONE = process.env.TIMEZONE ?? "Asia/Baku";
+export const TIMEZONE = process.env.TIMEZONE || "Asia/Baku";
 
 export const LEADERBOARD_PAGE_SIZE = 10;
 
