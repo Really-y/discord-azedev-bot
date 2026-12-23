@@ -5,44 +5,43 @@ const az = {
   title: "📅 Günün sualı",
   how_title: "Necə qoşulum?",
   how_thread:
-    "«Cavab yaz» düyməsini bas və ya aşağıdakı mövzuda yaz. Bir cümlə də kifayətdir.\nİlk cavabına görə: +{points} AzC, +{xp} XP",
+    "“Cavab yaz” düyməsini bas və ya aşağıdakı mövzuda (thread) yaz. Bir cümlə də kifayətdir.\nİlk cavabına görə: +{points} AzC, +{xp} XP",
   how_channel:
-    "«Cavab yaz» düyməsini bas və ya bu mesaja cavab (reply) yaz. Bir cümlə də kifayətdir.\nİlk cavabına görə: +{points} AzC, +{xp} XP",
+    "“Cavab yaz” düyməsini bas və ya bu mesaja cavab (reply) yaz. Bir cümlə də kifayətdir.\nİlk cavabına görə: +{points} AzC, +{xp} XP",
   how_view:
-    "«Cavab yaz» düyməsini bas. Bir cümlə də kifayətdir.\nİlk cavabına görə: +{points} AzC, +{xp} XP",
+    "“Cavab yaz” düyməsini bas. Bir cümlə də kifayətdir.\nİlk cavabına görə: +{points} AzC, +{xp} XP",
   button_answer: "Cavab yaz",
-  button_ping: "Bildirişi aç/bağla",
+  button_ping: "Bildirişi aç/söndür",
   button_open: "Suala keç",
   modal_title: "Günün sualı",
   modal_label: "Cavabın",
   answer_title: "💬 Cavab",
   answered_title: "Cavabın paylaşıldı",
-  answered_where: "Cavabını burada tapa bilərsən: {channel}",
+  answered_where: "Cavabın burada: {channel}",
   answered_reward: "+{points} AzC, +{xp} XP",
   answered_already:
-    "Bu suala görə xalını artıq almısan, amma fikir əlavə etmək həmişə olar.",
+    "Bu suala görə xalını artıq almısan, amma yeni fikir yazmaq həmişə olar.",
   answered_closed:
-    "Bu sual köhnə olduğu üçün xal yazılmır. Bu günün sualına baxmaq üçün: `/daily view`",
+    "Bu sual köhnə olduğu üçün xal yazılmır. Bugünkü sual: `/daily view`",
   answered_untracked:
-    "Fəaliyyətinin qeydə alınmasını söndürmüsən, ona görə xal yazılmadı.",
+    "Fəaliyyətinin qeydini dayandırmısan, ona görə xal yazılmadı.",
   answered_count: "Bu suala indiyədək {count} nəfər cavab verib.",
   too_short_title: "Cavab çox qısadır",
   too_short_body: "Ən azı {min} simvol yaz.",
   gone_title: "Sual tapılmadı",
-  gone_body:
-    "Bu sual dəyişdirilib. Bu günün sualına baxmaq üçün: `/daily view`",
+  gone_body: "Bu sual dəyişdirilib. Bugünkü sual: `/daily view`",
   answer_failed_title: "Cavab göndərilmədi",
   answer_failed_body:
     "Bot sualın kanalına yaza bilmir. Cavabını itirməmək üçün bu mətni kopyala və adminə xəbər ver:\n\n{answer}",
   none_title: "Hələ sual yoxdur",
   none_body:
-    "Bu günün sualı hələ paylaşılmayıb. Yeni sual hər gün saat 10:00-da gəlir.",
+    "Bugünkü sual hələ paylaşılmayıb. Yeni sual hər gün saat 10:00-da gəlir.",
   no_permission_title: "İcazə yoxdur",
   no_permission_body: "Günün sualını yalnız adminlər dəyişə bilər.",
   trigger_posted_title: "Sual paylaşıldı",
   trigger_has_answers_title: "Sual dəyişdirilmədi",
   trigger_has_answers_body:
-    "Üzvlər bu günün sualına artıq cavab verib. Sualı dəyişsəm, onların cavabları mənasını itirər.",
+    "Üzvlər bugünkü suala artıq cavab verib. Sualı dəyişsəm, onların cavabları mənasını itirər.",
   trigger_no_channel_title: "Kanal tapılmadı",
   trigger_no_channel_body:
     "Günün sualı üçün kanal seçilməyib və ya bot onu görmür. `/ayar` ilə kanal seç.",
@@ -56,7 +55,7 @@ const az = {
     "Yeni sual gələndə sənə bildiriş gələcək. Söndürmək üçün düyməni yenidən bas.",
   ping_off_title: "Bildirişlər söndürüldü",
   ping_off_body:
-    "Günün sualına görə daha bildiriş almayacaqsan. Açmaq üçün düyməni yenidən bas.",
+    "Günün sualı haqqında daha bildiriş almayacaqsan. Açmaq üçün düyməni yenidən bas.",
   ping_failed_title: "Rol dəyişmədi",
   ping_failed_body:
     "Botun bu rolu verməyə icazəsi çatmır. Adminə xəbər ver: botun rolu bildiriş rolundan yuxarıda olmalıdır.",
@@ -85,7 +84,7 @@ const en: Record<keyof typeof az, string> = {
   answered_closed:
     "This is an older question, so it no longer earns points. See today's question with `/daily view`",
   answered_untracked:
-    "You turned activity tracking off, so no points were recorded.",
+    "You turned activity recording off, so no points were added.",
   answered_count: "{count} people have answered this question so far.",
   too_short_title: "That answer is too short",
   too_short_body: "Write at least {min} characters.",
@@ -132,20 +131,20 @@ export const FALLBACK_QUESTIONS: Record<
 > = {
   az: {
     work: [
-      "Kod yazanda sürətlə keyfiyyət arasında seçim etməli olsan, nəyə görə qərar verirsən?",
+      "Kod yazanda sürətlə keyfiyyət arasında seçim etməli olanda nəyə əsasən qərar verirsən?",
       "Yeni texnologiya öyrənəndə ən çətin mərhələ sənin üçün hansıdır?",
-      "Ən son hansı alət və ya proqram gündəlik işini hiss olunacaq qədər asanlaşdırdı?",
+      "Son vaxtlar hansı alət və ya proqram gündəlik işini nəzərəçarpacaq dərəcədə asanlaşdırıb?",
       "Code review-da aldığın ən faydalı irad nə olub?",
       "Süni intellektə hansı işi rahat həvalə edirsən, hansını isə heç vaxt etməzsən?",
       "Komandada fikir ayrılığı yarananda son sözü kim deməlidir və niyə?",
-      "İlk müştərini tapmaq üçün bu gün cəmi bir kanal seçə bilsən, hansını seçərdin?",
+      "İlk müştərini tapmaq üçün bu gün cəmi bir kanal seçə bilsəydin, hansını seçərdin?",
       "Startap üçün hansı daha təhlükəlidir: zəif məhsul, yoxsa zəif komanda?",
-      "Müsahibədə sənə verilən ən yaxşı və ya ən qəribə sual hansı olub?",
+      "İş müsahibəsində sənə verilən ən yaxşı və ya ən qəribə sual hansı olub?",
       "Diplom, sertifikat, yoxsa real layihə: işə qəbulda hansı daha çox şey deyir?",
       "Uzaqdan işləmək, yoxsa ofis? Sənin üçün hansı daha məhsuldardır və niyə?",
       "Yarımçıq qalan layihəni nə vaxt davam etdirmək, nə vaxt dayandırmaq lazımdır?",
       "Fikrini dəyişdiyin bir texniki mövzu hansıdır? Əvvəl necə düşünürdün?",
-      "İşə yeni başlayan proqramçıya bir vərdiş məsləhət görsən, bu nə olardı?",
+      "İşə yeni başlayan proqramçıya bir vərdiş məsləhət görsəydin, bu nə olardı?",
       "Səncə, kiçik bazar üçün məhsul yaratmağın ən böyük üstünlüyü nədir?",
       "Diqqətini yayındıran şeylərlə necə mübarizə aparırsan? Səndə nə işləyir?",
     ],
@@ -157,10 +156,10 @@ export const FALLBACK_QUESTIONS: Record<
       "Ekrandan uzaqda ən çox nə ilə məşğul olmağı sevirsən?",
       "Son vaxtlar bəyəndiyin bir film, kitab, oyun və ya podkast tövsiyə et.",
       "Harada daha yaxşı işləyirsən: evdə, kafedə, yoxsa kitabxanada?",
-      "Həmişəlik yalnız bir proqramlaşdırma dili seçməli olsan, hansını seçərdin?",
+      "Həmişəlik yalnız bir proqramlaşdırma dili seçməli olsaydın, hansını seçərdin?",
       "Gecə işləyənlərdənsən, yoxsa səhər? Bu, vaxtla dəyişib?",
       "Uğursuz olan, amma sənə çox şey öyrədən bir cəhdin haqqında danış.",
-      "Beş il əvvəlki özünə bir cümləlik məsləhət versən, nə deyərdin?",
+      "Beş il əvvəlki özünə bir cümləlik məsləhət versəydin, nə deyərdin?",
       "Gələn həftə sınamaq istədiyin yeni bir şey varmı?",
     ],
   },

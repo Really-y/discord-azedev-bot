@@ -2,7 +2,7 @@ import { createTranslator } from "./translate.js";
 
 const az = {
   title: "Nə etmək istəyirsən?",
-  intro: "Yaz, cavab ver, kömək et: xallar bununla yığılır.",
+  intro: "Yaz, cavab ver, kömək et: xal belə yığılır.",
   start: "🌱 Başlamaq",
   start_value: [
     "`/quests` bugünkü 3 kiçik tapşırıq",
@@ -20,14 +20,14 @@ const az = {
   progress_value: [
     "`/profile` səviyyə, seriya və ən yaxın hədəf",
     "`/achievements` nailiyyətlər",
-    "`/leaderboard` həftənin siyahısı",
+    "`/leaderboard` həftənin liderləri",
     "`/insights` yalnız sənin gördüyün fəaliyyət icmalı (razılığınla)",
   ].join("\n"),
   privacy: "🔒 Məxfilik",
   privacy_value: [
-    "`/preferences` hansı bildirişləri almaq istədiyin",
-    "`/mydata` məlumatını yükləmək (export), silmək (delete), izləməni yenidən açmaq (resume)",
-    "Bot mesajlarının mətnini saxlamır.",
+    "`/preferences` xatırlatma, Coffee Roulette və təbrik seçimlərin",
+    "`/mydata` məlumatını yükləmək (export), silmək (delete), fəaliyyətinin qeydini yenidən açmaq (resume)",
+    "Bot sənin mesajlarının mətnini saxlamır.",
   ].join("\n"),
   admin: "🛠️ Admin",
   admin_value: [
@@ -49,7 +49,7 @@ const en: Record<keyof typeof az, string> = {
   ].join("\n"),
   join: "💬 Take part",
   join_value: [
-    "`/thanks` thank someone who helped (or reply to their message with `!təşəkkür`)",
+    "`/thanks` thank someone who helped (or reply to their message with `!thanks`)",
     "`/goal` this week's shared goal",
     "`/shop` spend your AzC points",
     "☕ Coffee Roulette introduces you to another member every week",
@@ -57,14 +57,14 @@ const en: Record<keyof typeof az, string> = {
   progress: "📈 My progress",
   progress_value: [
     "`/profile` level, streak and your nearest goal",
-    "`/achievements` what you've earned",
+    "`/achievements` your achievements",
     "`/leaderboard` this week's board",
     "`/insights` a look at your own activity that only you see (with your consent)",
   ].join("\n"),
   privacy: "🔒 Privacy",
   privacy_value: [
-    "`/preferences` choose which notices you get",
-    "`/mydata` download (export), delete, or start tracking again (resume)",
+    "`/preferences` choose reminders, Coffee Roulette and celebrations",
+    "`/mydata` download (export), delete, or start recording again (resume)",
     "The bot doesn't store the text of your messages.",
   ].join("\n"),
   admin: "🛠️ Admin",

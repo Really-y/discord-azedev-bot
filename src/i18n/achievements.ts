@@ -64,8 +64,8 @@ const azHints: Record<AchievementKey, string> = {
   coffee_lover: "5 Coffee Roulette görüşünü tamamla",
   quest_10: "10 tapşırıq tamamla",
   quest_100: "100 tapşırıq tamamla",
-  week_streak: "7 günlük seriya topla",
-  month_streak: "30 günlük seriya topla",
+  week_streak: "Seriyanı 7 günə çatdır",
+  month_streak: "Seriyanı 30 günə çatdır",
   level_5: "5-ci səviyyəyə çat",
   level_10: "10-cu səviyyəyə çat",
 };

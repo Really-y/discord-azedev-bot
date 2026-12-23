@@ -9,18 +9,19 @@ const az = {
   score_points: "{score} AzC",
   score_helpers: "{score} kömək xalı",
   score_streak: "{score} gün",
-  empty_week: "Yeni həftə hamı üçün sıfırdan başlayır. İlk yer hələ boşdur.",
+  empty_week:
+    "Yeni həftə hamı üçün sıfırdan başlayır. Birinci yer hələ boşdur.",
   empty_all: "Siyahı hələ boşdur. İlk addımı sən ata bilərsən.",
   you: "{user}, sənin yerin: **#{rank}** ({score}).",
   you_gap: "Bir pillə yuxarı qalxmağa {gap} qalıb.",
-  you_first: "Hazırda ən yuxarıdasan.",
+  you_first: "Hazırda birinci yerdəsən.",
   you_unranked_points:
     "{user}, siyahıya düşmək üçün bir tapşırıq bəs edir: `/quests`.",
   you_unranked_helpers:
     "{user}, yeni üzvə cavab yazanda və ya təşəkkür alanda siyahıya düşürsən.",
   you_unranked_streak: "{user}, bu gün bir mesaj yaz, seriyan başlasın.",
   note_week: "Hər bazar ertəsi sıfırlanır",
-  note_all: "Xərclənən xallar yeri azaltmır",
+  note_all: "Xal xərcləmək yerini aşağı salmır",
   note_helpers: "Alınan təşəkkür 1, yeni üzvə cavab 2 xal",
   page: "Səhifə {page}/{pages}",
   previous: "◀ Əvvəlki",
@@ -28,7 +29,8 @@ const az = {
   not_yours:
     "Bu siyahını başqa üzv açıb. Öz siyahın üçün `/leaderboard` yaz.",
   recap_title: "🎉 Həftənin yekunu",
-  recap_intro: "Bu həftə söhbətlərə **{active} üzv** qoşuldu. Hər birinə təşəkkürlər!",
+  recap_intro:
+    "Bu həftə serverdə **{active} üzv** aktiv olub. Hər birinizə təşəkkürlər!",
   recap_top: "🏆 Həftənin ilk üçlüyü",
   recap_helpers: "🤝 Ən çox kömək edənlər",
   recap_improved: "🚀 Ən böyük irəliləyiş",
@@ -56,7 +58,7 @@ const en: Record<keyof typeof az, string> = {
   empty_all: "The board is still empty. You could be the first.",
   you: "{user}, your place: **#{rank}** ({score}).",
   you_gap: "Needed to move up one place: {gap}.",
-  you_first: "You're at the top right now.",
+  you_first: "You're in first place right now.",
   you_unranked_points:
     "{user}, a single quest puts you on the board: `/quests`.",
   you_unranked_helpers:
@@ -71,7 +73,8 @@ const en: Record<keyof typeof az, string> = {
   not_yours:
     "Another member opened this board. Use `/leaderboard` to open your own.",
   recap_title: "🎉 The week in review",
-  recap_intro: "**{active} members** joined the conversation this week. Thank you, every one of you!",
+  recap_intro:
+    "**{active} members** were active this week. Thank you, every one of you!",
   recap_top: "🏆 Top three this week",
   recap_helpers: "🤝 Most helpful",
   recap_improved: "🚀 Biggest step forward",

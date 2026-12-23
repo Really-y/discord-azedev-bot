@@ -8,7 +8,7 @@ const az = {
   rank: "Ümumi yer",
   rank_none: "Hələ yoxdur",
   streak: "Seriya",
-  streak_value: "🔥 {days} gün · 🧊 {freezes} dondurma",
+  streak_value: "🔥 {days} gün · 🧊 {freezes} qoruyucu",
   coffee: "Qəhvə söhbətləri",
   achievements: "Nailiyyətlər ({earned}/{total})",
   achievements_none: "İlk nailiyyət hələ qabaqdadır",
@@ -18,10 +18,10 @@ const az = {
   nearest_streak: "🔥 {days} günlük seriya",
   start_title: "👋 Profilin burada başlayır",
   start_body:
-    "Hələ xalın yoxdur, bu normaldır. İlk addım üçün kanalda bir salam yaz və ya `/quests` ilə bugünkü tapşırıqlarına bax.",
-  paused_title: "İzləmə dayandırılıb",
+    "Hələ xalın yoxdur, bu normaldır. İlk addım üçün kanalda salam yaz və ya `/quests` ilə bugünkü tapşırıqlarına bax.",
+  paused_title: "Fəaliyyətin qeyd olunmur",
   paused_body:
-    "Sənin istəyinlə bot fəaliyyətini qeyd etmir, ona görə göstəriləcək məlumat yoxdur. Yenidən qoşulmaq istəsən: `/mydata resume`.",
+    "Fəaliyyətinin qeydini dayandırmısan, ona görə göstəriləcək məlumat yoxdur. Yenidən qoşulmaq istəsən: `/mydata resume`.",
   other_title: "Göstəriləcək profil yoxdur",
   other_body: "{user} üçün hələ göstəriləcək nəticə yoxdur.",
   earned_title: "🏅 Nailiyyətlər: {name}",
@@ -29,7 +29,7 @@ const az = {
   earned_none:
     "Hələ nailiyyət yoxdur. İlk mesajını yazan kimi birincisini qazanacaqsan.",
   earned_none_other: "Bu üzvün hələ nailiyyəti yoxdur.",
-  closest: "🎯 Ən yaxın olanlar",
+  closest: "🎯 Qazanmağa ən yaxın olduqların",
   closest_line:
     "{emoji} **{name}** · +{points} AzC\n{hint}\n`{bar}` {current}/{target}",
   all_earned: "Bütün nailiyyətləri toplamısan. Əla nəticədir!",
@@ -53,10 +53,10 @@ const en: Record<keyof typeof az, string> = {
   nearest_streak: "🔥 {days}-day streak",
   start_title: "👋 Your profile starts here",
   start_body:
-    "No points yet, and that's fine. For a first step, say hi in a channel or see today's quests with `/quests`.",
-  paused_title: "Tracking is paused",
+    "No points yet, and that's fine. For a first step, say hello in a channel or see today's quests with `/quests`.",
+  paused_title: "Your activity is not recorded",
   paused_body:
-    "At your request the bot doesn't record your activity, so there is nothing to show. To join in again: `/mydata resume`.",
+    "You turned activity recording off, so there is nothing to show. To join in again: `/mydata resume`.",
   other_title: "No profile to show",
   other_body: "There is nothing to show for {user} yet.",
   earned_title: "🏅 Achievements: {name}",

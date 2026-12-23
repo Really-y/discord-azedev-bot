@@ -107,14 +107,14 @@ export const dailyCommand: SlashCommand = {
       sub
         .setName("view")
         .setDescription(
-          "Bu günün sualına bax və cavab yaz / See and answer today's question",
+          "Bugünkü suala bax və cavab yaz / See and answer today's question",
         ),
     )
     .addSubcommand((sub) =>
       sub
         .setName("trigger")
         .setDescription(
-          "Yeni sual paylaş (admin) / Post a new question (admin)",
+          "Bugünkü sualı paylaş və ya dəyiş / Post or replace today's question (admin)",
         ),
     ) as SlashCommandBuilder,
   async execute(interaction: ChatInputCommandInteraction): Promise<void> {

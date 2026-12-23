@@ -19,8 +19,10 @@ const az = {
     "Həftənin hədəfi tamamdır: **{total}/{target}**. Töhfə verən üzv sayı: **{contributors}**.\nHər birinə **+{points} AzC, +{xp} XP**. Təşəkkürlər!",
   yours: "Sənin töhfən",
   yours_value: "**{amount}**. Hər biri nəticəyə əlavə olunub.",
-  yours_none: "Hələ yoxdur. Bir dəfə qoşulmaq bəs edir ki, mükafat sənə də çatsın.",
-  yours_none_done: "Hələ yoxdur. Həftə bitənə qədər bir dəfə qoşulsan, mükafat sənə də çatır.",
+  yours_none:
+    "Hələ yoxdur. Hədəfə çatsaq, mükafat üçün bir dəfə qoşulmağın bəs edir.",
+  yours_none_done:
+    "Hələ yoxdur. Həftə bitənə qədər bir dəfə qoşulsan, mükafatı sən də alacaqsan.",
   none_title: "Bu həftə birgə hədəf yoxdur",
   none_body:
     "Yeni hədəf həftənin əvvəlində açılır. O vaxta qədər bugünkü tapşırıqlarına baxa bilərsən: `/quests`.",
@@ -45,7 +47,8 @@ const en: Record<keyof typeof az, string> = {
     "This week's goal is complete: **{total}/{target}**. Members who contributed: **{contributors}**.\n**+{points} AzC, +{xp} XP** for each of them. Thank you!",
   yours: "Your contribution",
   yours_value: "**{amount}**. Every one of them counted.",
-  yours_none: "None yet. Joining in once is enough to share the reward.",
+  yours_none:
+    "None yet. If we reach the goal, joining in once is enough for the reward.",
   yours_none_done: "None yet. Join in once before the week ends and the reward is yours too.",
   none_title: "No shared goal this week",
   none_body:

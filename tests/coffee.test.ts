@@ -240,7 +240,7 @@ describe("weekly round", () => {
     expect(channel.sent).toHaveLength(3);
     for (const message of channel.sent) expect(message.allowedMentions.users.length).toBeLessThanOrEqual(100);
     expect(channel.sent.flatMap((m: any) => m.allowedMentions.users)).toHaveLength(130);
-    expect(channel.sent[2].content).toContain("növbə birinci sənindir");
+    expect(channel.sent[2].content).toContain("birinci növbə sənindir");
   });
 
   it("does nothing without a channel or without enough members", async () => {
@@ -303,7 +303,7 @@ describe("confirming", () => {
   it("rejects outsiders and late confirmations", async () => {
     const { a, b } = await pair();
     const outsider = await addUser();
-    expect((await click(outsider.discordId, `done:${WEEK}`)).last().embeds[0].title).toContain("cütün yoxdur");
+    expect((await click(outsider.discordId, `done:${WEEK}`)).last().embeds[0].title).toContain("cütlərin arasında deyilsən");
     vi.setSystemTime(Date.now() + 13 * DAY);
     expect(await confirmMeeting(a, WEEK)).toMatchObject({ status: "waiting" });
     vi.setSystemTime(Date.now() + 2 * DAY);

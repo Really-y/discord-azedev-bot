@@ -10,15 +10,16 @@ const az = {
   doing_placeholder: "Məsələn: frontend yazıram, bir startapda işləyirəm",
   learning_label: "Nə öyrənmək istəyirsən?",
   learning_placeholder: "Məsələn: sistem dizaynı, ilk müştərini necə tapmaq",
-  fun_label: "Maraqlı bir fakt (istəyə bağlı)",
+  fun_label: "Maraqlı bir fakt (məcburi deyil)",
   fun_placeholder: "Məsələn: həftəsonları dağa çıxıram",
-  intro_title: "👋 {name} ilə tanış ol",
+  intro_title: "👋 {name} ilə tanış olun",
   intro_doing: "Nə ilə məşğuldur",
   intro_learning: "Nə öyrənmək istəyir",
   intro_fun: "Maraqlı fakt",
-  intro_nudge: "Ortaq nəsə gördün? Bu mesaja cavab yaz.",
+  intro_nudge: "Ortaq bir cəhət gördün? Bu mesaja cavab yaz.",
   intro_done_title: "Təqdimatın paylaşıldı",
-  intro_done_body: "Cavab yazanlar olanda söhbətə buradan davam edə bilərsən.",
+  intro_done_body:
+    "Cavab yazan olsa, söhbəti elə burada davam etdirə bilərsən.",
   intro_already_posted:
     "Sən artıq özünü təqdim etmisən. Yeni xəbərin varsa, birbaşa kanalda yaz.",
   intro_opted_out:
@@ -33,13 +34,13 @@ const az = {
     "Hər gün üç kiçik tapşırıq, məsələn, kiməsə cavab yazmaq. Baxmaq üçün: `/quests`",
   about_coffee_name: "☕ Coffee Roulette",
   about_coffee:
-    "Həftədə bir dəfə başqa bir üzvlə qısa söhbət üçün cütləşirsən.{where} İstəmirsənsə, `/preferences` ilə çıxa bilərsən.",
+    "Həftədə bir dəfə təsadüfi seçilmiş bir üzvlə qısa söhbət.{where} İstəmirsənsə, `/preferences` ilə çıxa bilərsən.",
   about_dm_name: "✉️ Xatırlatma istəyirsən?",
   about_dm:
-    "Bot sənə özbaşına şəxsi mesaj yazmır. İstəsən, `/preferences` ilə aça bilərsən.",
-  where: " Yeri: <#{channel}>.",
+    "Sən açmasan, bot sənə şəxsi mesaj yazmır. Xatırlatmanı `/preferences` ilə aça bilərsən.",
+  where: " Kanal: <#{channel}>.",
   alert:
-    "<@&{role}> yeni üzvümüz ilk mesajını yazıb. Kim salam verib söhbəti davam etdirmək istəyir?",
+    "<@&{role}>, yeni üzvümüz ilk mesajını yazıb. Kim salam verib söhbəti davam etdirmək istəyir?",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -76,13 +77,13 @@ const en: Record<keyof typeof az, string> = {
     "Three small quests a day, such as replying to someone. See yours: `/quests`",
   about_coffee_name: "☕ Coffee Roulette",
   about_coffee:
-    "Once a week you're paired with another member for a short chat.{where} Not for you? Leave it with `/preferences`.",
+    "Once a week, a short chat with a randomly chosen member.{where} Not for you? Leave it with `/preferences`.",
   about_dm_name: "✉️ Want reminders?",
   about_dm:
-    "The bot never messages you privately on its own. You can turn reminders on with `/preferences`.",
+    "The bot never messages you privately unless you turn it on. You can turn reminders on with `/preferences`.",
   where: " Find it in <#{channel}>.",
   alert:
-    "<@&{role}> a new member has posted their first message. Who'd like to say hi and keep the conversation going?",
+    "<@&{role}>, a new member has posted their first message. Who'd like to say hi and keep the conversation going?",
 };
 
 export const tOnboarding = createTranslator({ az, en });

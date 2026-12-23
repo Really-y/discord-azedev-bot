@@ -365,7 +365,7 @@ export const ayarCommand: SlashCommand = {
           opt
             .setName("user")
             .setDescription(
-              "Üzv (əlavə və silmək üçün) / Member (for add and remove)",
+              "Üzv (əlavə etmək və ya silmək üçün) / Member (to add or remove)",
             ),
         ),
     )

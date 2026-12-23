@@ -1,15 +1,15 @@
 import { createTranslator } from "./translate.js";
 
 const az = {
-  level_up: "⬆️ **{level}-ci səviyyə!**",
+  level_up: "⬆️ **{level}{suffix} səviyyə!**",
   streak_started: "🔥 Yeni seriya başladı: **1 gün**",
   streak_extended: "🔥 Seriya: **{days} gün**",
-  streak_saved: "🧊 Dondurma seriyanı qorudu: **{days} gün**",
+  streak_saved: "🧊 Qoruyucu seriyanı saxladı: **{days} gün**",
   streak_restarted: "👋 Yenidən xoş gəldin! Seriya **1 gündən** başlayır, rekordun yerindədir",
   streak_milestone: "🏅 **{days} günlük seriya!** +{points} AzC",
-  freeze_earned: "🧊 +1 dondurma qazandın",
+  freeze_earned: "🧊 Seriya qoruyucusu qazandın",
   quest: "🎯 Tapşırıq tamamlandı: {name} · +{points} AzC",
-  all_quests: "🏆 Bu günün bütün tapşırıqları tamamlandı · +{points} AzC",
+  all_quests: "🏆 Bugünkü tapşırıqların hamısı tamamlandı · +{points} AzC",
   achievement: "{emoji} Nailiyyət: **{name}** · +{points} AzC",
   celebration_title: "{user} irəliləyir",
 };

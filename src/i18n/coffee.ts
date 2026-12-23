@@ -4,44 +4,44 @@ import type { Lang } from "./translate.js";
 const az = {
   announce_title: "☕ Bu həftənin qəhvə cütləri",
   announce_body:
-    "Cütünlə 15-20 dəqiqə vaxt ayırıb tanış ol: yazışma, səsli söhbət və ya canlı görüş, hansı rahatdırsa.\n\nGörüşəndən sonra hər ikiniz «Görüşdük» düyməsini basın: hərəniz +{points} AzC, +{xp} XP qazanır.",
+    "Həmsöhbətinlə 15-20 dəqiqə vaxt ayırıb tanış ol: yazışma, səsli söhbət və ya canlı görüş, hansı rahatdırsa.\n\nGörüşəndən sonra hər ikiniz “Görüşdük” düyməsini basın: hər birinizə +{points} AzC, +{xp} XP verilir.",
   sitting_out:
-    "{user}, bu həftə iştirakçı sayı tək alındı. Növbəti dəfə növbə birinci sənindir.",
+    "{user}, bu həftə iştirakçıların sayı tək oldu, ona görə sənə həmsöhbət düşmədi. Gələn dəfə birinci növbə sənindir.",
   button_done: "Görüşdük",
-  button_leave: "Növbəti dəfə məni qatma",
+  button_leave: "Coffee Roulette-dən çıx",
   button_join: "Yenidən qoşul",
   thread_name: "☕ Qəhvə · {week}",
-  thread_hello: "{user1}, {user2}, bu həftə qəhvə cütüsünüz!",
+  thread_hello: "{user1}, {user2}, bu həftə Coffee Roulette sizi görüşdürür!",
   starters_title: "Söhbətə başlamaq üçün 3 sual",
   thread_body:
-    "{questions}\n\nBirincidən başlayın, hər suala ikiniz də cavab verin. Uyğun vaxtı elə burada razılaşdırın.\n\nGörüşəndən sonra hər ikiniz «Görüşdük» düyməsini basın: hərəniz +{points} AzC, +{xp} XP.",
+    "{questions}\n\nBirincidən başlayın, hər suala ikiniz də cavab verin. İstəmədiyiniz sualı ötürə bilərsiniz. Uyğun vaxtı elə burada razılaşdırın.\n\nGörüşəndən sonra hər ikiniz “Görüşdük” düyməsini basın: hər birinizə +{points} AzC, +{xp} XP verilir.",
   channel_body:
-    "{questions}\n\nHər suala ikiniz də cavab verin. Söhbəti burada və ya sizə rahat olan başqa yerdə apara bilərsiniz.",
-  not_member_title: "Bu həftə cütün yoxdur",
+    "{questions}\n\nHər suala ikiniz də cavab verin, istəmədiyinizi ötürə bilərsiniz. Söhbəti burada və ya sizə rahat olan başqa yerdə apara bilərsiniz.",
+  not_member_title: "Bu cütlərin arasında deyilsən",
   not_member_body: "Görüşü yalnız cütün iki üzvü təsdiqləyə bilər.",
   expired_title: "Vaxt keçib",
   expired_body:
-    "Görüşü cütlər elan olunandan sonra {days} gün ərzində təsdiqləmək olur. Növbəti görüşdə görüşənədək!",
-  waiting_title: "Qeyd etdim",
+    "Görüşü təsdiqləmək üçün cütlər elan olunandan sonra {days} gün vaxt var. Gələn dəfə görüşənədək!",
+  waiting_title: "Qeyd olundu",
   waiting_body: "İndi {user} də təsdiqləsə, mükafatı ikiniz də alacaqsınız.",
   waiting_thread:
-    "{user} görüşü təsdiqlədi. {partner}, görüşmüsünüzsə, sən də «Görüşdük» düyməsini bas.",
+    "{user} görüşü təsdiqlədi. {partner}, görüşmüsünüzsə, sən də “Görüşdük” düyməsini bas.",
   complete_title: "Görüş təsdiqləndi",
   complete_body: "+{points} AzC, +{xp} XP",
   complete_thread:
-    "☕ {user1} və {user2} görüşdü. Hərəyə +{points} AzC, +{xp} XP.",
+    "☕ {user1} və {user2} görüşdü. Hər birinə +{points} AzC, +{xp} XP.",
   already_title: "Görüş artıq təsdiqlənib",
   already_body: "Mükafat hər ikinizin hesabına yazılıb.",
-  left_title: "Növbəti cütlərə qatılmayacaqsan",
+  left_title: "Coffee Roulette-dən çıxdın",
   left_body:
-    "Bu həftəki cütünə təsir etmir. Qayıtmaq üçün aşağıdakı düyməni bas. Sonra fikrini dəyişsən, istənilən qəhvə mesajında «Növbəti dəfə məni qatma» düyməsini bas, bu seçim yenə çıxacaq.",
+    "Növbəti cütlərə daxil edilməyəcəksən, bu həftəki cütün isə qalır. Aşağıdakı düymə ilə və ya sonra `/preferences` ilə qayıda bilərsən.",
   joined_title: "Yenidən siyahıdasan",
   joined_body:
-    "Son {days} gündə aktiv olsan, növbəti cümə sənə də cüt tapılacaq.",
+    "Cütlər cümə günləri seçilir. Həmin günə qədərki {days} gündə aktiv olmusansa, sən də daxil edilirsən.",
   nudge_both:
     "{users}, hələ görüşməmisinizsə, 15 dəqiqəlik söhbət də kifayətdir. Bu həftə alınmasa, eybi yoxdur: təsdiq {date} tarixinədək açıqdır.",
   nudge_one:
-    "{users}, cütün görüşü təsdiqləyib. Görüşmüsünüzsə, sən də «Görüşdük» düyməsini bas. Təsdiq {date} tarixinədək açıqdır.",
+    "{users}, həmsöhbətin görüşü təsdiqləyib. Görüşmüsünüzsə, sən də “Görüşdük” düyməsini bas. Təsdiq {date} tarixinədək açıqdır.",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -49,18 +49,19 @@ const en: Record<keyof typeof az, string> = {
   announce_body:
     "Take 15-20 minutes to get to know your partner: by text, on a call or in person, whatever suits you both.\n\nAfterwards you both press “We met”: each of you gets +{points} AzC, +{xp} XP.",
   sitting_out:
-    "{user}, we had an odd number of people this week. You are first in line next time.",
+    "{user}, we had an odd number of people this week, so you have no partner. You are first in line next time.",
   button_done: "We met",
-  button_leave: "Leave me out next time",
+  button_leave: "Leave Coffee Roulette",
   button_join: "Join again",
   thread_name: "☕ Coffee · {week}",
-  thread_hello: "{user1}, {user2}, you are a coffee pair this week!",
+  thread_hello:
+    "{user1}, {user2}, Coffee Roulette brings you together this week!",
   starters_title: "3 questions to get you talking",
   thread_body:
-    "{questions}\n\nStart with the first one, and both answer each question. You can agree on a time right here.\n\nAfterwards you both press “We met”: each of you gets +{points} AzC, +{xp} XP.",
+    "{questions}\n\nStart with the first one, and both answer each question. Skip any you don't feel like answering. You can agree on a time right here.\n\nAfterwards you both press “We met”: each of you gets +{points} AzC, +{xp} XP.",
   channel_body:
-    "{questions}\n\nBoth of you answer each question. Talk here or anywhere else that suits you.",
-  not_member_title: "You have no pair this week",
+    "{questions}\n\nBoth of you answer each question, and skip any you don't feel like answering. Talk here or anywhere else that suits you.",
+  not_member_title: "You are not in these pairs",
   not_member_body: "Only the two members of a pair can confirm that they met.",
   expired_title: "Too late to confirm",
   expired_body:
@@ -74,12 +75,12 @@ const en: Record<keyof typeof az, string> = {
   complete_thread: "☕ {user1} and {user2} met. +{points} AzC, +{xp} XP each.",
   already_title: "Meeting already confirmed",
   already_body: "You have both received the reward.",
-  left_title: "You are out of the next rounds",
+  left_title: "You left Coffee Roulette",
   left_body:
-    "This does not affect your pair this week. Press the button below to come back. If you change your mind later, press “Leave me out next time” on any coffee message and this option appears again.",
+    "You will not be in the next pairs, but your pair this week stays. Come back with the button below, or later with `/preferences`.",
   joined_title: "You are back in",
   joined_body:
-    "If you were active in the last {days} days, you will get a pair next Friday.",
+    "Pairs are drawn on Fridays. If you were active in the {days} days before, you are included.",
   nudge_both:
     "{users}, if you have not met yet, a 15-minute chat is plenty. If this week does not work out, that is fine: you can confirm until {date}.",
   nudge_one:
@@ -99,12 +100,12 @@ export const ICEBREAKERS: Record<Lang, readonly (readonly string[])[]> = {
       "Bu həftə səni nə güldürdü?",
       "Çay, yoxsa qəhvə? Günün ilk fincanını necə içirsən?",
       "Son vaxtlar bəyəndiyin film, kitab, oyun və ya mahnı hansıdır?",
-      "İş masanda onsuz qala bilmədiyin əşya nədir?",
+      "İş masanda onsuz keçinə bilmədiyin əşya hansıdır?",
       "Telefonunda ən çox açdığın tətbiq hansıdır və niyə?",
-      "Bir günlük istənilən şəhərə gedə bilsən, haranı seçərdin?",
+      "Bir günlüyə istənilən şəhərə gedə bilsəydin, haranı seçərdin?",
       "Boş şənbə günün necə keçir?",
-      "Proqramçı olmasaydın və ya bu sahəyə gəlməsəydin, nə ilə məşğul olardın?",
-      "Ən çox tövsiyə etdiyin yeməkxana və ya kafe hansıdır?",
+      "Bu sahəyə gəlməsəydin, nə ilə məşğul olardın?",
+      "Ən çox tövsiyə etdiyin restoran və ya kafe hansıdır?",
     ],
     [
       "Bu sahəyə necə gəldin? Hər şey nədən başladı?",
@@ -113,20 +114,20 @@ export const ICEBREAKERS: Record<Lang, readonly (readonly string[])[]> = {
       "Sənə verilən ən faydalı məsləhət nə olub?",
       "Vaxtın və pulun bol olsaydı, hansı layihəni qurardın?",
       "İşində səni ən çox nə yorur, nə həvəsləndirir?",
-      "Bir bacarığı bir gecədə öyrənə bilsən, hansını seçərdin?",
+      "Bir bacarığı bir gecədə öyrənə bilsəydin, hansını seçərdin?",
       "Yaxşı komanda yoldaşı səncə necə olmalıdır?",
       "Bu il hansı qərarından razısan?",
     ],
     [
-      "İndi «yaxşı ki, olub» dediyin bir uğursuzluğun varmı?",
+      "İndi “yaxşı ki, olub” dediyin bir uğursuzluğun varmı?",
       "Çətin vaxtında kimin dəstəyi sənə çox kömək edib?",
       "Hansı işdə özünə inanmaq sənə çətin gəlir?",
       "Beş il sonra gününün necə keçməsini istərdin?",
       "İnsanlar səninlə bağlı ən çox nəyi səhv başa düşür?",
-      "Gözlənilmədən səni çox dəyişən bir təcrübə hansı olub?",
+      "Hansı təcrübə səni gözlədiyindən çox dəyişib?",
       "Hazırda hansı sualın cavabını axtarırsan?",
-      "Nəyə görə özünlə fəxr edirsən, amma bu haqda nadir hallarda danışırsan?",
-      "Bu dövrdə sənə kömək edə biləcək bir şey nədir?",
+      "Fəxr etdiyin, amma haqqında nadir hallarda danışdığın nədir?",
+      "Hazırda sənə nə kömək edərdi?",
     ],
   ],
   en: [

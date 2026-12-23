@@ -12,14 +12,14 @@ const az = {
   channel_welcome: "👋 Yeni üzvlər",
   channel_community: "🎯 İcma (birgə hədəf, anonim sorğu)",
   channel_admin_report: "🛠️ Admin hesabatı",
-  role_activ: "🟢 Active Member (səviyyə 5)",
-  role_veteran: "🔵 Veteran (səviyyə 10)",
-  role_elit: "🟣 Elite (səviyyə 20)",
+  role_activ: "🟢 Active Member (5-ci səviyyə)",
+  role_veteran: "🔵 Veteran (10-cu səviyyə)",
+  role_elit: "🟣 Elite (20-ci səviyyə)",
   role_ping_role: "🔔 Günün sualı bildirişi",
   role_greeter: "👋 Qarşılayanlar",
 
   topic_daily: "Hər gün yeni sual: fikrini yaz, başqalarına cavab ver",
-  topic_coffee: "Hər həftə təsadüfi cütlük: qısa söhbət, yeni tanışlıq",
+  topic_coffee: "Hər həftə təsadüfi cütlər: qısa söhbət, yeni tanışlıq",
   topic_leaderboard: "Həftənin yekunu və liderlər",
   topic_welcome: "Yeni üzvləri burada salamlayırıq",
   topic_community: "Həftənin birgə hədəfi və qısa anonim sorğu",
@@ -32,13 +32,13 @@ const az = {
   not_set: "təyin olunmayıb",
   language_name: "Azərbaycan dili",
   view_hint:
-    "Dəyişmək üçün: `/ayar channel`, `/ayar role`, `/ayar language`. Söndürmək üçün: `/ayar off`. Çatışmayanları `/ayar setup` yaradır.",
+    "Dəyişmək üçün: `/ayar channel`, `/ayar role`, `/ayar language`. Kanalı söndürmək üçün: `/ayar off`. `/ayar setup` çatışmayan kanal və rolları yaradır, günün sualı bildirişi rolunu isə özün seçirsən.",
 
   channel_set_title: "Kanal təyin olundu",
   channel_set: "{label}: {channel}",
   channel_off_title: "Kanal söndürüldü",
   channel_off:
-    "{label}: bot bu kanala artıq yazmayacaq. Kanalın özü silinmədi. Yenidən açmaq üçün `/ayar channel`.",
+    "{label}: söndürüldü. Kanalın özü silinmədi. Yenidən açmaq üçün `/ayar channel`.",
   channel_public_warning:
     "⚠️ Bu kanalı bütün üzvlər görür. Hesabatlar üçün gizli kanal seçmək daha yaxşıdır.",
   channel_send_warning:
@@ -55,7 +55,7 @@ const az = {
     "Bu rolun idarəetmə icazələri var. Bot belə rolları avtomatik paylamır.",
 
   language_set_title: "Dil dəyişdi",
-  language_set: "Bot artıq Azərbaycan dilində yazacaq.",
+  language_set: "Bot bundan sonra Azərbaycan dilində yazacaq.",
 
   setup_title: "Quraşdırma nəticəsi",
   setup_kept: "✅ {label}: {target} (artıq hazırdır)",
@@ -66,12 +66,12 @@ const az = {
   setup_no_roles: "❌ {label}: botun **Manage Roles** icazəsi yoxdur",
   setup_failed: "❌ {label}: alınmadı. Botun icazələrini yoxla və yenidən cəhd et",
   setup_private_note:
-    "Admin hesabatı kanalını yalnız administratorlar və bot görür. Başqalarına kanalın öz tənzimləmələrindən giriş ver.",
+    "Admin hesabatı kanalını yalnız administratorlar və bot görür. Başqalarına girişi kanalın öz tənzimləmələrindən verə bilərsən.",
 
   admins_title: "Bot adminləri",
   admins_none:
     "Əlavə admin yoxdur. Administrator icazəsi olanlar botu onsuz da idarə edə bilir.",
-  admins_user_missing: "`user` seçimində üzvü göstər.",
+  admins_user_missing: "`user` sahəsində üzvü seç.",
   admins_bot: "Botu admin etmək olmaz.",
   admins_added: "{user} artıq bot adminidir.",
   admins_removed: "{user} artıq bot admini deyil.",
@@ -105,19 +105,19 @@ const az = {
     "**Azedev botu yeniləndi. Nə dəyişdi?**",
     "",
     "🎯 **Tapşırıqlar:** hər gün 3 kiçik tapşırıq, birini dəyişmək olar. `/quests`",
-    "🔥 **Seriya:** hər gün bir mesaj bəs edir. Gün buraxsan, dondurma seriyanı qoruyur.",
+    "🔥 **Seriya:** hər gün bir mesaj bəs edir. Bir gün yaza bilməsən, qoruyucun seriyanı saxlayır.",
     "🙏 **Təşəkkür:** kömək edənin mesajına `!təşəkkür` ilə cavab ver və ya `/thanks` yaz.",
     "📅 **Günün sualı:** hər gün yeni mövzu, cavab yazana xal. `/daily`",
     "☕ **Coffee Roulette:** hər həftə təsadüfi bir üzvlə qısa söhbət.",
     "🤝 **Birgə hədəf:** həftəlik hədəfə hamımız birlikdə çatırıq. `/goal`",
     "🏆 **Liderlər:** həftəlik siyahı hər bazar ertəsi sıfırlanır. `/leaderboard`",
-    "🛍️ **Mağaza:** AzC xallarını dondurma və rollara xərclə. `/shop`",
+    "🛍️ **Mağaza:** AzC xallarını seriya qoruyucusuna və rollara xərclə. `/shop`",
     "",
     "🧭 **Özün haqqında**",
     "`/quiz` 6 qısa sualla sənə uyğun iştirak üsulunu tapır. `/insights` fəaliyyətinin icmalıdır: yalnız razılığınla hazırlanır və yalnız sən görürsən.",
     "",
     "🔒 **Məxfilik**",
-    "Bot mesajların mətnini saxlamır. Bildirişləri `/preferences` ilə seç, məlumatını `/mydata` ilə yüklə və ya sil.",
+    "Bot mesajların mətnini saxlamır. Xatırlatma, Coffee Roulette və təbrik seçimlərin `/preferences`, məlumatını yükləmək və silmək `/mydata` əmrindədir.",
     "",
     "Haradan başlamalı? `/quests` yaz. Bütün əmrlər: `/help`",
   ].join("\n"),
@@ -133,7 +133,7 @@ const en: Record<keyof typeof az, string> = {
   channel_coffee: "☕ Coffee Roulette",
   channel_leaderboard: "🏆 Leaderboard and weekly recap",
   channel_welcome: "👋 New members",
-  channel_community: "🎯 Community (shared goal, anonymous pulse)",
+  channel_community: "🎯 Community (shared goal, anonymous poll)",
   channel_admin_report: "🛠️ Admin report",
   role_activ: "🟢 Active Member (level 5)",
   role_veteran: "🔵 Veteran (level 10)",
@@ -145,7 +145,7 @@ const en: Record<keyof typeof az, string> = {
   topic_coffee: "A random pair every week: a short chat, a new connection",
   topic_leaderboard: "Weekly recap and leaderboard",
   topic_welcome: "Where we say hello to new members",
-  topic_community: "This week's shared goal and a short anonymous check-in",
+  topic_community: "This week's shared goal and a short anonymous poll",
   topic_admin_report: "Reports on how the community is doing (admins only)",
 
   view_title: "Bot settings",
@@ -155,13 +155,13 @@ const en: Record<keyof typeof az, string> = {
   not_set: "not set",
   language_name: "English",
   view_hint:
-    "To change them: `/ayar channel`, `/ayar role`, `/ayar language`. To turn a channel off: `/ayar off`. `/ayar setup` creates what is missing.",
+    "To change them: `/ayar channel`, `/ayar role`, `/ayar language`. To turn a channel off: `/ayar off`. `/ayar setup` creates missing channels and roles; you choose the daily question ping role yourself.",
 
   channel_set_title: "Channel set",
   channel_set: "{label}: {channel}",
   channel_off_title: "Channel turned off",
   channel_off:
-    "{label}: the bot will no longer post there. The channel itself was not deleted. Use `/ayar channel` to turn it back on.",
+    "{label}: turned off. The channel itself was not deleted. Use `/ayar channel` to turn it back on.",
   channel_public_warning:
     "⚠️ Every member can see this channel. A private one is better for reports.",
   channel_send_warning:
@@ -228,8 +228,8 @@ const en: Record<keyof typeof az, string> = {
     "**The Azedev bot has been updated. What's new?**",
     "",
     "🎯 **Quests:** three small ones every day, and you can swap one. `/quests`",
-    "🔥 **Streaks:** one message a day is enough. If you miss a day, a freeze protects your streak.",
-    "🙏 **Thanks:** reply `!təşəkkür` to someone who helped you, or use `/thanks`.",
+    "🔥 **Streaks:** one message a day is enough. If you can't write one day, your freeze keeps the streak.",
+    "🙏 **Thanks:** reply `!thanks` to someone who helped you, or use `/thanks`.",
     "📅 **Daily question:** a new topic every day, points for every answer. `/daily`",
     "☕ **Coffee Roulette:** a short chat with a random member every week.",
     "🤝 **Shared goal:** a weekly goal we reach together. `/goal`",
@@ -240,7 +240,7 @@ const en: Record<keyof typeof az, string> = {
     "`/quiz` finds the way of taking part that suits you in 6 short questions. `/insights` is a look at your own activity: made only with your consent, seen only by you.",
     "",
     "🔒 **Privacy**",
-    "The bot doesn't store the text of messages. Choose your notices with `/preferences`; download or delete your data with `/mydata`.",
+    "The bot doesn't store the text of messages. Choose reminders, Coffee Roulette and celebrations with `/preferences`; download or delete your data with `/mydata`.",
     "",
     "Where to start? Try `/quests`. All commands: `/help`",
   ].join("\n"),

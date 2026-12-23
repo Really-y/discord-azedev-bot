@@ -9,24 +9,24 @@ const az = {
   dm_off: "**Bağlıdır.** Bot sənə xatırlatma yazmır.",
   coffee_name: "☕ Coffee Roulette",
   coffee_on:
-    "**Açıqdır.** Həftəlik söhbət üçün başqa bir üzvlə cütləşdirilə bilərsən.",
-  coffee_off: "**Bağlıdır.** Cütlüklərə daxil edilmirsən.",
+    "**Açıqdır.** Həftəlik söhbət üçün sənə təsadüfi həmsöhbət seçilə bilər.",
+  coffee_off: "**Bağlıdır.** Cütlərə daxil edilmirsən.",
   celebrate_name: "🎉 Açıq təbriklər",
   celebrate_on:
-    "**Açıqdır.** Yeni səviyyə və nailiyyətlərin kanalda paylaşılır.",
+    "**Açıqdır.** Yeni səviyyə, nailiyyət və seriya mərhələlərin kanalda paylaşılır.",
   celebrate_off:
-    "**Bağlıdır.** Yeni səviyyə və nailiyyətlərin kanalda paylaşılmır.",
-  insights_name: "🧭 Fərdi analiz",
-  insights_on: "**İcazə vermisən.** Nəticələri yalnız sən görürsən.",
+    "**Bağlıdır.** Yeni səviyyə, nailiyyət və seriya mərhələlərin kanalda paylaşılmır.",
+  insights_name: "🧭 Fəaliyyət icmalı",
+  insights_on: "**Razılıq vermisən.** İcmalı yalnız sən görürsən.",
   dm_enable: "Xatırlatmanı aç",
   dm_disable: "Xatırlatmanı bağla",
   coffee_enable: "Coffee Roulette-ə qoşul",
   coffee_disable: "Coffee Roulette-dən çıx",
   celebrate_enable: "Təbrikləri paylaş",
   celebrate_disable: "Təbrikləri paylaşma",
-  insights_withdraw: "Analiz icazəsini geri götür",
+  insights_withdraw: "İcmal razılığını geri götür",
   opted_out:
-    "Bot sənin haqqında heç nə saxlamır, ona görə burada dəyişiləsi seçim yoxdur. Yenidən qoşulmaq istəsən: `/mydata resume`.",
+    "Fəaliyyətinin qeydini dayandırmısan, ona görə burada dəyişiləcək seçim yoxdur. Yenidən qoşulmaq istəsən: `/mydata resume`.",
   dm_stopped:
     "✅ Oldu, daha xatırlatma göndərməyəcəyəm. Fikrini dəyişsən, serverdə `/preferences` yaz.",
 };
@@ -43,20 +43,20 @@ const en: Record<keyof typeof az, string> = {
   coffee_off: "**Off.** You are left out of the pairings.",
   celebrate_name: "🎉 Public celebrations",
   celebrate_on:
-    "**On.** Your new levels and achievements are shared in the channel.",
+    "**On.** Your new levels, achievements and streak milestones are shared in the channel.",
   celebrate_off:
-    "**Off.** Your new levels and achievements are not shared in the channel.",
-  insights_name: "🧭 Personal insights",
-  insights_on: "**You gave permission.** Only you can see the results.",
+    "**Off.** Your new levels, achievements and streak milestones are not shared in the channel.",
+  insights_name: "🧭 Activity summary",
+  insights_on: "**You gave consent.** Only you can see the summary.",
   dm_enable: "Turn reminders on",
   dm_disable: "Turn reminders off",
   coffee_enable: "Join Coffee Roulette",
   coffee_disable: "Leave Coffee Roulette",
   celebrate_enable: "Share celebrations",
   celebrate_disable: "Don't share celebrations",
-  insights_withdraw: "Withdraw insights permission",
+  insights_withdraw: "Withdraw summary consent",
   opted_out:
-    "The bot stores nothing about you, so there is nothing to change here. To join in again: `/mydata resume`.",
+    "You turned activity recording off, so there is nothing to change here. To join in again: `/mydata resume`.",
   dm_stopped:
     "✅ Done, no more reminders. If you change your mind, use `/preferences` in the server.",
 };

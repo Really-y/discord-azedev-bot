@@ -1,0 +1,519 @@
+import { createServer } from "node:http";
+import type { IncomingMessage, Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { WebSocketServer } from "ws";
+import type { WebSocket } from "ws";
+
+/**
+ * A small local Discord: enough REST and gateway for the real bot process to
+ * log in, post, open threads and answer interactions. It rejects payloads that
+ * Discord itself would reject, which unit test fakes cannot do.
+ */
+export const GUILD = "100000000000000001";
+export const BOT = "100000000000000002";
+const EPOCH = 1420070400000n;
+
+let sequence = 0;
+export function snowflake(at = Date.now()): string {
+  sequence = (sequence + 1) % 4096;
+  return (((BigInt(at) - EPOCH) << 22n) | BigInt(sequence)).toString();
+}
+
+export interface MockMessage {
+  id: string;
+  channel_id: string;
+  content: string;
+  embeds: any[];
+  components: any[];
+  allowed_mentions?: any;
+  [key: string]: any;
+}
+
+export interface InteractionResult {
+  /** Response type: 4 reply, 5 deferred reply, 6 deferred update, 7 update, 9 modal. */
+  type: number;
+  ephemeral: boolean;
+  /** The latest visible payload, whether from the reply or a later edit. */
+  body: any;
+  followUps: any[];
+}
+
+interface PendingInteraction extends InteractionResult {
+  answered: boolean;
+}
+
+const user = (id: string, username: string, bot = false) => ({
+  id, username, bot, discriminator: "0", global_name: null, avatar: null,
+});
+
+export class MockDiscord {
+  readonly problems: string[] = [];
+  readonly messages: MockMessage[] = [];
+  readonly channels = new Map<string, any>();
+  readonly roles = new Map<string, any>();
+  readonly members = new Map<string, any>();
+  commands: any[] = [];
+  private readonly interactions = new Map<string, PendingInteraction>();
+  private http!: Server;
+  private sockets!: WebSocketServer;
+  private socket: WebSocket | null = null;
+  private eventNumber = 0;
+
+  constructor() {
+    // Everything a normal bot invite grants, without Administrator.
+    const botPermissions = (
+      (1n << 4n) | (1n << 28n) | (1n << 10n) | (1n << 11n) | (1n << 14n) | (1n << 15n) |
+      (1n << 16n) | (1n << 17n) | (1n << 34n) | (1n << 35n) | (1n << 36n) | (1n << 38n)
+    ).toString();
+    this.addRole(GUILD, "@everyone", 0, ((1n << 10n) | (1n << 11n)).toString());
+    this.addRole("100000000000000003", "Azedev OS", 50, botPermissions);
+    this.addMember(BOT, "azedev-bot", { bot: true, roles: ["100000000000000003"] });
+  }
+
+  private addRole(id: string, name: string, position: number, permissions: string) {
+    const role = { id, name, position, permissions, color: 0, hoist: false, managed: false, mentionable: true, flags: 0 };
+    this.roles.set(id, role);
+    return role;
+  }
+
+  addMember(id: string, username: string, over: { bot?: boolean; roles?: string[]; joinedAt?: Date } = {}) {
+    const member = {
+      user: user(id, username, over.bot),
+      roles: over.roles ?? [],
+      joined_at: (over.joinedAt ?? new Date(Date.now() - 90 * 86_400_000)).toISOString(),
+      deaf: false, mute: false, flags: 0, nick: null, avatar: null,
+    };
+    this.members.set(id, member);
+    return member;
+  }
+
+  addChannel(name: string, extra: object = {}) {
+    const channel = {
+      id: snowflake(), guild_id: GUILD, type: 0, name, position: this.channels.size,
+      permission_overwrites: [], nsfw: false, parent_id: null, ...extra,
+    };
+    this.channels.set(channel.id, channel);
+    return channel;
+  }
+
+  async start(): Promise<string> {
+    this.http = createServer((request, response) => {
+      void this.handle(request).then(
+        ({ status, body }) => {
+          if (body === undefined) return void response.writeHead(status).end();
+          response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+        },
+        (error: Error) => {
+          this.problems.push(`mock failure: ${error.stack}`);
+          response.writeHead(500).end();
+        },
+      );
+    });
+    this.sockets = new WebSocketServer({ server: this.http });
+    this.sockets.on("connection", (socket) => this.connect(socket));
+    await new Promise<void>((resolve) => this.http.listen(0, "127.0.0.1", resolve));
+    return `http://127.0.0.1:${(this.http.address() as AddressInfo).port}/api`;
+  }
+
+  async stop() {
+    this.socket?.terminate();
+    this.sockets.close();
+    this.http.closeAllConnections();
+    await new Promise((resolve) => this.http.close(resolve));
+  }
+
+  // ── Gateway ───────────────────────────────────────────
+
+  private connect(socket: WebSocket) {
+    this.socket = socket;
+    socket.send(JSON.stringify({ op: 10, d: { heartbeat_interval: 41_250 } }));
+    socket.on("message", (raw) => {
+      const { op, d } = JSON.parse(String(raw));
+      if (op === 1) socket.send(JSON.stringify({ op: 11 }));
+      if (op === 2) {
+        this.dispatch("READY", {
+          v: 10, user: user(BOT, "azedev-bot", true), guilds: [{ id: GUILD, unavailable: true }],
+          session_id: "session", resume_gateway_url: this.gatewayUrl, application: { id: BOT, flags: 0 },
+        });
+        this.dispatch("GUILD_CREATE", {
+          ...this.guild(), unavailable: false, member_count: this.members.size, joined_at: new Date().toISOString(),
+          large: false, channels: [...this.channels.values()], threads: [], voice_states: [], presences: [],
+          stage_instances: [], guild_scheduled_events: [], soundboard_sounds: [],
+          // As on a real server, only the bot itself is certain to be cached.
+          members: [this.members.get(BOT)],
+        });
+      }
+      if (op === 8) {
+        this.dispatch("GUILD_MEMBERS_CHUNK", {
+          guild_id: GUILD, members: [...this.members.values()], chunk_index: 0, chunk_count: 1, nonce: d.nonce,
+        });
+      }
+    });
+  }
+
+  private get gatewayUrl() {
+    return `ws://127.0.0.1:${(this.http.address() as AddressInfo).port}`;
+  }
+
+  private guild() {
+    return {
+      id: GUILD, name: "Azedev", owner_id: "1", roles: [...this.roles.values()], emojis: [], stickers: [],
+      features: [], afk_channel_id: null, afk_timeout: 300, system_channel_id: null, premium_tier: 0,
+      verification_level: 0, default_message_notifications: 0, explicit_content_filter: 0, mfa_level: 0,
+      preferred_locale: "en-US", nsfw_level: 0, premium_progress_bar_enabled: false, system_channel_flags: 0,
+    };
+  }
+
+  dispatch(event: string, data: unknown) {
+    this.socket?.send(JSON.stringify({ op: 0, t: event, s: ++this.eventNumber, d: data }));
+  }
+
+  join(id: string, username: string) {
+    this.dispatch("GUILD_MEMBER_ADD", { ...this.addMember(id, username, { joinedAt: new Date() }), guild_id: GUILD });
+  }
+
+  leave(id: string) {
+    const { user: left } = this.members.get(id);
+    this.members.delete(id);
+    this.dispatch("GUILD_MEMBER_REMOVE", { guild_id: GUILD, user: left });
+  }
+
+  say(authorId: string, channelId: string, content: string, replyTo?: MockMessage): MockMessage {
+    const member = this.members.get(authorId);
+    const mentions = [...content.matchAll(/<@(\d+)>/g)].map(([, id]) => this.members.get(id).user);
+    if (replyTo) mentions.push(replyTo.author);
+    const message: MockMessage = {
+      ...this.baseMessage(channelId), author: member.user, content, mentions,
+      type: replyTo ? 19 : 0,
+      ...(replyTo && {
+        message_reference: { message_id: replyTo.id, channel_id: channelId, guild_id: GUILD },
+        referenced_message: replyTo,
+      }),
+    };
+    this.messages.push(message);
+    const { user: _user, ...partialMember } = member;
+    this.dispatch("MESSAGE_CREATE", { ...message, guild_id: GUILD, member: partialMember });
+    return message;
+  }
+
+  react(userId: string, message: MockMessage) {
+    this.dispatch("MESSAGE_REACTION_ADD", {
+      user_id: userId, channel_id: message.channel_id, message_id: message.id, guild_id: GUILD,
+      member: this.members.get(userId), emoji: { id: null, name: "👍" }, burst: false, type: 0,
+    });
+  }
+
+  speak(userId: string, channelId: string | null) {
+    this.dispatch("VOICE_STATE_UPDATE", {
+      guild_id: GUILD, channel_id: channelId, user_id: userId, member: this.members.get(userId),
+      session_id: `voice-${userId}`, deaf: false, mute: false, self_deaf: false, self_mute: false,
+      self_video: false, suppress: false, request_to_speak_timestamp: null,
+    });
+  }
+
+  private baseMessage(channelId: string) {
+    return {
+      id: snowflake(), channel_id: channelId, content: "", embeds: [] as any[], components: [] as any[],
+      attachments: [], mentions: [] as any[], mention_roles: [], mention_everyone: false, pinned: false, tts: false,
+      timestamp: new Date().toISOString(), edited_timestamp: null, type: 0, flags: 0,
+      author: user(BOT, "azedev-bot", true),
+    };
+  }
+
+  // ── Interactions ──────────────────────────────────────
+
+  private async interact(userId: string, channelId: string, payload: object, admin: boolean): Promise<InteractionResult> {
+    const id = snowflake();
+    const token = `token-${id}`;
+    const pending: PendingInteraction = { type: 0, ephemeral: false, body: null, followUps: [], answered: false };
+    this.interactions.set(token, pending);
+    const permissions = admin ? "8" : ((1n << 10n) | (1n << 11n)).toString();
+    this.dispatch("INTERACTION_CREATE", {
+      id, token, application_id: BOT, version: 1, guild_id: GUILD, channel_id: channelId,
+      channel: this.channels.get(channelId), locale: "en-US", guild_locale: "en-US", app_permissions: "0",
+      entitlements: [], authorizing_integration_owners: {}, context: 0, attachment_size_limit: 1e7,
+      member: { ...this.members.get(userId), permissions }, ...payload,
+    });
+    const started = Date.now();
+    while (!pending.answered) {
+      if (Date.now() - started > 3000) {
+        throw new Error(`No response within 3 s: ${JSON.stringify(payload).slice(0, 200)}`);
+      }
+      await pause(5);
+    }
+    // A deferred response is complete once it has been filled in.
+    while (pending.type === 5 && pending.body === null) {
+      if (Date.now() - started > 6000) throw new Error("Deferred reply was never completed");
+      await pause(5);
+    }
+    // Let edits and follow-ups that are part of the same handler arrive.
+    await pause(60);
+    return pending;
+  }
+
+  command(
+    userId: string, channelId: string, name: string,
+    options: { sub?: string; values?: Record<string, string | number | boolean>; admin?: boolean } = {},
+  ) {
+    const definition = this.commands.find((command) => command.name === name);
+    if (!definition) throw new Error(`/${name} is not registered`);
+    const scope = options.sub
+      ? definition.options.find((option: any) => option.name === options.sub)
+      : definition;
+    const resolved: any = { users: {}, members: {}, roles: {}, channels: {} };
+    const values = Object.entries(options.values ?? {}).map(([key, value]) => {
+      const option = (scope.options ?? []).find((candidate: any) => candidate.name === key);
+      if (!option) throw new Error(`/${name} has no option ${key}`);
+      if (option.type === 6) {
+        const { user: target, ...member } = this.members.get(String(value));
+        resolved.users[target.id] = target;
+        resolved.members[target.id] = { ...member, permissions: "0" };
+      }
+      if (option.type === 7) resolved.channels[String(value)] = { ...this.channels.get(String(value)), permissions: "0" };
+      if (option.type === 8) resolved.roles[String(value)] = this.roles.get(String(value));
+      return { name: key, type: option.type, value };
+    });
+    return this.interact(userId, channelId, {
+      type: 2,
+      data: {
+        id: snowflake(), name, type: 1, resolved,
+        options: options.sub ? [{ name: options.sub, type: 1, options: values }] : values,
+      },
+    }, options.admin ?? false);
+  }
+
+  /** Presses a button. `source` is the message or interaction body holding it. */
+  press(userId: string, channelId: string, source: any, customId: string, admin = false) {
+    const button = buttonsOf(source).find((candidate) => candidate.custom_id === customId);
+    if (!button) throw new Error(`No button ${customId} in ${JSON.stringify(buttonsOf(source))}`);
+    if (button.disabled) throw new Error(`Button ${customId} is disabled`);
+    return this.interact(userId, channelId, {
+      type: 3, message: { ...this.baseMessage(channelId), ...source },
+      data: { custom_id: customId, component_type: 2 },
+    }, admin);
+  }
+
+  submit(userId: string, channelId: string, source: any, modal: any, values: Record<string, string>) {
+    const inputs = modal.components.flatMap((row: any) => row.components ?? [row.component]);
+    for (const input of inputs) {
+      const value = values[input.custom_id] ?? "";
+      if (input.required !== false && !value) throw new Error(`Modal field ${input.custom_id} is required`);
+    }
+    return this.interact(userId, channelId, {
+      type: 5, message: source ? { ...this.baseMessage(channelId), ...source } : undefined,
+      data: {
+        custom_id: modal.custom_id,
+        components: inputs.map((input: any) => ({
+          type: 1, components: [{ type: 4, custom_id: input.custom_id, value: values[input.custom_id] ?? "" }],
+        })),
+      },
+    }, false);
+  }
+
+  // ── REST ──────────────────────────────────────────────
+
+  private async handle(request: IncomingMessage): Promise<{ status: number; body?: unknown }> {
+    const url = new URL(request.url ?? "/", "http://mock");
+    const path = decodeURIComponent(url.pathname).replace(/^\/api\/v10/, "");
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk as Buffer);
+    const body = parseBody(Buffer.concat(chunks), request.headers["content-type"] ?? "");
+    const route = `${request.method} ${path}`;
+    const reject = (message: string) => {
+      this.problems.push(`${route}: ${message}`);
+      return { status: 400, body: { code: 50035, message } };
+    };
+    let match: RegExpMatchArray | null;
+
+    if (route === "GET /gateway/bot") {
+      return ok({
+        url: this.gatewayUrl, shards: 1,
+        session_start_limit: { total: 1000, remaining: 1000, reset_after: 0, max_concurrency: 1 },
+      });
+    }
+    if (request.method === "PUT" && path.endsWith("/commands")) {
+      this.commands = body;
+      const problem = body.map(commandProblem).find(Boolean);
+      return problem ? reject(problem) : ok(body);
+    }
+    if ((match = route.match(/^POST \/interactions\/\d+\/(token-\d+)\/callback$/))) {
+      const pending = this.interactions.get(match[1])!;
+      if (pending.answered) return reject("interaction answered twice");
+      const data = body.data ?? {};
+      if (body.type === 4 || body.type === 7) {
+        const problem = messageProblem(data);
+        if (problem) return reject(problem);
+        pending.body = data;
+      }
+      if (body.type === 9) {
+        if (data.title.length > 45) return reject("modal title too long");
+        pending.body = data;
+      }
+      pending.type = body.type;
+      pending.ephemeral = Boolean((data.flags ?? 0) & 64);
+      pending.answered = true;
+      return url.searchParams.get("with_response") === "true"
+        ? ok({ interaction: { id: "1", type: 2 }, resource: { type: body.type, message: { ...this.baseMessage("1"), ...data } } })
+        : { status: 204 };
+    }
+    if ((match = path.match(/^\/webhooks\/\d+\/(token-\d+)(\/messages\/@original)?$/))) {
+      const pending = this.interactions.get(match[1])!;
+      if (!pending.answered) return reject("interaction followed up before it was answered");
+      if (request.method === "GET") return ok({ ...this.baseMessage("1"), ...pending.body });
+      const problem = messageProblem(body, request.method === "PATCH");
+      if (problem) return reject(problem);
+      if (match[2]) pending.body = { ...pending.body, ...body };
+      else pending.followUps.push(body);
+      return ok({ ...this.baseMessage("1"), ...body });
+    }
+    if (route === "POST /users/@me/channels") {
+      const recipient = this.members.get(body.recipient_id).user;
+      const channel = { id: `dm-${recipient.id}`, type: 1, recipients: [recipient] };
+      this.channels.set(channel.id, channel);
+      return ok(channel);
+    }
+    if ((match = route.match(/^POST \/channels\/((?:dm-)?\d+)\/messages$/))) {
+      if (!this.channels.has(match[1])) return { status: 404, body: { code: 10003, message: "Unknown Channel" } };
+      const problem = messageProblem(body);
+      if (problem) return reject(problem);
+      const message = { ...this.baseMessage(match[1]), ...body, id: snowflake() };
+      this.messages.push(message);
+      const { nonce: _nonce, ...stored } = message;
+      return ok(stored);
+    }
+    if ((match = path.match(/^\/channels\/(\d+)\/messages\/(\d+)$/))) {
+      const index = this.messages.findIndex((message) => message.id === match![2]);
+      if (index < 0) return { status: 404, body: { code: 10008, message: "Unknown Message" } };
+      if (request.method === "DELETE") {
+        this.messages.splice(index, 1);
+        return { status: 204 };
+      }
+      if (request.method === "PATCH") {
+        const problem = messageProblem(body, true);
+        if (problem) return reject(problem);
+        Object.assign(this.messages[index], body);
+      }
+      return ok(this.messages[index]);
+    }
+    if ((match = route.match(/^GET \/channels\/(\d+)\/messages$/))) {
+      const after = BigInt(url.searchParams.get("after") ?? 0);
+      const id = match[1];
+      return ok(this.messages.filter((m) => m.channel_id === id && BigInt(m.id) > after).reverse());
+    }
+    if ((match = route.match(/^POST \/channels\/(\d+)(?:\/messages\/(\d+))?\/threads$/))) {
+      if (!body.name || body.name.length > 100) return reject("thread name must be 1-100 characters");
+      const thread = this.addChannel(body.name, {
+        // A thread started from a message shares its ID.
+        ...(match[2] && { id: match[2] }),
+        type: body.type ?? 11, parent_id: match[1], owner_id: BOT, message_count: 0, member_count: 1,
+        thread_metadata: { archived: false, auto_archive_duration: body.auto_archive_duration ?? 1440, archive_timestamp: new Date().toISOString(), locked: false },
+      });
+      this.channels.set(thread.id, thread);
+      return ok(thread);
+    }
+    if (request.method === "PUT" && /^\/channels\/\d+\/thread-members\/\d+$/.test(path)) return { status: 204 };
+    if ((match = route.match(/^GET \/channels\/(\d+)$/))) {
+      const channel = this.channels.get(match[1]);
+      return channel ? ok(channel) : { status: 404, body: { code: 10003, message: "Unknown Channel" } };
+    }
+    if (route === `POST /guilds/${GUILD}/channels`) {
+      const channel = this.addChannel(body.name, { topic: body.topic, permission_overwrites: body.permission_overwrites ?? [] });
+      this.dispatch("CHANNEL_CREATE", channel);
+      return ok(channel);
+    }
+    if (route === `POST /guilds/${GUILD}/roles`) {
+      const role = { ...this.addRole(snowflake(), body.name, 1, body.permissions ?? "0"), color: body.color ?? 0 };
+      this.dispatch("GUILD_ROLE_CREATE", { guild_id: GUILD, role });
+      return ok(role);
+    }
+    if (route === `GET /guilds/${GUILD}/roles`) return ok([...this.roles.values()]);
+    if ((match = path.match(/^\/guilds\/\d+\/members\/(\d+)(?:\/roles\/(\d+))?$/))) {
+      const member = this.members.get(match[1]);
+      if (!member) return { status: 404, body: { code: 10007, message: "Unknown Member" } };
+      if (!match[2]) return ok(member);
+      member.roles = member.roles.filter((id: string) => id !== match![2]);
+      if (request.method === "PUT") member.roles.push(match[2]);
+      return { status: 204 };
+    }
+    if ((match = route.match(/^GET \/users\/(\d+)$/))) return ok(this.members.get(match[1])?.user);
+    return reject("route not implemented in the mock");
+  }
+}
+
+const ok = (body: unknown) => ({ status: 200, body });
+
+export const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function buttonsOf(source: any): any[] {
+  return (source?.components ?? []).flatMap((row: any) => row.components ?? []);
+}
+
+/** Uploads arrive as multipart with the JSON in a payload_json part. */
+function parseBody(raw: Buffer, type: string): any {
+  if (raw.length === 0) return {};
+  const text = raw.toString("utf8");
+  if (type.includes("application/json")) return JSON.parse(text);
+  const json = text.match(/name="payload_json"[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n([\s\S]*?)\r\n--/);
+  return json ? JSON.parse(json[1]) : {};
+}
+
+function messageProblem(body: any, isEdit = false): string | null {
+  const embeds: any[] = body.embeds ?? [];
+  const rows: any[] = body.components ?? [];
+  if (!isEdit && !body.content && !embeds.length && !rows.length && !body.attachments?.length) return "empty message";
+  if ((body.content?.length ?? 0) > 2000) return "content over 2000 characters";
+  if (embeds.length > 10) return "over 10 embeds";
+  let total = 0;
+  for (const embed of embeds) {
+    if ((embed.title?.length ?? 0) > 256) return "embed title too long";
+    if ((embed.description?.length ?? 0) > 4096) return "embed description too long";
+    if ((embed.footer?.text?.length ?? 0) > 2048) return "embed footer too long";
+    if ((embed.fields?.length ?? 0) > 25) return "over 25 embed fields";
+    for (const field of embed.fields ?? []) {
+      if (!field.name || field.name.length > 256) return "bad embed field name";
+      if (!field.value || field.value.length > 1024) return "bad embed field value";
+      total += field.name.length + field.value.length;
+    }
+    if (!embed.title && !embed.description && !embed.fields?.length) return "empty embed";
+    total += (embed.title?.length ?? 0) + (embed.description?.length ?? 0) + (embed.footer?.text?.length ?? 0);
+  }
+  if (total > 6000) return "embeds over 6000 characters";
+  if (rows.length > 5) return "over 5 action rows";
+  const ids = new Set<string>();
+  for (const row of rows) {
+    if (!row.components?.length || row.components.length > 5) return "action row must have 1-5 components";
+    for (const { custom_id: id, url, label, emoji } of row.components) {
+      if (!url && (!id || id.length > 100)) return "bad custom_id";
+      if (id && ids.has(id)) return `duplicate custom_id ${id}`;
+      if (id) ids.add(id);
+      if ((label?.length ?? 0) > 80) return "button label too long";
+      if (!label && !emoji) return "button without label";
+    }
+  }
+  const { allowed_mentions: allowed } = body;
+  if (allowed?.parse?.includes("users") && allowed.users?.length) return "allowed_mentions parse and users are exclusive";
+  if (allowed?.parse?.includes("roles") && allowed.roles?.length) return "allowed_mentions parse and roles are exclusive";
+  if ((allowed?.users?.length ?? 0) > 100) return "over 100 allowed user mentions";
+  if (new Set(allowed?.users ?? []).size !== (allowed?.users ?? []).length) return "duplicate allowed user mentions";
+  return null;
+}
+
+function commandProblem(command: any): string | null {
+  const check = (node: any, path: string): string | null => {
+    if (!/^[-_'\p{L}\p{N}]{1,32}$/u.test(node.name) || node.name !== node.name.toLowerCase()) return `${path}: bad name`;
+    if (!node.description || node.description.length > 100) return `${path}: description must be 1-100 characters`;
+    if ((node.options?.length ?? 0) > 25 || (node.choices?.length ?? 0) > 25) return `${path}: over 25 options or choices`;
+    let optionalSeen = false;
+    const names = new Set<string>();
+    for (const option of node.options ?? []) {
+      if (names.has(option.name)) return `${path}: duplicate option ${option.name}`;
+      names.add(option.name);
+      if (option.required && optionalSeen) return `${path}: required option after an optional one`;
+      if (option.type > 2 && !option.required) optionalSeen = true;
+      const problem = check(option, `${path} ${option.name}`);
+      if (problem) return problem;
+    }
+    return null;
+  };
+  return check(command, `/${command.name}`);
+}

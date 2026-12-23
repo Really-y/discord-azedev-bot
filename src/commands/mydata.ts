@@ -67,13 +67,15 @@ export const myDataCommand: SlashCommand = {
       sub
         .setName("delete")
         .setDescription(
-          "Hamısını sil və qeydi dayandır / Delete it all and stop",
+          "Hamısını sil və qeydi dayandır / Delete it all and stop recording",
         ),
     )
     .addSubcommand((sub) =>
       sub
         .setName("resume")
-        .setDescription("Qeydi yenidən aç / Let the bot count you again"),
+        .setDescription(
+          "Fəaliyyətinin qeydini yenidən aç / Turn activity recording back on",
+        ),
     ) as SlashCommandBuilder,
   async execute(interaction: ChatInputCommandInteraction): Promise<void> {
     const lang = await getLang();

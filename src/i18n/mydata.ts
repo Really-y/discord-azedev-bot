@@ -8,7 +8,7 @@ const az = {
   confirm_title: "Bütün məlumatların silinsin?",
   confirm_body: [
     "**Birdəfəlik silinəcək:** səviyyən, XP, AzC xalların, seriyan, nailiyyətlərin, günün sualına cavabların, alışların, Coffee Roulette tarixçən və fəaliyyət sayğacların. Bunları sonradan bərpa etmək mümkün deyil.",
-    "**Bundan sonra:** bot sənin haqqında heç nə yazmayacaq. Yalnız Discord ID-n və “qeyd aparma” işarəsi qalacaq ki, səni təsadüfən yenidən qeydə almasın.",
+    "**Bundan sonra:** bot sənin haqqında heç nə qeyd etməyəcək. Yalnız Discord ID-n və “qeyd aparma” işarəsi qalacaq ki, səni təsadüfən yenidən qeydə almasın.",
     "**Silinməyəcək:** Discord-dakı mesajların və rolların, həmçinin kimə aid olduğu bilinməyən anonim sorğu cavabları.",
     "Fikrini dəyişsən, `/mydata resume` ilə qayıda bilərsən, amma sıfırdan başlayacaqsan.",
     "Əvvəlcə surətini götürmək istəyirsən? `/mydata export`",
@@ -24,20 +24,19 @@ const az = {
   resumed_title: "Yenidən qoşuldun",
   resumed_body:
     "Bundan sonra fəaliyyətin yenidən sayılır. Seçimlərinə `/preferences` ilə baxa bilərsən.",
-  resume_not_needed:
-    "Sənin üçün qeydlər onsuz da açıqdır, dəyişən bir şey yoxdur.",
+  resume_not_needed: "Fəaliyyətin onsuz da qeyd olunur, heç nə dəyişmədi.",
 };
 
 const en: Record<keyof typeof az, string> = {
   export_title: "📦 Your data",
   export_body:
-    "This file has everything the bot stores about you. Anonymous weekly check-in answers are not included, because nobody can tell whose they are.",
+    "This file has everything the bot stores about you. Anonymous weekly poll answers are not included, because nobody can tell whose they are.",
   export_empty: "The bot stores nothing about you.",
   confirm_title: "Delete all your data?",
   confirm_body: [
     "**Gone for good:** your level, XP, AzC points, streak, achievements, daily question answers, purchases, Coffee Roulette history and activity counters. They cannot be restored later.",
     "**From then on:** the bot records nothing about you. Only your Discord ID and a “do not record” mark stay, so it doesn't pick you up again by accident.",
-    "**Not deleted:** your messages and roles in Discord, and anonymous check-in answers that can't be traced to anyone.",
+    "**Not deleted:** your messages and roles in Discord, and anonymous poll answers that can't be traced to anyone.",
     "If you change your mind, `/mydata resume` brings you back, but you start from zero.",
     "Want a copy first? `/mydata export`",
   ].join("\n\n"),

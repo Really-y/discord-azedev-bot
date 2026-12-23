@@ -5,6 +5,7 @@ import type { ProgressEvent } from "./progress.js";
 import type { AchievementKey } from "../domain/achievements.js";
 import type { QuestKey } from "../domain/quests.js";
 import { tAchievement } from "../i18n/achievements.js";
+import { ordinalSuffix } from "../i18n/ordinal.js";
 import { tProgress } from "../i18n/progress.js";
 import { tQuest } from "../i18n/quests.js";
 import type { Lang } from "../i18n/translate.js";
@@ -16,7 +17,12 @@ export function progressLines(events: ProgressEvent[], lang: Lang): string[] {
   return events.flatMap((event): string[] => {
     switch (event.type) {
       case "level_up":
-        return [tProgress(lang, "level_up", { level: event.level })];
+        return [
+          tProgress(lang, "level_up", {
+            level: event.level,
+            suffix: ordinalSuffix(event.level),
+          }),
+        ];
       case "streak": {
         const line = event.milestone
           ? tProgress(lang, "streak_milestone", {

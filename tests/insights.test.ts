@@ -212,8 +212,8 @@ describe("/insights", () => {
   });
 
   it("is honest about whether a day off is covered by a freeze", async () => {
-    expect((await open(await seed(27, { streakFreezes: 2 }))).text()).toContain("2 dondurma var");
-    expect((await open(await seed(27, { streakFreezes: 0 }))).text()).toContain("Hazırda dondurman yoxdur");
+    expect((await open(await seed(27, { streakFreezes: 2 }))).text()).toContain("2 qoruyucu var");
+    expect((await open(await seed(27, { streakFreezes: 0 }))).text()).toContain("Hazırda qoruyucun yoxdur");
     expect((await open(await seed(20))).text()).not.toContain("Ara vermək olar");
   });
 
@@ -253,7 +253,7 @@ describe("AI reflection", () => {
     const both = await Promise.all([click("reflect", userId), click("reflect", userId)]);
     expect(ai).toHaveBeenCalledTimes(1);
     const texts = both.map((reply) => reply.text());
-    expect(texts.filter((text) => text.includes("ən az görünəni"))).toHaveLength(1);
+    expect(texts.filter((text) => text.includes("ən aşağısı"))).toHaveLength(1);
     expect(texts.filter((text) => text.includes("60 dəqiqə"))).toHaveLength(1);
     vi.setSystemTime(Date.now() + 60 * 60_000);
     await click("reflect", userId);

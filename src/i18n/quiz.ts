@@ -6,7 +6,7 @@ const az = {
   intro_body: [
     "6 qısa vəziyyət, hər birində 4 variant. Təxminən bir dəqiqə çəkir. Düzgün cavab yoxdur, sənə ən yaxın olanı seç.",
     "**Nəticə nəyi dəyişir:** gündəlik tapşırıqların seçdiyin iştirak üsuluna daha çox uyğunlaşır.",
-    "**Nə saxlanır:** cavabların yox, yalnız sonda çıxan nəticə, o da axırda özün “Nəticəni göstər və saxla” düyməsini basanda. Bu düymə razılığın sayılır. Nəticəni sonra silə bilərsən.",
+    "**Nə saxlanır:** cavabların yox, yalnız yekun nəticə, o da sonda özün “Nəticəni göstər və saxla” düyməsini basanda. Bu düymə razılığın sayılır. Nəticəni sonra silə bilərsən.",
   ].join("\n\n"),
   intro_current: "Hazırda saxlanan nəticən: **{type}**",
   start: "Başla",
@@ -22,9 +22,9 @@ const az = {
   ways_title: "Bunları burada sınaya bilərsən",
   changes_title: "Nə dəyişir",
   changes_body:
-    "Gündəlik tapşırıqlarda bu üsula uyğun olanlar daha tez-tez çıxacaq. Qalanları da görəcəksən. Bu günün tapşırıqları artıq verilibsə, dəyişiklik sabahdan görünəcək.",
+    "Gündəlik tapşırıqlarda bu üsula uyğun olanlar daha tez-tez çıxacaq. Qalanları da görəcəksən. Bugünkü tapşırıqlar artıq verilibsə, dəyişiklik sabahdan görünəcək.",
   not_saved:
-    "Aktivliyinin izlənməsini söndürmüsən, ona görə nəticə saxlanmadı və tapşırıqların dəyişmir.",
+    "Fəaliyyətinin qeydini dayandırmısan, ona görə nəticə saxlanmadı və tapşırıqların dəyişmir.",
   disclaimer:
     "Bu, 6 cavabının xülasəsidir. Şəxsiyyət testi və ya psixoloji qiymətləndirmə deyil.",
   share: "Kanalda paylaş",
@@ -38,7 +38,7 @@ const az = {
   retake: "Yenidən keç",
   stale: "Bu düymə köhnəlib. `/quiz` yazıb yenisini aç.",
   public_body:
-    "{user}, öz cavablarına görə: **{emoji} {type}**\n{line}\n\nSən də bax: `/quiz`",
+    "{user} öz cavablarına görə: **{emoji} {type}**\n{line}\n\nÖzünkünə bax: `/quiz`",
   public_footer: "6 cavabın xülasəsidir, şəxsiyyət testi deyil.",
 
   type_helper: "Kömək edən",
@@ -52,21 +52,21 @@ const az = {
   line_explorer: "Ən çox yeni mövzu çıxanda aktiv olur.",
 
   about_helper:
-    "Cavablarında ən çox kiminsə probleminə qoşulmaq var. Vaxtının kiməsə fayda verdiyini görəndə qalırsan, məqsədsiz söhbət isə səni az çəkir. Hər suala cavab vermək sənin borcun deyil: öz işin yarımçıq qalırsa, sualı başqasına saxla.",
+    "Cavablarında ən çox kiminsə probleminə qoşulmaq var. Vaxtının kiməsə fayda verdiyini görmək istəyirsən, məqsədsiz söhbət isə səni az çəkir. Hər suala cavab vermək sənin borcun deyil: öz işin yarımçıq qalırsa, sualı başqasına saxla.",
   about_connector:
     "Cavablarında mövzudan çox, orada kimin olması önə çıxır. Tanış adlar görəndə yazırsan, adamsız texniki kanal isə tez darıxdırır. Söhbət uzananda əsas sual itə bilər, bəzən onu yada salmaq lazım gəlir.",
   about_achiever:
     "Cavablarında aydın hədəf və görünən irəliləyiş var. Nəyin bitdiyini görəndə davam edirsən, nəticəsi bilinməyən müzakirə isə vaxt itkisi kimi görünə bilər. Rəqəm yalnız işarədir: bəzən ən faydalı mesaj heç bir tapşırığa düşmür.",
   about_explorer:
-    "Cavablarında yeni mövzu və “bu necə işləyir?” sualı önə çıxır. Tanımadığın bir şey görəndə qoşulursan, təkrarlanan söhbətdə isə marağın azalır. Başladıqlarının bir hissəsi yarımçıq qalır, ona görə tapdığını qısa yazmaq həm sənə, həm başqalarına lazım olur.",
+    "Cavablarında yeni mövzu və “bu necə işləyir?” sualı önə çıxır. Tanımadığın bir şey görəndə qoşulursan, təkrarlanan söhbətdə isə marağın azalır. Yeni mövzu çox olanda bəzisi yarımçıq qala bilər, ona görə tapdığını qısa yazmaq həm sənə, həm başqalarına lazım olur.",
 
   ways_helper: [
-    "Cavabsız qalan bir suala yaz. Tam həlli bilməsən, yoxlamalı olduğu ilk yeri göstər.",
+    "Cavabsız qalan bir suala cavab yaz. Tam həlli bilməsən, ilk nəyi yoxlamalı olduğunu göstər.",
     "Yeni üzvün ilk mesajına cavab ver və nə üzərində işlədiyini soruş.",
     "Problem həll olunanda səbəbi bir cümlə ilə yaz ki, sonra axtaran da tapsın.",
   ].join("\n"),
   ways_connector: [
-    "Coffee Roulette cütlüyünə yaz və 15 dəqiqəlik söhbət üçün vaxt təklif et.",
+    "Coffee Roulette həmsöhbətinə yaz və 15 dəqiqəlik söhbət üçün vaxt təklif et.",
     "Eyni mövzu ilə məşğul olan iki üzvü bir mesajda tanış et.",
     "Səsli kanala gir və mövzunu əvvəlcədən yaz ki, qoşulmaq asan olsun.",
   ].join("\n"),
@@ -95,7 +95,7 @@ const az = {
 
   q3: "Hakaton komandasındasan. Hansı işi özün götürürsən?",
   q3_helper: "Kim ilişib qalsa, ona qoşulmağı",
-  q3_connector: "Hamının danışmasını və bir-birini eşitməsini",
+  q3_connector: "Hamının danışmasını və bir-birini eşitməsini təmin etməyi",
   q3_achiever: "Vaxt planını: demo saatında hər şey işləməlidir",
   q3_explorer: "Komandada heç kimin işlətmədiyi API-ni sınamağı",
 
@@ -111,7 +111,7 @@ const az = {
   q5_achiever: "“Bu həftə nə bitirdim” kanalını",
   q5_explorer: "Link və yeni texnologiya kanalını",
 
-  q6: "Bu həftə server üçün bir saatın var. Onu necə keçirərdin?",
+  q6: "Bu həftə server üçün bir saatın olsaydı, onu necə keçirərdin?",
   q6_helper: "Yeni başlayana ilişdiyi yeri izah edərdim",
   q6_connector: "Az tanıdığım bir üzvlə səsli danışardım",
   q6_achiever: "Özümə bir hədəf qoyub onu bitirərdim",
@@ -141,7 +141,7 @@ const en: Record<keyof typeof az, string> = {
   changes_body:
     "Daily quests that fit this will come up more often. You will still see the others. If today's quests were already assigned, the change shows from tomorrow.",
   not_saved:
-    "You turned activity tracking off, so the result was not saved and your quests stay the same.",
+    "You turned activity recording off, so the result was not saved and your quests stay the same.",
   disclaimer:
     "This is a summary of your 6 answers. It is not a personality test or a psychological assessment.",
   share: "Share in channel",
@@ -169,13 +169,13 @@ const en: Record<keyof typeof az, string> = {
   line_explorer: "Most active when a new topic comes up.",
 
   about_helper:
-    "Your answers lean towards joining in on someone's problem. You stay when you can see your time was useful, and aimless chat holds you less. Answering every question is not your job: if your own work is slipping, leave one for somebody else.",
+    "Your answers lean towards joining in on someone's problem. You want to see that your time was useful, and aimless chat holds you less. Answering every question is not your job: if your own work is slipping, leave one for somebody else.",
   about_connector:
     "In your answers, who is there matters more than the topic. You write when you see familiar names, and a technical channel with nobody in it gets dull fast. Long chats can lose the original question, so it sometimes needs bringing back.",
   about_achiever:
     "Your answers lean towards clear goals and visible progress. You keep going when you can see what is finished, and a discussion with no outcome can feel like lost time. Numbers are only a marker: sometimes the most useful message counts towards no quest at all.",
   about_explorer:
-    "Your answers lean towards new topics and “how does this work?”. You join when you see something unfamiliar, and repeated conversations lose you. Some of what you start stays unfinished, so a short note about what you found helps both you and others.",
+    "Your answers lean towards new topics and “how does this work?”. You join when you see something unfamiliar, and repeated conversations lose you. With many new topics some can stay unfinished, so a short note about what you found helps both you and others.",
 
   ways_helper: [
     "Reply to a question nobody has answered. If you don't know the fix, point to the first thing to check.",
@@ -228,7 +228,7 @@ const en: Record<keyof typeof az, string> = {
   q5_achiever: "“What I finished this week”",
   q5_explorer: "Links and new technology",
 
-  q6: "You have one hour for the server this week. How would you spend it?",
+  q6: "If you had one hour for the server this week, how would you spend it?",
   q6_helper: "Explaining to a beginner where they got stuck",
   q6_connector: "Talking by voice with a member I barely know",
   q6_achiever: "Setting myself one goal and finishing it",

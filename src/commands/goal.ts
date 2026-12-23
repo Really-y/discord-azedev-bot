@@ -11,7 +11,7 @@ export const goalCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("goal")
     .setDescription(
-      "Həftənin birgə hədəfi və sənin töhfən / This week's shared goal",
+      "Həftənin birgə hədəfi və sənin töhfən / This week's shared goal and your part",
     ),
   async execute(interaction) {
     const [lang, status, optedOut] = await Promise.all([

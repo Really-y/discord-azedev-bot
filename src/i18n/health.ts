@@ -5,30 +5,30 @@ const az = {
   title: "🩺 İcmanın vəziyyəti",
   empty_title: "🩺 Hələ məlumat yoxdur",
   empty_body: [
-    "Hesabat ilk tam gündən sonra dolmağa başlayır. Bot yalnız yeniləmədən sonrakı aktivliyi sayır.",
+    "Hesabat ilk tam gündən sonra dolmağa başlayır. Bot yalnız yeniləmədən sonrakı fəaliyyəti sayır.",
     "Bu vaxt üçün üç iş:",
     "1. `/ayar view` ilə kanalların və rolların təyin olunduğunu yoxla.",
     "2. Yeni üzvlərin ilk mesajına cavab verəcək 2-3 nəfərlə razılaş.",
     "3. Günün sualına ilk cavabı özün yaz ki, başqalarına başlamaq asan olsun.",
   ].join("\n"),
-  period: "Bütün göstəricilər dünənlə bitən tam günlərə görədir.",
+  period: "Bütün göstəricilər dünən daxil olmaqla tam günləri əhatə edir.",
   early_note:
-    "⏳ Cəmi {days} tam günlük məlumat var. Müqayisələr və üzv qrupları {needed} gündən sonra göstərilir, indi onları azalma kimi oxuma.",
+    "⏳ Cəmi {days} tam günlük məlumat var. Müqayisələr və üzv qrupları {needed} gündən sonra göstərilir, hələ görünməmələri azalma demək deyil.",
   partial_note:
     "⏳ {days} günlük məlumat var. Üzv qrupları 28 günə görə hesablanır, ona görə əsas və müntəzəm üzvlər hələ az görünə bilər.",
   footer:
-    "Yalnız ümumi rəqəmlər. 5 nəfərdən az qruplar gizlədilir. İzləməni söndürənlər və serverdən çıxanlar daxil deyil.",
+    "Yalnız ümumi rəqəmlər. 5 nəfərdən kiçik qruplar gizlədilir. Fəaliyyətinin qeydini dayandıranlar daxil deyil, serverdən çıxanlar yalnız yeni üzv göstəricilərində sayılır.",
 
   few_count: "<5",
-  few: "nəfər azdır (<5)",
+  few: "məlumat azdır (<5 nəfər)",
   early: "hələ tezdir",
   minutes: "{value} dəq",
   hours: "{value} saat",
 
-  activity_title: "Aktivlik (son 7 gün)",
+  activity_title: "Fəaliyyət (son 7 gün)",
   weekly_active: "Aktiv üzv: **{value}**",
   weekly_change: "Əvvəlki həftəyə görə: **{value}**",
-  stickiness: "Onlardan bir gündə orta hesabla gələn: **{value}**",
+  stickiness: "Onların bir gündə orta hesabla gələn hissəsi: **{value}**",
 
   lifecycle_title: "Üzv qrupları (son 28 gün)",
   stage_new: "🌱 yeni (son 14 gündə qoşulan): **{value}**",
@@ -61,15 +61,15 @@ const az = {
 
   recs_title: "🧭 Bu həftə nə etmək olar",
   recs_none:
-    "Heç bir göstərici diqqət həddini keçməyib. Yeni təşəbbüs lazım deyil, işləyəni davam etdir.",
+    "Hazırkı məlumata görə heç bir göstərici diqqət həddini keçməyib. İşləyəni davam etdir.",
   why: "**Niyə vacibdir:** {text}",
   action: "**Nə etməli:** {text}",
 
   rec_first_reply_rate: "Yeni üzvlərin yalnız {value}-i ilk mesajına cavab alır",
   why_first_reply_rate:
-    "İlk mesajına cavab alan yeni üzv daha çox hallarda yenidən yazır.",
+    "İlk mesajına cavab alan yeni üzv daha tez-tez yenidən yazır.",
   do_first_reply_rate:
-    "2-3 nəfərə `/ayar role` ilə qarşılayan rolu ver. Cavabda bir sual olsun: “Nə üzərində işləyirsən?”",
+    "`/ayar role` ilə qarşılayanlar rolunu təyin et və onu 2-3 nəfərə ver. Cavabda bir sual olsun: “Nə üzərində işləyirsən?”",
   rec_first_reply_time: "Yeni üzv ilk cavabı adətən {value} gözləyir",
   why_first_reply_time:
     "Cavab gec gələndə yeni üzv çox vaxt artıq serveri bağlamış olur.",
@@ -79,7 +79,7 @@ const az = {
   why_activation:
     "Nə yazacağını bilməyən adam susur. Konkret və kiçik sual ilk addımı asanlaşdırır.",
   do_activation:
-    "Yeni üzvlər kanalında bir cümləlik nümunə tanışlıq saxla: “Mən …, indi … üzərində işləyirəm”. Özün də belə yaz.",
+    "Yeni üzvlər kanalında bir cümləlik tanışlıq nümunəsi saxla: “Mən …, indi … üzərində işləyirəm”. Özün də belə yaz.",
   rec_retention: "Yazan yeni üzvlərin {value}-i ikinci həftədə qayıdır",
   why_retention:
     "İkinci həftədə qayıtmaq üçün adama serverdə tanış ad və ya yarımçıq söhbət lazımdır.",
@@ -87,14 +87,14 @@ const az = {
     "Kanalda hamını Coffee Roulette-ə dəvət et və yeni üzvlərin əvvəlki mövzusuna qayıt: “O məsələ necə oldu?”",
   rec_weekly_drop: "Həftəlik aktiv üzv sayı dəyişib: {value}",
   why_weekly_drop:
-    "Bir həftəlik azalma bayram və ya imtahanla bağlı ola bilər. İki həftə təkrarlanırsa, səbəb axtarmağa dəyər.",
+    "Bir həftəlik azalma bayram və ya imtahanla bağlı ola bilər. İki həftə dalbadal təkrarlanırsa, səbəb axtarmağa dəyər.",
   do_weekly_drop:
-    "Ən canlı vaxtda bir saatlıq ortaq fəaliyyət elan et: kod baxışı, demo və ya sual saatı. `/goal` ilə həftənin birgə hədəfini yada sal.",
-  rec_pulse_low: "Son sorğunun ortası {value} / 5 oldu",
+    "Ən canlı vaxtda bir saatlıq ortaq fəaliyyət elan et: kod baxışı, demo və ya sual saatı. Həftənin birgə hədəfini də kanalda yada sal (`/goal`).",
+  rec_pulse_low: "Son sorğunun orta balı: {value} / 5",
   why_pulse_low:
-    "Bu, üzvlərin öz cavabıdır. Aktivlik rəqəmləri bunun səbəbini göstərə bilməz.",
+    "Bu, üzvlərin öz cavabıdır. Fəaliyyət rəqəmləri bunun səbəbini göstərə bilməz.",
   do_pulse_low:
-    "Nəticənin altında açıq soruş: “Nə dəyişsə, bir bal yuxarı yazardın?” Gələn cavablardan birini bu həftə tətbiq et və bunu elan et.",
+    "Nəticənin altında açıq soruş: “Nə dəyişsə, bir bal yuxarı seçərdin?” Gələn cavablardan birini bu həftə tətbiq et və bunu elan et.",
   rec_concentration: "Mesajların {value}-i ən aktiv kiçik qrupdan gəlir",
   why_concentration:
     "Bir neçə nəfər ara verəndə kanallar susur, qalanları isə söhbətə qoşulmağa yer tapmır.",
@@ -104,12 +104,12 @@ const az = {
   why_cooling:
     "Uzaqlaşan üzv icmanı artıq tanıyır, ona görə qayıtması yeni üzvün öyrəşməsindən asandır.",
   do_cooling:
-    "Fərdi mesaj yazma. Kanalda hamıya açıq soruş: “Burada hansı mövzu sizə çatmır?” və ən çox səs yığanı başlat.",
+    "Şəxsi mesaj yazma. Kanalda hamıya açıq soruş: “Burada hansı mövzu sizə çatmır?” və ən çox səs yığanı başlat.",
   rec_daily_question: "Aktiv üzvlərin {value}-i günün sualına cavab verir",
   why_daily_question:
     "Günün sualı ən kiçik iştirak addımıdır. İlk iki-üç cavab görünəndə qalanları daha rahat yazır.",
   do_daily_question:
-    "İlk cavabı özün yaz və gələn hər cavaba bir reaksiya ver. Hələ heç kim yazmayıbsa, `/daily trigger` ilə daha sadə sual qoya bilərsən.",
+    "İlk cavabı özün yaz və gələn hər cavaba bir reaksiya ver. Hələ heç kim yazmayıbsa, `/daily trigger` ilə sualı dəyişə bilərsən.",
   rec_stickiness: "Həftəlik aktiv üzvlərin bir gündə orta hesabla yalnız {value}-i gəlir",
   why_stickiness:
     "Üzvlər gəlir, amma növbəti dəfə nə vaxt qayıtmalı olduqlarını bilmirlər.",
@@ -135,14 +135,14 @@ const en: Record<keyof typeof az, string> = {
   ].join("\n"),
   period: "All figures cover complete days, ending yesterday.",
   early_note:
-    "⏳ There are only {days} complete days of data. Comparisons and member groups appear after {needed} days, so don't read their absence as a drop.",
+    "⏳ There are only {days} complete days of data. Comparisons and member groups appear after {needed} days; until then, their absence does not mean a drop.",
   partial_note:
     "⏳ There are {days} days of data. Member groups are based on 28 days, so core and regular members may still look few.",
   footer:
-    "Totals only. Groups under 5 people are hidden. Members who turned tracking off or left are not included.",
+    "Totals only. Groups under 5 people are hidden. Members who turned recording off are not included; those who left count only in the newcomer figures.",
 
   few_count: "<5",
-  few: "too few people (<5)",
+  few: "not enough data (<5 people)",
   early: "too early",
   minutes: "{value} min",
   hours: "{value} h",
@@ -183,7 +183,7 @@ const en: Record<keyof typeof az, string> = {
 
   recs_title: "🧭 What to do this week",
   recs_none:
-    "No figure has crossed its attention threshold. You don't need a new initiative, keep doing what works.",
+    "On the current data, no figure has crossed its attention threshold. Keep doing what works.",
   why: "**Why it matters:** {text}",
   action: "**What to do:** {text}",
 
@@ -191,7 +191,7 @@ const en: Record<keyof typeof az, string> = {
   why_first_reply_rate:
     "Newcomers whose first message gets a reply write again more often.",
   do_first_reply_rate:
-    "Give 2-3 people the greeter role with `/ayar role`. Each reply should include a question: “What are you working on?”",
+    "Set the greeter role with `/ayar role` and give it to 2-3 people. Each reply should include a question: “What are you working on?”",
   rec_first_reply_time: "A newcomer typically waits {value} for the first reply",
   why_first_reply_time:
     "When the reply comes late, the newcomer has often already closed the server.",
@@ -211,7 +211,7 @@ const en: Record<keyof typeof az, string> = {
   why_weekly_drop:
     "One weaker week can be a holiday or exams. If it repeats for two weeks, it is worth looking for the reason.",
   do_weekly_drop:
-    "Announce a one-hour shared activity at the liveliest time: code review, demo or a question hour. Remind people of the weekly shared goal with `/goal`.",
+    "Announce a one-hour shared activity at the liveliest time: code review, demo or a question hour. Remind people of the weekly shared goal in the channel too (`/goal`).",
   rec_pulse_low: "The last poll averaged {value} / 5",
   why_pulse_low:
     "This is what members said themselves. Activity numbers cannot show the reason.",
@@ -231,7 +231,7 @@ const en: Record<keyof typeof az, string> = {
   why_daily_question:
     "The daily question is the smallest way to take part. Once two or three answers are visible, others write more easily.",
   do_daily_question:
-    "Write the first answer yourself and react to each one that comes in. If nobody has answered yet, you can post a simpler one with `/daily trigger`.",
+    "Write the first answer yourself and react to each one that comes in. If nobody has answered yet, you can replace the question with `/daily trigger`.",
   rec_stickiness: "Only {value} of weekly active members are here on an average day",
   why_stickiness: "People come, but don't know when to come back next.",
   do_stickiness:

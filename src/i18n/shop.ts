@@ -3,15 +3,15 @@ import { createTranslator } from "./translate.js";
 const az = {
   title: "🛍️ Mağaza",
   balance: "Balansın: **{balance} AzC**",
-  freeze: "🧊 Seriya dondurması",
-  freeze_name: "Seriya dondurması",
+  freeze: "🧊 Seriya qoruyucusu",
+  freeze_name: "Seriya qoruyucusu",
   freeze_body:
-    "Bir gün yaza bilməsən, seriyanı qoruyur. Səndə: {freezes}/{max}. Hər {days} günlük seriya birini pulsuz verir.",
+    "Bir gün yaza bilməsən, seriyanı saxlayır. Səndə: {freezes}/{max}. Seriyanın hər {days} günündə biri pulsuz verilir.",
   line: "**{name}** · {price} AzC",
   role_body: "{role} rolu",
   blocked_already_owned: "Səndə artıq var",
-  blocked_max_freezes: "Dondurma ehtiyatın doludur",
-  blocked_role_unavailable: "Hazırda əlçatan deyil",
+  blocked_max_freezes: "Qoruyucu ehtiyatın doludur",
+  blocked_role_unavailable: "Hazırda almaq olmur",
   blocked_too_poor: "{missing} AzC çatmır",
   buy: "{name} · {price}",
   confirm_title: "Alışı təsdiqlə",
@@ -25,17 +25,17 @@ const az = {
   refused_not_found: "Bu məhsul artıq mağazada yoxdur.",
   refused_already_owned: "Bu rol səndə artıq var.",
   refused_max_freezes:
-    "Dondurma ehtiyatın doludur. Biri istifadə olunanda yenisini ala bilərsən.",
+    "Qoruyucu ehtiyatın doludur. Biri istifadə olunanda yenisini ala bilərsən.",
   refused_role_unavailable:
     "Bot bu rolu hazırda verə bilmir. Adminə xəbər ver, xalların yerindədir.",
   refused_too_poor:
-    "Bu alış üçün hələ {missing} AzC lazımdır. `/quests` ən qısa yoldur.",
+    "Bu alış üçün hələ {missing} AzC lazımdır. Tapşırıqlarla yığa bilərsən: `/quests`.",
   refused_opted_out:
-    "İzləmə dayandırıldığı üçün mağaza bağlıdır. Yenidən qoşulmaq üçün: `/mydata resume`.",
+    "Fəaliyyətinin qeydini dayandırmısan, ona görə mağaza bağlıdır. Yenidən qoşulmaq üçün: `/mydata resume`.",
   refused_failed: "Rol verilə bilmədi, xalların tam geri qaytarıldı.",
   added_title: "Məhsul əlavə olundu",
   added_body: "**{name}** · {price} AzC · {role}",
-  removed_title: "Məhsul silindi",
+  removed_title: "Məhsul satışdan çıxarıldı",
   removed_body:
     "**{name}** artıq satılmır. Onu əvvəl alanlarda rol qalır.",
   not_added_title: "Məhsul əlavə olunmadı",
@@ -74,9 +74,9 @@ const en: Record<keyof typeof az, string> = {
   refused_role_unavailable:
     "The bot can't give out this role right now. Please tell an admin; your points are untouched.",
   refused_too_poor:
-    "You need {missing} more AzC for this. `/quests` is the quickest way there.",
+    "You need {missing} more AzC for this. You can earn it with quests: `/quests`.",
   refused_opted_out:
-    "The shop is closed while tracking is paused. To join in again: `/mydata resume`.",
+    "You turned activity recording off, so the shop is closed. To join in again: `/mydata resume`.",
   refused_failed: "The role could not be given, so you got all your points back.",
   added_title: "Item added",
   added_body: "**{name}** · {price} AzC · {role}",

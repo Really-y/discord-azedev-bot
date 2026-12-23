@@ -82,7 +82,9 @@ export const shopCommand: SlashCommand = {
     .setName("shop")
     .setDescription("AzC xallarını xərclə / Spend your AzC points")
     .addSubcommand((sub) =>
-      sub.setName("view").setDescription("Mağazaya bax və al / Browse and buy"),
+      sub
+        .setName("view")
+        .setDescription("Mağazaya bax və alış et / Browse and buy"),
     )
     .addSubcommand((sub) =>
       sub

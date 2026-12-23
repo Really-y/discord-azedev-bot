@@ -10,7 +10,7 @@ const az = {
   streak_open: "🔥 Seriya: **{days} gün**. Bu gün bir mesaj onu davam etdirir.",
   streak_none: "🔥 Bu gün bir mesaj yaz, yeni seriyan başlasın.",
   streak_next: "Növbəti mərhələ: {days} gün.",
-  freezes: "🧊 Dondurma: {freezes}. Gün buraxsan, seriyanı avtomatik qoruyur.",
+  freezes: "🧊 Seriya qoruyucusu: {freezes}. Hər biri buraxdığın bir günü avtomatik bağlayır.",
   reroll: "🔄 Dəyiş: tapşırıq {number}",
   rerolled: "Tapşırıq dəyişdirildi.",
   reroll_used: "Bu gün bir tapşırığı artıq dəyişmisən. Sabah yenə mümkündür.",
@@ -29,7 +29,8 @@ const en: Record<keyof typeof az, string> = {
   streak_open: "🔥 Streak: **{days} d**. One message today keeps it going.",
   streak_none: "🔥 Send a message today to start a new streak.",
   streak_next: "Next milestone: {days} days.",
-  freezes: "🧊 Freezes: {freezes}. One is used automatically on a day you miss.",
+  freezes:
+    "🧊 Streak freezes: {freezes}. Each one covers one missed day automatically.",
   reroll: "🔄 Swap quest {number}",
   rerolled: "Quest swapped.",
   reroll_used: "You've already swapped a quest today. You can again tomorrow.",

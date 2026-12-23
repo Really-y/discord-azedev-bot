@@ -1,23 +1,23 @@
 import { createTranslator } from "./translate.js";
 
 const az = {
-  title: "📊 Həftənin bir sualı",
+  title: "📊 Həftənin sorğusu",
   body: [
     "**{statement}**",
     "1 = heç razı deyiləm · 5 = tam razıyam",
-    "Bir düymə, anonim. Cümə axşamı saat 12:00-da bağlanır, o vaxta qədər fikrini dəyişə bilərsən.",
+    "Cavab anonimdir, bir düymə bəs edir. Sorğu cümə axşamı saat 12:00-da bağlanır, o vaxta qədər fikrini dəyişə bilərsən.",
   ].join("\n\n"),
   privacy:
-    "Cavab adınla saxlanmır. Təkrar səsi tanıyan kodun açarı sorğu bağlananda silinir.",
+    "Cavab adınla saxlanmır. Təkrar səsin qarşısını alan kodun açarı sorğu bağlananda silinir.",
   voted:
     "Cavabın qeyd olundu: **{score}/5**. Cümə axşamı saat 12:00-a qədər dəyişə bilərsən. Nəticə bağlanandan sonra görünəcək.",
   closed_vote: "Bu sorğu artıq bağlanıb.",
   closed_title: "📊 Sorğu bağlandı",
   closed_body: "**{statement}**\n\nCavab verənlərə təşəkkürlər.",
   too_few:
-    "**{statement}**\n\nCavab verənlərə təşəkkürlər. 5-dən az cavab gəldi, ona görə kiminsə cavabı bilinməsin deyə nəticə göstərilmir.",
+    "**{statement}**\n\nCavab verənlərə təşəkkürlər. 5-dən az cavab gəldi, ona görə nəticə göstərilmir ki, heç kimin cavabı bilinməsin.",
   result_title: "📊 Nəticə: {dimension}",
-  average: "Orta: **{average}** / 5 · cavab sayı: {votes}",
+  average: "Orta bal: **{average}** / 5 · cavab sayı: {votes}",
   compare_up: "Bu sual əvvəl veriləndə orta {average} idi, indi yüksəkdir.",
   compare_down: "Bu sual əvvəl veriləndə orta {average} idi, indi aşağıdır.",
   compare_same: "Bu sual əvvəl veriləndə orta {average} idi, demək olar ki, dəyişməyib.",
@@ -44,13 +44,13 @@ const az = {
     "Söhbət üçün: burada nəyi başqa cür, öz bildiyin kimi etmək istərdin?",
   follow_energy: "Söhbət üçün: buradakı hansı söhbət sənə həvəs verir, hansı yorur?",
   follow_safety:
-    "Söhbət üçün: hansı sualı vermək istəyib sonradan silmisən? İndi yaza bilərsən.",
+    "Söhbət üçün: hansı sualı yazıb sonra silmisən? İndi paylaşa bilərsən.",
   follow_usefulness:
     "Söhbət üçün: bu ay burada öyrəndiyin bir şey nə oldu, ya da nəyi öyrənmək istərdin?",
 };
 
 const en: Record<keyof typeof az, string> = {
-  title: "📊 One question this week",
+  title: "📊 This week's poll",
   body: [
     "**{statement}**",
     "1 = strongly disagree · 5 = strongly agree",

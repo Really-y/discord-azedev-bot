@@ -10,14 +10,14 @@ const az = {
   reward: "+{points} AzC · +{xp} XP",
   refused_title: "Təşəkkür göndərilmədi",
   no_target:
-    "Kimə təşəkkür edirsən? `!thanks @üzv` yaz və ya onun mesajına cavab olaraq `!thanks` göndər.",
+    "Kimə təşəkkür edirsən? `!təşəkkür @üzv` yaz və ya onun mesajına cavab olaraq `!təşəkkür` göndər.",
   self: "Özünə təşəkkür göndərmək olmur. Bu gün sənə kim kömək edib?",
   bot: "Botlar təşəkkür toplamır. Bunu bir insana göndər.",
   not_member: "Bu şəxs hazırda serverdə deyil.",
   same_person:
     "Bu üzvə bu gün artıq təşəkkür etmisən. Gecə 00:00-dan sonra yenidən edə bilərsən.",
   daily_limit:
-    "Bu gün {limit} təşəkkürün hamısını göndərmisən. Limit gecə 00:00-da yenilənir.",
+    "Bugünkü {limit} təşəkkürün hamısını göndərmisən. Limit gecə 00:00-da yenilənir.",
 };
 
 const en: Record<keyof typeof az, string> = {

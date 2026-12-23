@@ -165,9 +165,9 @@ describe("weekly pulse", () => {
     const open = await db.pulse.findMany({ where: { closedAt: null } });
     expect(open.map((p) => p.dimension)).toEqual(["competence"]);
     expect(channel.sent.map((m: { embeds: { title?: string }[] }) => m.embeds[0].title)).toEqual([
-      "📊 Həftənin bir sualı",
+      "📊 Həftənin sorğusu",
       "📊 Nəticə: aidiyyət",
-      "📊 Həftənin bir sualı",
+      "📊 Həftənin sorğusu",
     ]);
   });
 

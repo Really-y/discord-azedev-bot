@@ -1,7 +1,7 @@
 import { createTranslator } from "./translate.js";
 
 const az = {
-  question_title: "💬 Azedev-də bu günün sualı",
+  question_title: "💬 Azedev-də günün sualı",
   question_body: "{question}\n\nBir cümləlik cavab da kifayətdir.",
   question_button: "Sualı aç",
   goal_title: "🎯 Azedev-də bu həftənin birgə hədəfi",
@@ -9,7 +9,7 @@ const az = {
     "Bu həftə serverdə hamının birlikdə çatmağa çalışdığı bir hədəf var. Nə qədər qaldığına buradan baxa bilərsən.",
   goal_button: "Hədəfə bax",
   why: "Bu xatırlatmanı /preferences ilə özün açmısan.",
-  stop_button: "Xatırlatma göndərmə",
+  stop_button: "Xatırlatmanı bağla",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -21,7 +21,7 @@ const en: Record<keyof typeof az, string> = {
     "Everyone in the server is working towards one goal this week. You can see how much is left here.",
   goal_button: "See the goal",
   why: "You turned this reminder on with /preferences.",
-  stop_button: "Stop reminders",
+  stop_button: "Turn reminders off",
 };
 
 export const tReengagement = createTranslator({ az, en });
