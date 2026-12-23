@@ -100,6 +100,7 @@ CREATE TABLE "NewcomerWatch" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "repliedAt" DATETIME,
     "alertedAt" DATETIME,
+    "remindedAt" DATETIME,
     CONSTRAINT "NewcomerWatch_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 

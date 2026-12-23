@@ -5,7 +5,7 @@ import { deleteMemberData } from "../src/services/memberData.js";
 import { processMessage } from "../src/services/messageActivity.js";
 import { messageDeleteEvent } from "../src/events/messageDelete.js";
 import { noteMemberPost } from "../src/services/memberPosts.js";
-import { forgetOldWaiting } from "../src/services/waitingMessages.js";
+import { findOverlooked, findWaiting, forgetOldWaiting } from "../src/services/waitingMessages.js";
 import { db } from "../src/services/database.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { dayKey, dayKeyToDate } from "../src/utils/time.js";
@@ -140,8 +140,12 @@ describe("messages waiting for an answer", () => {
     await write({ channel, content: "Mən işlətmişəm" });
     expect(await open()).toBe(0);
 
+    // After the bot has called for help, the talk that follows counts again.
     await write({ author, channel, content: QUESTION + "!" });
     advance(20 * HOUR);
+    await write({ channel, content: "Sabahınız xeyir" });
+    expect(await open()).toBe(1);
+    await db.waitingMessage.updateMany({ data: { askedAt: new Date() } });
     await write({ channel, content: "Mən, amma çoxdan" });
     expect(await open()).toBe(0);
 
@@ -154,6 +158,20 @@ describe("messages waiting for an answer", () => {
     await write({ repliedUser: author, referenceId: quick.id });
     await db.waitingMessage.create({ data: { messageId: second.id, channelId: channel.id, user: { connect: { discordId: author.id } } } });
     await write({ channel: fakeChannel(second.id), content: "Bax belə" });
+    expect(await open()).toBe(0);
+  });
+
+  it("survive talk that has nothing to do with them", async () => {
+    const channel = fakeChannel();
+    const asker = fakeUser();
+    const asked = await write({ author: asker, channel, content: QUESTION });
+    // A reply to someone else answers someone else.
+    await write({ channel, repliedUser: fakeUser(), content: "Razıyam" });
+    expect(await open()).toBe(1);
+    advance(2 * HOUR);
+    await write({ channel, content: "Hava yaxşıdır" });
+    expect(await open()).toBe(1);
+    await write({ channel, repliedUser: asker, referenceId: asked.id, content: "Mən işlətmişəm" });
     expect(await open()).toBe(0);
   });
 
@@ -185,6 +203,31 @@ describe("messages waiting for an answer", () => {
     await db.waitingMessage.update({ where: { messageId: old.id }, data: { createdAt: new Date(Date.now() - 8 * 24 * HOUR) } });
     await forgetOldWaiting();
     expect(await open()).toBe(0);
+  });
+
+  it("are shared out: different members are sent to different messages", async () => {
+    const channel = fakeChannel();
+    const guild: any = fakeGuild();
+    guild.channels.cache = new Map([[channel.id, channel]]);
+    for (let i = 0; i < 6; i++) await write({ channel, content: QUESTION + "?".repeat(i) });
+    advance(HOUR);
+    const picks = await Promise.all(Array.from({ length: 20 }, () => findWaiting({ ...fakeMember(), guild } as never)));
+    expect(picks.every((pick) => pick.length === 2)).toBe(true);
+    expect(new Set(picks.flat().map((entry) => entry.messageId)).size).toBe(6);
+  });
+
+  it("are shown to admins after a day, only from channels everyone can see", async () => {
+    const [open, secret, closed] = [fakeChannel(), fakeChannel(), fakeChannel()];
+    secret.permissionsFor = () => new PermissionsBitField(0n);
+    closed.type = ChannelType.PrivateThread;
+    const guild: any = fakeGuild();
+    guild.channels.cache = new Map([open, secret, closed].map((channel) => [channel.id, channel]));
+    const asked = await write({ channel: open, content: QUESTION });
+    for (const channel of [secret, closed]) await write({ channel, content: QUESTION });
+    advance(23 * HOUR);
+    expect(await findOverlooked(guild)).toEqual([]);
+    advance(2 * HOUR);
+    expect((await findOverlooked(guild)).map((entry) => entry.messageId)).toEqual([asked.id]);
   });
 
   it("appear in /quests for others who can see the channel, newcomers first", async () => {

@@ -15,7 +15,9 @@ import { localHour } from "../utils/time.js";
 
 const MINUTE_MS = 60_000;
 const MIN_WAIT_MS = 20 * MINUTE_MS;
-const MAX_WAIT_MS = 24 * 60 * MINUTE_MS;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+/** The next day the greeters are told once more, and then never again. */
+const REMIND_AFTER_MS = 20 * 60 * MINUTE_MS;
 
 const DAY_STARTS_AT = 9;
 const DAY_ENDS_AT = 23;
@@ -51,6 +53,7 @@ async function alertGreeters(
   client: Client,
   newcomer: WaitingNewcomer,
   roleId: string,
+  kind: "alertedAt" | "remindedAt",
 ): Promise<void> {
   const channel = await client.channels
     .fetch(newcomer.channelId)
@@ -67,9 +70,14 @@ async function alertGreeters(
     if (!channel.guild.roles.cache.get(roleId)?.members.size) return;
   }
   // Claimed even when the channel is unusable, so it is not retried all day.
-  if (!(await claimAlert(newcomer.userId)) || !channel?.isSendable()) return;
+  if (!(await claimAlert(newcomer.userId, kind)) || !channel?.isSendable())
+    return;
   const { id } = await channel.send({
-    content: tOnboarding(await getLang(), "alert", { role: roleId }),
+    content: tOnboarding(
+      await getLang(),
+      kind === "alertedAt" ? "alert" : "alert_again",
+      { role: roleId },
+    ),
     // Fails when the message was deleted, and then there is nothing to answer.
     reply: { messageReference: newcomer.messageId, failIfNotExists: true },
     allowedMentions: { roles: [roleId], repliedUser: false },
@@ -84,15 +92,29 @@ export async function runNewcomerAlerts(client: Client): Promise<void> {
   const roleId = await getGreeterRoleId();
   if (!roleId) return;
 
-  const now = Date.now();
-  const waiting = await findWaitingNewcomers(
-    new Date(now - MAX_WAIT_MS),
-    new Date(now - MIN_WAIT_MS),
+  const ago = (ms: number) => new Date(Date.now() - ms);
+  const fresh = await findWaitingNewcomers(
+    ago(DAY_MS),
+    ago(MIN_WAIT_MS),
+    null,
     ALERTS_PER_RUN,
   );
-  for (const newcomer of waiting) {
+  const overlooked = await findWaitingNewcomers(
+    ago(3 * DAY_MS),
+    ago(REMIND_AFTER_MS),
+    ago(REMIND_AFTER_MS),
+    ALERTS_PER_RUN - fresh.length,
+  );
+  const alerts = [
+    ...fresh.map((newcomer) => ({ newcomer, kind: "alertedAt" as const })),
+    ...overlooked.map((newcomer) => ({
+      newcomer,
+      kind: "remindedAt" as const,
+    })),
+  ];
+  for (const { newcomer, kind } of alerts) {
     try {
-      await alertGreeters(client, newcomer, roleId);
+      await alertGreeters(client, newcomer, roleId, kind);
     } catch (error) {
       logger.warn("Could not post newcomer alert", {
         error: error instanceof Error ? error.message : String(error),

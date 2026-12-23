@@ -600,10 +600,36 @@ export function canJudge(report: HealthReport): boolean {
   );
 }
 
+/** "All but a few" of a small group can still be a third of it. */
+const PRAISED_LIMIT = 0.75;
+
 /** What is going well. */
 export function strengths(report: HealthReport): RuleFigure[] {
   return select(report, ({ better, good }, low, high) =>
-    better === "higher" ? low >= good(report) : high <= good(report),
+    better === "higher"
+      ? low >= good(report) && (low === high || low >= PRAISED_LIMIT)
+      : high <= good(report),
+  );
+}
+
+/**
+ * Figures between "needs attention" and "going well", those with the most room
+ * first. A community without problems still gets a step worth taking.
+ */
+export function improvable(report: HealthReport): RuleFigure[] {
+  /** 0 = going well, 1 = needs attention. */
+  const room = (rule: Rule, low: number, high: number) => {
+    const good = rule.good(report);
+    return (good - (low + high) / 2) / (good - rule.attention(report));
+  };
+  const rooms = new Map<RuleKey, number>();
+  const figures = select(report, (rule, low, high) => {
+    rooms.set(rule.key, room(rule, low, high));
+    // The number of active members goes up and down by itself.
+    return rule.key !== "weekly_drop" && room(rule, low, high) > 0;
+  });
+  return figures.sort(
+    (a, b) => (rooms.get(b.key) ?? 0) - (rooms.get(a.key) ?? 0),
   );
 }
 
@@ -613,6 +639,8 @@ export interface GivenStep extends RuleFigure {
   day: string;
   /** For the poll: which question the value belongs to. */
   question?: string;
+  /** Given without a problem, as the figure with the most room. */
+  isOptional?: boolean;
 }
 
 /**
@@ -642,7 +670,7 @@ export interface FollowUp {
 
 export interface Plan {
   /** The one step for this week; `week` counts from 1 while it stays. */
-  step: (RuleFigure & { week: number }) | null;
+  step: (RuleFigure & { week: number; isOptional: boolean }) | null;
   /** Other things that need attention, for later. */
   later: RuleKey[];
   followUps: FollowUp[];
@@ -652,6 +680,24 @@ export interface Plan {
 
 /** Steps that are carried out by holding a live session. */
 const LIVE_STEPS: readonly RuleKey[] = ["weekly_drop"];
+
+/** A smaller difference than this is not worth moving the question for. */
+const HOUR_DIFFERENCE = 3;
+
+/** A livelier hour for the daily question, null when the current one is fine. */
+export function betterDailyHour(
+  { bestHour }: Pick<HealthReport, "bestHour">,
+  current: number,
+  allowed: { min: number; max: number },
+): number | null {
+  if (bestHour === null) return null;
+  // Shortly after midnight is the end of the evening, not an early morning.
+  const hour =
+    bestHour < allowed.min - 3
+      ? allowed.max
+      : Math.min(Math.max(bestHour, allowed.min), allowed.max);
+  return Math.abs(hour - current) >= HOUR_DIFFERENCE ? hour : null;
+}
 
 export function suggestsLiveSession({
   step,
@@ -669,16 +715,17 @@ export function suggestsLiveSession({
  *   4. When the step no longer applies, the most important one follows.
  */
 function chooseStep(
-  needed: readonly RuleFigure[],
+  candidates: readonly RuleFigure[],
   given: readonly GivenStep[],
   today: string,
 ): RuleFigure | undefined {
   const last = given.at(-1);
-  const index = needed.findIndex(({ key }) => key === last?.key);
-  if (!last || index < 0 || needed[0].key === "weekly_drop") return needed[0];
+  const index = candidates.findIndex(({ key }) => key === last?.key);
+  if (!last || index < 0 || candidates[0].key === "weekly_drop")
+    return candidates[0];
   return daysBetween(last.day, today) < TURN_DAYS
-    ? needed[index]
-    : needed[(index + 1) % needed.length];
+    ? candidates[index]
+    : candidates[(index + 1) % candidates.length];
 }
 
 /**
@@ -713,7 +760,14 @@ export function planWeek(
     age(step) < (ruleFor(step.key) as Rule).wait;
 
   const needed = recommend(report);
-  const chosen = chooseStep(needed, given, today);
+  const isOptional = needed.length === 0;
+  const last = given.at(-1);
+  // A step that solved its problem has done its work and makes room.
+  const others = () =>
+    improvable(report).filter(
+      ({ key }) => key !== last?.key || last.isOptional,
+    );
+  const chosen = chooseStep(isOptional ? others() : needed, given, today);
   // The first value stays the one to compare with, also after an interruption.
   const kept = given.find(
     (step) => step.key === chosen?.key && age(step) < TURN_DAYS,
@@ -723,13 +777,18 @@ export function planWeek(
     (chosen && {
       ...chosen,
       day: today,
+      ...(isOptional && { isOptional }),
       ...(chosen.key === "pulse_low" && { question: report.pulse?.dimension }),
     });
 
   return {
     step:
       chosen && current
-        ? { ...chosen, week: Math.floor(age(current) / WEEK) + 1 }
+        ? {
+            ...chosen,
+            week: Math.floor(age(current) / WEEK) + 1,
+            isOptional,
+          }
         : null,
     later: needed
       .filter(({ key }) => key !== chosen?.key)
@@ -757,6 +816,7 @@ export function planWeek(
               : read(rule, step.value, now),
           compareFrom: addDays(step.day, rule.wait),
           settled:
+            !step.isOptional &&
             typeof now !== "string" &&
             !otherQuestion &&
             !needed.some(({ key }) => key === step.key),

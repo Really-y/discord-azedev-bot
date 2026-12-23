@@ -57,12 +57,19 @@ export async function loadInsights(discordId: string): Promise<InsightsResult> {
     }),
     db.dailyActivity.aggregate({ where: { userId }, _min: { day: true } }),
   ]);
+  const motivation = isMotivationType(user.motivationType)
+    ? user.motivationType
+    : null;
   return {
     access: "ok",
-    report: buildInsights({ rows, quests, firstDay: first._min.day, today }),
-    motivation: isMotivationType(user.motivationType)
-      ? user.motivationType
-      : null,
+    report: buildInsights({
+      rows,
+      quests,
+      firstDay: first._min.day,
+      today,
+      motivation,
+    }),
+    motivation,
   };
 }
 

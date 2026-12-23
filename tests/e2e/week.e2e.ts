@@ -129,13 +129,14 @@ it("next Friday: pairs those who joined and pays both once both confirm", async 
   const prompt = harness.posts(threadId!)[0];
   const done = buttonsOf(prompt).find((b) => b.custom_id.startsWith("coffee:done")).custom_id;
   await discord.press(user1.discordId, threadId!, prompt, done);
-  expect((await harness.member(user1.discordId))!.azcPoints).toBe(user1.azcPoints);
+  // Not their total: members who are still in voice may earn points at any minute.
+  const paid = (userId: string) => db.transaction.count({ where: { userId, description: "Coffee Roulette" } });
+  expect(await paid(user1.id)).toBe(0);
   await discord.press(user2.discordId, threadId!, prompt, done);
   await discord.press(user2.discordId, threadId!, prompt, done);
   for (const user of [user1, user2]) {
     const after = (await harness.member(user.discordId))!;
-    const paid = await db.transaction.count({ where: { userId: user.id, description: "Coffee Roulette" } });
-    expect(paid).toBe(1);
+    expect(await paid(user.id)).toBe(1);
     expect(after.azcPoints).toBeGreaterThan(user.azcPoints);
   }
 });

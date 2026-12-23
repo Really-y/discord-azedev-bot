@@ -19,11 +19,11 @@ async function postHealthReport(client: Client): Promise<boolean> {
   const { adminReport } = await getChannelIds();
   if (!adminReport) return false;
   const channel = await fetchSendable(client, adminReport);
-  if (!channel) {
+  if (!channel || channel.isDMBased()) {
     logger.warn("healthReport: admin report channel is not reachable");
     return false;
   }
-  const view = await loadHealthView();
+  const view = await loadHealthView(channel.guild);
   if (!view) return true;
   await channel.send(healthMessage(await getLang(), view));
   await rememberSteps(view.plan.given);

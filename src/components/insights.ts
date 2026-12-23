@@ -52,11 +52,13 @@ function row(...buttons: ButtonBuilder[]): ActionRowBuilder<ButtonBuilder> {
 
 function suggestion(
   lang: Lang,
-  base: "start" | `step_${Dimension}`,
+  base: "start" | "step_balanced" | `step_${Dimension}`,
   motivation: MotivationType | null,
 ): string {
   if (motivation) {
-    return tInsights(lang, `${base}_${motivation}` as InsightsKey);
+    return base === "step_balanced"
+      ? tInsights(lang, base)
+      : tInsights(lang, `${base}_${motivation}` as InsightsKey);
   }
   return `${tInsights(lang, base)}\n${tInsights(lang, "quiz_hint")}`;
 }
@@ -122,9 +124,7 @@ function reportEmbed(
   }
   embed.addFields({
     name: tInsights(lang, "step_title"),
-    value: report.focus
-      ? suggestion(lang, `step_${report.focus}`, motivation)
-      : tInsights(lang, "step_balanced"),
+    value: suggestion(lang, `step_${report.focus ?? "balanced"}`, motivation),
   });
   if (report.veryActive) {
     embed.addFields({

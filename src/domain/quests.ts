@@ -130,8 +130,8 @@ export interface QuestFit {
   unwanted: readonly string[];
 }
 
-/** Too much for someone who hardly knows anyone here yet. */
-const HARD_FOR_NEWCOMERS: readonly QuestKey[] = [
+/** Too much for someone who hardly knows anyone here yet, or rarely writes. */
+const HARD_TO_START_WITH: readonly QuestKey[] = [
   "reach_3",
   "voice_15",
   "welcome_1",
@@ -139,7 +139,7 @@ const HARD_FOR_NEWCOMERS: readonly QuestKey[] = [
 
 /**
  * A quest nobody can complete, or one far above a member's level, discourages
- * instead of inviting, so newcomers start with small steps.
+ * instead of inviting, so newcomers and those who mostly read start with small steps.
  */
 export function questFit(context: {
   hasDailyQuestion: boolean;
@@ -148,6 +148,8 @@ export function questFit(context: {
   /** People have met in voice channels lately. */
   voiceInUse: boolean;
   isNewcomer: boolean;
+  /** Hardly wrote lately. */
+  isQuiet: boolean;
   yesterday: readonly string[];
 }): QuestFit {
   const impossible: QuestKey[] = [];
@@ -157,7 +159,10 @@ export function questFit(context: {
   if (!context.voiceInUse) impossible.push("voice_15");
   return {
     impossible,
-    unwanted: context.isNewcomer ? HARD_FOR_NEWCOMERS : context.yesterday,
+    unwanted:
+      context.isNewcomer || context.isQuiet
+        ? HARD_TO_START_WITH
+        : context.yesterday,
   };
 }
 

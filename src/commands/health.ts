@@ -4,6 +4,7 @@ import type {
   ActionRowBuilder,
   ButtonBuilder,
   EmbedBuilder,
+  Guild,
 } from "discord.js";
 import { newSessionButton } from "../components/liveSession.js";
 import { formatAverage } from "../components/pulse.js";
@@ -11,6 +12,7 @@ import {
   LIFECYCLE_STAGES,
   MIN_HISTORY_DAYS,
   PERIOD_DAYS,
+  betterDailyHour,
   canJudge,
   heatStrip,
   planWeek,
@@ -32,13 +34,17 @@ import { tPulse } from "../i18n/pulse.js";
 import type { Lang } from "../i18n/translate.js";
 import { loadCommunityHealth } from "../services/health.js";
 import { isBotAdmin } from "../services/permissions.js";
+import { findOverlooked } from "../services/waitingMessages.js";
 import {
+  DAILY_HOURS,
   getChannelIds,
+  getDailyHour,
   getGreeterRoleId,
   getLang,
 } from "../services/settings.js";
 import type { SlashCommand } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
+import { messageUrl } from "../utils/text.js";
 import { dayKey, dayKeyToDate } from "../utils/time.js";
 
 export interface HealthView {
@@ -48,6 +54,9 @@ export interface HealthView {
   places: Record<"welcome" | "community" | "daily" | "greeters", string>;
   /** Without the weekly report no step is remembered. */
   hasWeeklyReport: boolean;
+  dailyHour: number;
+  /** Links to messages that nobody has answered for a day. */
+  overlooked: string[];
 }
 
 type Format = (value: number, lang: Lang) => string;
@@ -108,7 +117,16 @@ function label(lang: Lang, key: RuleKey, report: HealthReport): string {
 
 const clock = (hour: number) => `${String(hour % 24).padStart(2, "0")}:00`;
 
-function hoursText(lang: Lang, { hours, bestHour }: HealthReport): string {
+/** Where to move the daily question to, "" when its hour is fine. */
+function hourHint(lang: Lang, { report, dailyHour }: HealthView): string {
+  const better = betterDailyHour(report, dailyHour, DAILY_HOURS);
+  return better === null
+    ? ""
+    : tHealth(lang, "hour_hint", { now: clock(dailyHour), hour: better });
+}
+
+function hoursText(lang: Lang, view: HealthView): string {
+  const { hours, bestHour } = view.report;
   if (!hours || bestHour === null) return "";
   return [
     "```",
@@ -119,14 +137,18 @@ function hoursText(lang: Lang, { hours, bestHour }: HealthReport): string {
       from: clock(bestHour),
       to: clock(bestHour + 3),
     }),
-  ].join("\n");
+    hourHint(lang, view),
+  ]
+    .join("\n")
+    .trimEnd();
 }
 
 /**
  * Fields for the groups that have figures. Those without go into one line: by
  * name, or as a whole group when it has none at all.
  */
-function figureFields(lang: Lang, report: HealthReport): APIEmbedField[] {
+function figureFields(lang: Lang, view: HealthView): APIEmbedField[] {
+  const { report } = view;
   type Line = [name: string, value: string | null];
   const line = (key: RuleKey, figure: Figure): Line => [
     label(lang, key, report),
@@ -194,7 +216,7 @@ function figureFields(lang: Lang, report: HealthReport): APIEmbedField[] {
       ...lines.flatMap(([name, value]) => (value === null ? short(name) : [])),
     );
   }
-  const hours = hoursText(lang, report);
+  const hours = hoursText(lang, view);
   if (hours) fields.push({ name: tHealth(lang, "hours_title"), value: hours });
   else missing.push(short(tHealth(lang, "hours_title")));
   if (missing.length > 0) {
@@ -235,10 +257,16 @@ function stepLines(
   const places = placeNames(lang, view);
   // Two ways take turns, so the same text never appears two weeks in a row.
   const way = week % 2 === 1 ? "how" : "alt";
+  const question = view.report.pulse?.dimension;
+  const text =
+    key === "pulse_low" && way === "how" && isPulseDimension(question)
+      ? tHealth(lang, `how_pulse_${question}`, places)
+      : tHealth(lang, `${way}_${key}`, places);
+  const hint = key === "daily_question" ? hourHint(lang, view) : "";
   return {
     title: `**${tHealth(lang, `step_${key}`)}**`,
     how: [
-      tHealth(lang, "how", { text: tHealth(lang, `${way}_${key}`, places) }),
+      tHealth(lang, "how", { text: `${text} ${hint}`.trimEnd() }),
       tHealth(lang, "done", { text: tHealth(lang, `done_${key}`, places) }),
     ],
   };
@@ -251,6 +279,7 @@ function stepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
   const { title, how } = stepLines(lang, view, step.key, step.week);
   const isNew = step.week === 1;
   const lines = [
+    ...(step.isOptional ? [tHealth(lang, "optional"), ""] : []),
     title,
     ...(isNew ? [] : [tHealth(lang, "step_continues", { week: step.week })]),
     "",
@@ -265,11 +294,23 @@ function stepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
     const steps = later.map((key) => tHealth(lang, `step_${key}`)).join("; ");
     lines.push("", tHealth(lang, "later", { steps }));
   }
+  if (step.isOptional) lines.push(...strengthLines(lang, report));
   if (!view.hasWeeklyReport) lines.push("", tHealth(lang, "no_channel"));
   return brandEmbed(tHealth(lang, "step_title"), lines.join("\n"));
 }
 
 const MAX_STRENGTHS = 3;
+
+function strengthLines(lang: Lang, report: HealthReport): string[] {
+  const good = strengths(report).slice(0, MAX_STRENGTHS);
+  if (good.length === 0) return [];
+  const list = good.map((figure) => {
+    const name = label(lang, figure.key, report);
+    const value = showNow(lang, report, figure);
+    return `• ${tHealth(lang, "figure", { label: name, value })}`;
+  });
+  return ["", tHealth(lang, "fine_strengths", { list: list.join("\n") })];
+}
 
 function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
   const { report } = view;
@@ -281,17 +322,10 @@ function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
       [tHealth(lang, "unknown_body"), "", title, ...how].join("\n"),
     );
   }
-  const lines = [tHealth(lang, "fine_body")];
-  const good = strengths(report).slice(0, MAX_STRENGTHS);
-  if (good.length > 0) {
-    const list = good.map((figure) => {
-      const name = label(lang, figure.key, report);
-      const value = showNow(lang, report, figure);
-      return `• ${tHealth(lang, "figure", { label: name, value })}`;
-    });
-    lines.push("", tHealth(lang, "fine_strengths", { list: list.join("\n") }));
-  }
-  return brandEmbed(tHealth(lang, "fine_title"), lines.join("\n"));
+  return brandEmbed(
+    tHealth(lang, "fine_title"),
+    [tHealth(lang, "fine_body"), ...strengthLines(lang, report)].join("\n"),
+  );
 }
 
 function followUpField(
@@ -358,12 +392,27 @@ export function healthEmbeds(
       }),
     );
   }
+  const waiting: APIEmbedField[] =
+    view.overlooked.length === 0
+      ? []
+      : [
+          {
+            name: tHealth(lang, "waiting_title"),
+            value: [
+              tHealth(lang, "waiting_body"),
+              ...view.overlooked.map((url) => `• ${url}`),
+            ].join("\n"),
+          },
+        ];
   return [
     stepEmbed(lang, view).addFields(
-      plan.followUps.map((followUp) => followUpField(lang, report, followUp)),
+      ...waiting,
+      ...plan.followUps.map((followUp) =>
+        followUpField(lang, report, followUp),
+      ),
     ),
     infoEmbed(tHealth(lang, "figures_title"), intro.join("\n"))
-      .addFields(figureFields(lang, report))
+      .addFields(figureFields(lang, view))
       .setFooter({ text: tHealth(lang, "footer") }),
   ];
 }
@@ -385,12 +434,14 @@ export function healthMessage(
   };
 }
 
-export async function loadHealthView(): Promise<HealthView | null> {
+export async function loadHealthView(guild: Guild): Promise<HealthView | null> {
   const health = await loadCommunityHealth();
   if (!health) return null;
-  const [channels, greeters] = await Promise.all([
+  const [channels, greeters, dailyHour, overlooked] = await Promise.all([
     getChannelIds(),
     getGreeterRoleId(),
+    getDailyHour(),
+    findOverlooked(guild),
   ]);
   return {
     report: health.report,
@@ -402,6 +453,10 @@ export async function loadHealthView(): Promise<HealthView | null> {
       greeters,
     },
     hasWeeklyReport: channels.adminReport !== "",
+    dailyHour,
+    overlooked: overlooked.map(({ channelId, messageId }) =>
+      messageUrl(guild.id, channelId, messageId),
+    ),
   };
 }
 
@@ -413,7 +468,7 @@ export const healthCommand: SlashCommand = {
     ),
   async execute(interaction) {
     const lang = await getLang();
-    if (!(await isBotAdmin(interaction))) {
+    if (!interaction.inCachedGuild() || !(await isBotAdmin(interaction))) {
       await interaction.reply({
         content: tHealth(lang, "denied"),
         flags: MessageFlags.Ephemeral,
@@ -421,7 +476,7 @@ export const healthCommand: SlashCommand = {
       return;
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const view = await loadHealthView();
+    const view = await loadHealthView(interaction.guild);
     await interaction.editReply(healthMessage(lang, view));
   },
 };

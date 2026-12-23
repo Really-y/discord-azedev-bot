@@ -1,5 +1,5 @@
 import { ChannelType, PermissionFlagsBits } from "discord.js";
-import type { GuildMember, Message } from "discord.js";
+import type { Guild, GuildMember, Message } from "discord.js";
 import type { Prisma } from "@prisma/client";
 import { db } from "./database.js";
 import { repliedMessageId } from "./replies.js";
@@ -11,13 +11,18 @@ import {
   saysSolved,
 } from "../domain/messageQuality.js";
 import { isNewcomer } from "../domain/newcomers.js";
+import { hashSeed } from "../domain/quests.js";
+import { isPublicChannel } from "./setup.js";
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 /** Before that, a message is not overlooked yet. */
 const MIN_WAIT_MS = 30 * MINUTE_MS;
+/** How long after a question, or a call for help, plain talk may answer it. */
+const SAME_TALK_MS = 30 * MINUTE_MS;
 const MAX_AGE_MS = 7 * DAY_MS;
 const MAX_LINKS = 2;
+const MAX_OVERLOOKED = 3;
 
 export interface WaitingEntry {
   channelId: string;
@@ -62,31 +67,63 @@ export function asksEveryone(message: Message): boolean {
 }
 
 /**
- * Takes messages off the list that this one answers. Any message by someone
- * else in the channel counts: people often answer without using "reply", and
- * pointing to an answered message is worse than missing one. `repliedMember` is
- * set when the bot stood in between, as with its call for help. Returns whether
- * there was anything to take off.
+ * Takes messages off the list that this one answers: the one it replies to, or
+ * without a reply, whatever was asked in the channel within the last half hour.
+ * People often answer without using "reply", but what is said hours later is
+ * mostly about something else, and an open question that nobody is shown again
+ * stays open forever. `repliedMember` is the author of the replied message,
+ * also when the bot stood in between, as with its call for help. Returns
+ * whether there was anything to take off.
  */
 export async function closeWaiting(
   message: Message,
   repliedMember: string | null,
 ): Promise<boolean> {
   const { channelId, author, content } = message;
-  const others = { user: { discordId: { not: author.id } } };
-  const messageIds = [channelId, repliedMessageId(message) ?? channelId];
-  const closed: Prisma.WaitingMessageWhereInput[] = [
-    // A thread has the ID of the message it was started from.
-    { ...others, messageId: { in: messageIds } },
+  const others = { channelId, user: { discordId: { not: author.id } } };
+  const around = (time: Date) => ({
+    gte: new Date(time.getTime() - SAME_TALK_MS),
+    lte: new Date(time.getTime() + SAME_TALK_MS),
+  });
+  const recent = [
+    { createdAt: around(new Date()) },
+    { askedAt: around(new Date()) },
   ];
+  const repliedMessage = repliedMessageId(message);
+  // A thread has the ID of the message it was started from.
+  const answered = await db.waitingMessage.findFirst({
+    where: {
+      messageId: { in: [channelId, repliedMessage ?? channelId] },
+      user: others.user,
+    },
+  });
+  const closed: Prisma.WaitingMessageWhereInput[] = [];
+  if (answered) {
+    // With the other parts of a question that was split over several messages.
+    const { userId, createdAt } = answered;
+    closed.push({
+      channelId: answered.channelId,
+      userId,
+      createdAt: around(createdAt),
+    });
+  }
   if (repliedMember && repliedMember !== author.id) {
-    closed.push({ channelId, user: { discordId: repliedMember } });
+    const isCallForHelp = message.mentions.repliedUser?.bot;
+    closed.push({
+      channelId,
+      user: { discordId: repliedMember },
+      // A reply to something else they said answers only what is still fresh.
+      ...(!isCallForHelp && { OR: recent }),
+    });
   }
   // Two people asking one after the other are not answering each other.
-  if (!endsWithQuestion(content)) closed.push({ ...others, channelId });
+  if (!repliedMessage && !endsWithQuestion(content)) {
+    closed.push({ ...others, OR: recent });
+  }
   if (saysSolved(content)) {
     closed.push({ channelId, user: { discordId: author.id } });
   }
+  if (closed.length === 0) return false;
   const { count } = await db.waitingMessage.deleteMany({
     where: { OR: closed },
   });
@@ -120,19 +157,52 @@ function canAnswer(member: GuildMember, channelId: string): boolean {
     ]);
 }
 
-/** Messages this member could answer: newcomers first, then the latest. */
+/**
+ * Messages this member could answer, newcomers first. Each member gets a
+ * different pick, so that not everyone is sent to the same one.
+ */
 export async function findWaiting(
   member: GuildMember,
 ): Promise<WaitingEntry[]> {
+  const entries = await listWaiting(MIN_WAIT_MS, member.id);
+  const order = ({ messageId, user }: WaitingRow) =>
+    hashSeed(`${member.id}:${messageId}`) + (isNewcomer(user) ? 0 : 2 ** 32);
+  return entries
+    .filter(({ channelId }) => canAnswer(member, channelId))
+    .sort((a, b) => order(a) - order(b))
+    .slice(0, MAX_LINKS);
+}
+
+/** What everyone can see and nobody has answered for a day, for the admins. */
+export async function findOverlooked(guild: Guild): Promise<WaitingEntry[]> {
+  const entries = await listWaiting(DAY_MS);
+  const visible = entries.filter(({ channelId }) => {
+    const channel = guild.channels.cache.get(channelId);
+    if (!channel || channel.type === ChannelType.PrivateThread) return false;
+    return isPublicChannel(guild, channel);
+  });
+  const isNew = ({ user }: WaitingRow) => isNewcomer(user);
+  return [...visible.filter(isNew), ...visible.filter((e) => !isNew(e))].slice(
+    0,
+    MAX_OVERLOOKED,
+  );
+}
+
+type WaitingRow = Prisma.WaitingMessageGetPayload<{
+  include: { user: { select: { joinedAt: true; firstMessageAt: true } } };
+}>;
+
+/** Messages that have waited for at least `waitMs`, the latest first. */
+function listWaiting(waitMs: number, exceptOf = ""): Promise<WaitingRow[]> {
   const now = Date.now();
-  const entries = await db.waitingMessage.findMany({
+  return db.waitingMessage.findMany({
     where: {
       createdAt: {
         gte: new Date(now - MAX_AGE_MS),
-        lte: new Date(now - MIN_WAIT_MS),
+        lte: new Date(now - waitMs),
       },
       user: {
-        discordId: { not: member.id },
+        discordId: { not: exceptOf },
         trackingOptOut: false,
         leftAt: null,
       },
@@ -140,8 +210,4 @@ export async function findWaiting(
     orderBy: { createdAt: "desc" },
     include: { user: { select: { joinedAt: true, firstMessageAt: true } } },
   });
-  const isNew = ({ user }: (typeof entries)[number]) => isNewcomer(user);
-  return [...entries.filter(isNew), ...entries.filter((e) => !isNew(e))]
-    .filter(({ channelId }) => canAnswer(member, channelId))
-    .slice(0, MAX_LINKS);
 }

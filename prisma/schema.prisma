@@ -205,7 +205,9 @@ model NewcomerWatch {
   messageId String
   createdAt DateTime  @default(now())
   repliedAt DateTime?
+  /// When the greeters were told, and told again the next day.
   alertedAt DateTime?
+  remindedAt DateTime?
 
   @@index([messageId])
 }

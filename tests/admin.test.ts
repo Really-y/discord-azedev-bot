@@ -91,7 +91,7 @@ describe("setup", () => {
     await Promise.all([ayar(guild, { subcommand: "setup" }), ayar(guild, { subcommand: "setup" })]);
     await ayar(guild, { subcommand: "setup" });
     expect(guild.channels.create).toHaveBeenCalledTimes(6);
-    expect(guild.roles.create).toHaveBeenCalledTimes(4);
+    expect(guild.roles.create).toHaveBeenCalledTimes(5);
     const report = guild.channels.create.mock.calls.find(([input]: any) => input.name === "admin-report")[0];
     expect(report.permissionOverwrites[0]).toMatchObject({ id: guild.id, deny: [PermissionFlagsBits.ViewChannel] });
     expect(report.permissionOverwrites[1].id).toBe("bot");

@@ -29,7 +29,7 @@ clichés and no guilt. Code, comments and commits are in English.
 
 | Choice | Based on |
 |---|---|
-| Alert greeters when a newcomer's first message has no reply for 20 minutes | In six newsgroups, newcomers whose first post got a reply came back more often ([Joyce & Kraut 2006](https://doi.org/10.1111/j.1083-6101.2006.00033.x)). A correlation, not an experiment |
+| Alert greeters when a newcomer's first message has no reply for 20 minutes, and once more the next day | In six newsgroups, newcomers whose first post got a reply came back more often ([Joyce & Kraut 2006](https://doi.org/10.1111/j.1083-6101.2006.00033.x)). A correlation, not an experiment |
 | Streaks count weeks, not days, and forgive a missed one; losses are never announced | Highlighting a broken streak lowers engagement, less so when it can be repaired ([Silverman & Barasch 2023](https://doi.org/10.1093/jcr/ucac029)). Weeks are a design judgement: a daily streak resets everyone who is here on working days only |
 | `/quests` links to messages nobody has answered, and the bot tells members about the first reply to what it posted for them | The same finding about replies: a reply only helps if it is written, and seen |
 | An unanswered question goes to two members who chose its topic, not to a role or everyone | The bystander effect: people help less when many others could ([Fischer et al. 2011](https://doi.org/10.1037/a0023304), a review of studies on emergencies). That it carries over to questions is our assumption |
@@ -125,7 +125,7 @@ skips overlapping runs.
 | `coffeeNudge` | Sun hourly 18–21 | `onceAWeek` |
 | `weeklyRecap` | Sun hourly 20–23 | `onceAWeek` |
 | `healthReport` | Mon hourly 9–20 | `onceAWeek`; then stores the step it gave in `Setting` (`HEALTH_STEPS`) |
-| `newcomerAlerts` | every 5 min, 09–23 | `NewcomerWatch.alertedAt` |
+| `newcomerAlerts` | every 5 min, 09–23 | `NewcomerWatch.alertedAt`, `remindedAt` |
 | `helpers` | every 10 min, 09–22 | `WaitingMessage.askedAt`; each helper once in 24 hours |
 | `inactivityReminder` | daily 18:00 | `lastReminderAt`, at most two per absence |
 | `voiceActivity` | every 5 min | Needs at least two people who can hear each other |
@@ -159,7 +159,9 @@ report remembers it, after posting. `planWeek` in `domain/health.ts` holds the
 rules: a step stays up to four weeks while it applies, a sudden drop interrupts
 it, and "then and now" waits until the two values share almost no days (a week
 for weekly active members, six for the poll, four for the rest). It never says
-that the step caused the change.
+that the step caused the change. When nothing needs attention, `improvable` gives
+the figure with the most room, so that every Monday has something to do. Links to
+messages that have waited for a day come with every report.
 
 When the step is a live session (`LIVE_STEPS`), the report has a button that
 creates a Discord event (`services/liveSession.ts`). The bot never does so by
@@ -183,7 +185,7 @@ Changing one means changing those texts too.
 | Individual analysis: own data, after consent, ephemeral | `insights.ts`, `quiz.ts` |
 | Groups under five are hidden from admins, also when only one side of a share is that small, and the report is worked out once a day so that two reports cannot be compared | `domain/health.ts`, `services/health.ts` |
 | Who thanked whom is recognisable until the following night only | `housekeeping.ts` |
-| An unanswered message is kept as a link with its author, never as text, until someone writes there or for a week. Its topic is a keyword match made when it arrives (`domain/helpTopics.ts`) | `waitingMessages.ts` |
+| An unanswered message is kept as a link with its author, never as text, until someone replies to it, someone writes there within half an hour, or a week has passed. Admins see links from public channels only. Its topic is a keyword match made when it arrives (`domain/helpTopics.ts`) | `waitingMessages.ts` |
 | Which of its own posts stand for whom (introductions, daily answers, calls for help, alerts and reply notices): 30 days | `memberPosts.ts` |
 | Deleted rows are also erased from the database file | `housekeeping.ts` |
 | Pulse votes are keyed with a secret that is erased on closing | `pulse.ts` |

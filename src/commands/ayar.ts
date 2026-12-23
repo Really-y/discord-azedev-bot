@@ -42,12 +42,6 @@ import { clock } from "../utils/time.js";
 
 type Command = ChatInputCommandInteraction<"cached">;
 
-/** The ping role is only configured, never created, so setup does not list it. */
-const ROLE_SETTINGS = [
-  ...ROLE_SPECS.map(({ type, key }) => ({ type, key })),
-  { type: "ping_role", key: SETTING_KEYS.pingRoleId },
-] as const;
-
 const CHANNEL_CHOICES = [
   { name: "Günün sualı / Daily question", value: "daily" },
   { name: "Coffee Roulette", value: "coffee" },
@@ -68,7 +62,7 @@ async function view(_interaction: Command, lang: Lang): Promise<EmbedBuilder> {
     if (id === TURNED_OFF) return `${label}: *${tAdmin(lang, "turned_off")}*`;
     return `${label}: ${id ? `<#${id}>` : unset}`;
   });
-  const roles = ROLE_SETTINGS.map(({ type, key }) => {
+  const roles = ROLE_SPECS.map(({ type, key }) => {
     const id = settings[key];
     return `${tAdmin(lang, `role_${type}`)}: ${id ? `<@&${id}>` : unset}`;
   });
@@ -146,7 +140,7 @@ async function setRole(
 ): Promise<EmbedBuilder> {
   const type = interaction.options.getString("type", true);
   const role = interaction.options.getRole("role", true);
-  const setting = ROLE_SETTINGS.find((candidate) => candidate.type === type);
+  const setting = ROLE_SPECS.find((candidate) => candidate.type === type);
   if (!setting) throw new Error(`Unknown role type ${type}`);
 
   const problem =

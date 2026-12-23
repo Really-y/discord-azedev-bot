@@ -7,7 +7,9 @@ import type { QuestFit } from "../domain/quests.js";
 import { NEWCOMER_DAYS } from "../utils/constants.js";
 import { addDays, dayKeyToDate } from "../utils/time.js";
 
-const VOICE_LOOKBACK_DAYS = 14;
+const LOOKBACK_DAYS = 14;
+/** Fewer days with a message than this in the last two weeks is quiet. */
+const QUIET_DAYS = 3;
 
 /** Which quests suit this member today, given what is going on in the server. */
 export async function loadQuestFit(
@@ -15,33 +17,42 @@ export async function loadQuestFit(
   day: string,
 ): Promise<QuestFit> {
   const newcomerSince = dayKeyToDate(addDays(day, -NEWCOMER_DAYS));
-  const [channels, newcomers, voice, yesterday] = await Promise.all([
-    getChannelIds(),
-    db.user.count({
-      where: {
-        id: { not: user.id },
-        joinedAt: { gte: newcomerSince },
-        firstMessageAt: { gte: newcomerSince },
-        leftAt: null,
-        trackingOptOut: false,
-      },
-    }),
-    db.dailyActivity.count({
-      where: {
-        day: { gte: addDays(day, -VOICE_LOOKBACK_DAYS) },
-        voiceMinutes: { gt: 0 },
-      },
-    }),
-    db.userQuest.findMany({
-      where: { userId: user.id, day: addDays(day, -1) },
-      select: { questKey: true },
-    }),
-  ]);
+  const [channels, newcomers, voice, writingDays, yesterday] =
+    await Promise.all([
+      getChannelIds(),
+      db.user.count({
+        where: {
+          id: { not: user.id },
+          joinedAt: { gte: newcomerSince },
+          firstMessageAt: { gte: newcomerSince },
+          leftAt: null,
+          trackingOptOut: false,
+        },
+      }),
+      db.dailyActivity.count({
+        where: {
+          day: { gte: addDays(day, -LOOKBACK_DAYS) },
+          voiceMinutes: { gt: 0 },
+        },
+      }),
+      db.dailyActivity.count({
+        where: {
+          userId: user.id,
+          day: { gte: addDays(day, -LOOKBACK_DAYS), lt: day },
+          messages: { gt: 0 },
+        },
+      }),
+      db.userQuest.findMany({
+        where: { userId: user.id, day: addDays(day, -1) },
+        select: { questKey: true },
+      }),
+    ]);
   return questFit({
     hasDailyQuestion: channels.dailyQuestion !== "",
     hasNewcomers: newcomers > 0,
     voiceInUse: voice > 0,
     isNewcomer: isNewcomer(user),
+    isQuiet: writingDays < QUIET_DAYS,
     yesterday: yesterday.map((quest) => quest.questKey),
   });
 }

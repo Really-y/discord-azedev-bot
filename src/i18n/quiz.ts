@@ -8,7 +8,8 @@ const az = {
     "**Nəticə nəyi dəyişir:** gündəlik tapşırıqların seçdiyin iştirak üsuluna daha çox uyğunlaşır.",
     "**Nə saxlanır:** cavabların yox, yalnız yekun nəticə, o da sonda özün “Nəticəni göstər və saxla” düyməsini basanda. Bu düymə razılığın sayılır. Nəticəni sonra silə bilərsən.",
   ].join("\n\n"),
-  intro_current: "Hazırda saxlanan nəticən: **{type}**",
+  intro_current:
+    "Bu, saxladığın nəticədir. Gündəlik tapşırıqların buna uyğunlaşır.",
   start: "Başla",
   back: "Geri",
   progress: "Sual {number}/{total}",
@@ -126,7 +127,8 @@ const en: Record<keyof typeof az, string> = {
     "**What the result changes:** your daily quests lean towards the way of taking part you chose.",
     "**What is stored:** not your answers, only the final result, and only when you press “Show and save my result” at the end. That button counts as your consent. You can delete the result later.",
   ].join("\n\n"),
-  intro_current: "Your saved result: **{type}**",
+  intro_current:
+    "This is your saved result. Your daily quests lean towards it.",
   start: "Start",
   back: "Back",
   progress: "Question {number}/{total}",

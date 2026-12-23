@@ -41,6 +41,8 @@ const az = {
     "Sən açmasan, bot sənə şəxsi mesaj yazmır. Xatırlatmanı `/preferences` ilə aça bilərsən.",
   alert:
     "<@&{role}>, yeni üzvümüz ilk mesajını yazıb. Kim salam verib söhbəti davam etdirmək istəyir?",
+  alert_again:
+    "<@&{role}>, bu mesaj dünəndən cavab gözləyir. Bir cümləlik salam da kifayətdir. Bunu bir daha xatırlatmayacağam.",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -84,6 +86,8 @@ const en: Record<keyof typeof az, string> = {
     "The bot never messages you privately unless you turn it on. You can turn reminders on with `/preferences`.",
   alert:
     "<@&{role}>, a new member has posted their first message. Who'd like to say hi and keep the conversation going?",
+  alert_again:
+    "<@&{role}>, this message has been waiting since yesterday. A one-sentence hello is enough. I won't bring it up again.",
 };
 
 export const tOnboarding = createTranslator({ az, en });

@@ -275,16 +275,22 @@ export interface WaitingNewcomer {
   messageId: string;
 }
 
-/** First messages from `oldest` to `newest` that nobody has replied to yet. */
+/**
+ * First messages from `oldest` to `newest` that nobody has replied to yet.
+ * `alertedBefore` asks for those the greeters were told about before that time,
+ * once; null for those they were never told about.
+ */
 export async function findWaitingNewcomers(
   oldest: Date,
   newest: Date,
+  alertedBefore: Date | null,
   limit: number,
 ): Promise<WaitingNewcomer[]> {
   const watches = await db.newcomerWatch.findMany({
     where: {
       repliedAt: null,
-      alertedAt: null,
+      alertedAt: alertedBefore && { lte: alertedBefore },
+      remindedAt: null,
       createdAt: { gte: oldest, lte: newest },
       user: { trackingOptOut: false, leftAt: null },
     },
@@ -308,10 +314,13 @@ export async function markAnswered(
 }
 
 /** True for exactly one caller, and only while the newcomer is still waiting. */
-export async function claimAlert(userId: string): Promise<boolean> {
+export async function claimAlert(
+  userId: string,
+  kind: "alertedAt" | "remindedAt",
+): Promise<boolean> {
   const claimed = await db.newcomerWatch.updateMany({
-    where: { userId, alertedAt: null, repliedAt: null },
-    data: { alertedAt: new Date() },
+    where: { userId, [kind]: null, repliedAt: null },
+    data: { [kind]: new Date() },
   });
   return claimed.count === 1;
 }

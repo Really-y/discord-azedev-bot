@@ -72,7 +72,7 @@ describe("quests", () => {
   const everyDay = (fit: Parameters<typeof questFit>[0]) =>
     Array.from({ length: 300 }, (_, i) =>
       pickQuests(`42:${addDays("2026-01-01", i)}`, QUEST_SLOTS, null, questFit(fit)));
-  const busy = { hasDailyQuestion: true, hasNewcomers: true, voiceInUse: true, isNewcomer: false, yesterday: [] };
+  const busy = { hasDailyQuestion: true, hasNewcomers: true, voiceInUse: true, isNewcomer: false, isQuiet: false, yesterday: [] };
 
   it("never sets an impossible quest, nor two that measure the same thing", () => {
     for (const quests of everyDay(busy)) expect(new Set(quests.map((q) => q.metric)).size).toBe(3);
@@ -87,6 +87,8 @@ describe("quests", () => {
     expect(new Set(first.map((q) => q.key))).toEqual(
       new Set(["say_hi", "react_3", "two_channels", "reply_2", "reach_2", "answer_daily"]),
     );
+    // The same for members who mostly read.
+    expect(everyDay({ ...busy, isQuiet: true }).flat()).toEqual(first);
     const next = everyDay({ ...busy, yesterday: ["say_hi", "reply_2", "voice_15"] }).flat().map((q) => q.key);
     expect(next).not.toContain("say_hi");
     expect(next).not.toContain("voice_15");

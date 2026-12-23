@@ -287,6 +287,28 @@ describe("greeter alerts", () => {
     expect((await watchOf(quiet))!.alertedAt).not.toBeNull();
   });
 
+  it("reminds the greeters once, the next day, and only of what is still waiting", async () => {
+    const [quiet, answered] = [fakeId(), fakeId()];
+    for (const id of [quiet, answered]) await firstMessage(id, new Date(), { channelId: channel.id });
+    advance(30 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(2);
+    await noteReplyTo(answered);
+    advance(19 * 60 * MINUTE + 50 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(2);
+    vi.setSystemTime(new Date("2026-07-09T06:00:00Z"));
+    for (let i = 0; i < 2; i++) await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(3);
+    expect(channel.sent[2]).toMatchObject({
+      content: expect.stringContaining("dünəndən cavab gözləyir"),
+      allowedMentions: { roles: [GREETERS], repliedUser: false },
+    });
+    advance(24 * 60 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(3);
+  });
+
   it("waits for the morning and gives up after a day", async () => {
     vi.setSystemTime(new Date("2026-07-08T18:50:00Z")); // 22:50 in Baku
     const id = fakeId();
@@ -302,6 +324,7 @@ describe("greeter alerts", () => {
 
     const late = fakeId();
     await firstMessage(late, new Date(), { channelId: channel.id });
+    await noteReplyTo(id);
     advance(25 * 60 * MINUTE);
     await runNewcomerAlerts(client);
     expect(channel.sent).toHaveLength(1);
@@ -339,6 +362,6 @@ describe("greeter alerts", () => {
     await runNewcomerAlerts(client);
     expect(channel.sent).toHaveLength(5);
     expect(broken.send).toHaveBeenCalledTimes(1);
-    expect(await findWaitingNewcomers(new Date(0), new Date(), 10)).toEqual([]);
+    expect(await findWaitingNewcomers(new Date(0), new Date(), null, 10)).toEqual([]);
   });
 });

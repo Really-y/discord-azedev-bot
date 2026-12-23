@@ -8,7 +8,7 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 
 | Nə | Necə işləyir | Nə vaxt |
 |---|---|---|
-| **Yeni üzvün qarşılanması** | Tək bir asan sual və “Özünü təqdim et” düyməsi. İlk mesajına 20 dəqiqə cavab verən olmasa, “Greeter” rolu xəbərdar edilir. Təqdimatına kimsə cavab yazanda yeni üzvə bildiriş gedir | Üzv qoşulanda |
+| **Yeni üzvün qarşılanması** | Tək bir asan sual və “Özünü təqdim et” düyməsi. İlk mesajına 20 dəqiqə cavab verən olmasa, “Greeter” rolu xəbərdar edilir, ertəsi gün bir dəfə də xatırladılır. Təqdimatına kimsə cavab yazanda yeni üzvə bildiriş gedir | Üzv qoşulanda |
 | **Günün sualı** | AI-nin yazdığı sual (AI işləməsə, hazır suallardan biri), cavablar üçün ayrıca mövzu (thread). Heç kim cavab yazmasa, sual daha bir gün açıq qalır | Hər gün 10:00 (dəyişmək üçün: `/ayar daily-hour`) |
 | **Gündəlik tapşırıqlar** | 3 kiçik tapşırıq. Yeni üzvə asanları düşür, serverdə mümkün olmayan tapşırıq verilmir. `/quests` həm də cavab gözləyən real mesajların linkini göstərir | Hər gün |
 | **Suala kömək** | Üzv `/preferences`-də bildiyi mövzuları seçir (backend, dizayn, karyera...). O mövzuda sual bir saat cavabsız qalsa, bot iki nəfəri həmin kanala çağırır: hər kəsi gündə ən çoxu bir dəfə | 09:00–22:00 |
@@ -17,7 +17,7 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 | **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Çərşənbə axşamı 12:00 – cümə axşamı 12:00 |
 | **Coffee Roulette** | Yalnız özü qoşulanlar üçün: təsadüfi cütə gizli mövzu (thread) və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir. İştirakçı çatmasa, ən çoxu 4 həftədə bir dəfə qısa dəvət paylaşılır | Cümə 12:00 |
 | **Həftənin yekunu** | Birlikdə görülən işlər, kömək edənlər və ən çox cavab alan sual | Bazar 20:00 |
-| **İcmanın vəziyyəti** | Admin üçün həftənin bir addımı (nə, niyə, necə), əvvəlki addımın nəticəsi, sonra ümumi rəqəmlər. Addım canlı görüşdürsə, “Canlı görüş yarat” düyməsi Discord tədbiri yaradır | Bazar ertəsi 09:00 və ya `/health` |
+| **İcmanın vəziyyəti** | Admin üçün həftənin bir addımı (nə, niyə, necə), bir gündən çox cavab gözləyən mesajların linkləri, əvvəlki addımın nəticəsi, sonra ümumi rəqəmlər. Addım canlı görüşdürsə, “Canlı görüş yarat” düyməsi Discord tədbiri yaradır | Bazar ertəsi 09:00 və ya `/health` |
 
 Saatlar Bakı vaxtı ilədir. Bot həmin vaxt işləmirsə, həmin gün bir az gec paylaşır.
 
@@ -73,7 +73,7 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
    npm start
    ```
    Prisma-nın yeni versiya təklifinə məhəl qoyma.
-4. Discord-da `/ayar setup` yaz. Sonra server tənzimləmələrində botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter) yuxarı çək.
+4. Discord-da `/ayar setup` yaz. Sonra server tənzimləmələrində botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter, Daily Question) yuxarı çək.
 5. “Greeter” rolunu yeni üzvləri qarşılamaq istəyən 2-3 nəfərə ver.
 6. Bot daim işləməlidir. Server yenidən başlayanda və ya xəta olanda özü qalxsın deyə, `npm start` əvəzinə pm2 işlət:
 
@@ -112,7 +112,7 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 - `/daily` indi `/daily view` və `/daily trigger` əmrlərinə bölünüb.
 - “Active Member”, “Veteran” və “Elite” rollarını indi hər üzv qeyd (ping) edə bilir. Server ayarlarında bu üç rolda **Allow anyone to @mention this role** seçimini söndür. “Greeter” rolunda açıq qalsın.
 - “Canlı görüş yarat” düyməsi üçün botun roluna **Create Events** icazəsi ver. Görüş gizli səsli kanalda olacaqsa, bot həmin kanalı görməli və ona qoşula bilməlidir (**View Channel**, **Connect**).
-- Yeni kanallar (`welcome`, `community`, `admin-report`) yalnız `/ayar setup` yazandan sonra yaranır.
+- Yeni kanallar (`welcome`, `community`, `admin-report`) yalnız `/ayar setup` yazandan sonra yaranır. O, “Daily Question” rolunu da yaradır: bu rolu yalnız günün sualının altındakı düyməni basan üzv alır və yalnız o, bildiriş görür.
 
 ## Məxfilik
 

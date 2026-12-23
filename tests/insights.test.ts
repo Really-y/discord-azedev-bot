@@ -15,6 +15,7 @@ import type { ActivityDay, InsightsReport } from "../src/domain/insights.js";
 import { emptyCounts } from "../src/domain/metrics.js";
 import type { MetricDelta } from "../src/domain/metrics.js";
 import { MOTIVATION_TYPES } from "../src/domain/motivation.js";
+import type { MotivationType } from "../src/domain/motivation.js";
 import { generateText } from "../src/services/ai.js";
 import { db } from "../src/services/database.js";
 import { reflectionPrompt } from "../src/services/insights.js";
@@ -44,8 +45,8 @@ const row = (daysAgo: number, counts: MetricDelta = { messages: 1 }): ActivityDa
 const rows = (count: number, counts?: MetricDelta, from = 0) =>
   Array.from({ length: count }, (_, i) => row(from + i, counts));
 
-const build = (input: { rows: ActivityDay[]; quests?: { day: string; questKey: string }[]; firstDay?: string }) =>
-  buildInsights({ quests: [], firstDay: input.rows.at(-1)?.day ?? null, today: TODAY, ...input });
+const build = (input: { rows: ActivityDay[]; quests?: { day: string; questKey: string }[]; firstDay?: string; motivation?: MotivationType }) =>
+  buildInsights({ quests: [], firstDay: input.rows.at(-1)?.day ?? null, today: TODAY, motivation: null, ...input });
 
 function ready(report: InsightsReport) {
   if (report.status !== "ready") throw new Error("Report is not ready");
@@ -119,6 +120,16 @@ describe("insights report", () => {
     );
     expect(report.changes?.connection).toBeGreaterThan(0);
     expect(report.changes?.consistency).toBe(0);
+  });
+
+  it("does not advise what the member already does", () => {
+    // Contribution is lowest, but answering newcomers is this member's habit.
+    const greeter = { messages: 2, replies: 1, newcomerReplies: 1, peopleReached: 2, channelsUsed: 3, voiceMinutes: 10 };
+    const plain = ready(build({ rows: rows(20, greeter) }));
+    expect(plain.focus).toBe("contribution"); // to answer the daily question
+    // The helper's advice, to answer newcomers, is already this member's habit, as is all the rest.
+    expect(ready(build({ rows: rows(20, greeter), motivation: "helper" })).focus).toBeNull();
+    expect(ready(build({ rows: rows(20, { ...greeter, channelsUsed: 1 }), motivation: "helper" })).focus).toBe("curiosity");
   });
 
   it("suggests the lowest dimension, or nothing when all are high", () => {

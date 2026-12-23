@@ -201,7 +201,8 @@ describe("asking for help", () => {
     vi.setSystemTime(new Date("2026-07-08T19:00:00Z"));
     await run();
     expect(channel.sent).toHaveLength(0);
-    await processMessage(fakeMessage({ channel, content: "Sorğuna baxıb seç" }) as never);
+    const { messageId } = await db.waitingMessage.findFirstOrThrow({ where: { topics: { not: null } } });
+    await processMessage(fakeMessage({ channel, referenceId: messageId, content: "Sorğuna baxıb seç" }) as never);
     vi.setSystemTime(new Date("2026-07-09T07:00:00Z"));
     await run();
     expect(channel.sent).toHaveLength(0);

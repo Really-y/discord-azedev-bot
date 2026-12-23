@@ -103,7 +103,7 @@ const az = {
     "Kanal siyahısında ən az tanıdığını aç və orada bir sual ver.",
 
   step_balanced:
-    "Dörd göstəricinin hamısı yüksəkdir, əlavə heç nəyə ehtiyac yoxdur. İstəsən, ara ver və ya bir yeni üzvə bələdçilik et.",
+    "Əlavə addıma ehtiyac yoxdur: təklif edəcəyim şeyləri artıq edirsən. İstəsən, ara ver və ya bir yeni üzvə bələdçilik et.",
 
   start: "Günün sualına bir cümlə ilə cavab ver. Başlamaq üçün bu bəs edir.",
   start_helper: "Bir kanal aç, cavabsız qalan bir suala qısa cavab yaz.",
@@ -228,7 +228,7 @@ const en: Record<keyof typeof az, string> = {
     "Open the channel you know least and ask one question there.",
 
   step_balanced:
-    "All four scores are high, so there is nothing to add. Take a break, or show a new member around if you feel like it.",
+    "No extra step needed: you already do what I would suggest. If you like, take a break or guide one new member.",
 
   start: "Answer the daily question in one sentence. That is enough to start.",
   start_helper:

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { healthCommand, healthEmbeds } from "../src/commands/health.js";
 import type { HealthView } from "../src/commands/health.js";
 import { runHealthReport } from "../src/cron/healthReport.js";
-import { buildHealth, heatStrip, lifecycleStage, planWeek, recommend, strengths } from "../src/domain/health.js";
+import {
+  betterDailyHour, buildHealth, heatStrip, improvable, lifecycleStage, planWeek, recommend, strengths,
+} from "../src/domain/health.js";
 import type { ActiveDay, GivenStep, HealthInput, HealthMember, HealthReport, RuleKey } from "../src/domain/health.js";
 import { emptyCounts } from "../src/domain/metrics.js";
 import { db } from "../src/services/database.js";
@@ -189,6 +191,11 @@ const healthy: HealthReport = {
   activation: 0.5, firstReplyRate: 0.8, firstReplyMinutes: 60, retention: 0.4, concentration: 0.5,
   concentrationPeople: 5, thanksPerActive: 0.4, dailyParticipation: 0.3, pulse: { dimension: "energy", average: 3.5, votes: 10 },
 };
+/** Nothing left to improve. */
+const excellent: HealthReport = {
+  ...healthy, stickiness: 0.4, coolingShare: 0.05, activation: 0.8, firstReplyRate: 0.9, firstReplyMinutes: 12, retention: 0.6,
+  concentration: 0.4, thanksPerActive: 0.6, dailyParticipation: 0.5, pulse: { dimension: "energy", average: 4.2, votes: 10 },
+};
 const pulse = (average: number, votes: number, dimension = "safety") => ({ pulse: { dimension, average, votes } });
 /** One figure just over its threshold, per rule, most important first. */
 const problems: [RuleKey, Partial<HealthReport>, just: Partial<HealthReport>][] = [
@@ -246,6 +253,9 @@ describe("what needs attention", () => {
     expect(strengths({ ...healthy, weeklyActive: 45, firstReplyRate: { atLeast: 0.86 }, firstReplyMinutes: 20 }).map(({ key }) => key))
       .toEqual(["first_reply_rate", "first_reply_time"]);
     expect(strengths(build({}))).toEqual([]);
+    // "All but a few" of eleven may hide four who never wrote.
+    expect(strengths({ ...healthy, activation: { atLeast: 7 / 11 } }).map(({ key }) => key)).not.toContain("activation");
+    expect(strengths({ ...healthy, activation: { atLeast: 16 / 20 } }).map(({ key }) => key)).toContain("activation");
   });
 });
 
@@ -263,10 +273,29 @@ describe("the step for the week", () => {
 
   it("shows one step and keeps the rest for later", () => {
     const [plan] = mondays([0, problem("activation", "retention", "cooling", "helping")]);
-    expect(plan.step).toEqual({ key: "activation", value: 0.3, week: 1 });
+    expect(plan.step).toEqual({ key: "activation", value: 0.3, week: 1, isOptional: false });
     expect(plan.later).toEqual(["retention", "cooling"]);
     expect(plan.followUps).toEqual([]);
-    expect(mondays([0, healthy])[0]).toEqual({ step: null, later: [], followUps: [], given: [] });
+    expect(mondays([0, excellent])[0]).toEqual({ step: null, later: [], followUps: [], given: [] });
+  });
+
+  it("suggests where there is most room when nothing needs fixing, and a real problem takes over", () => {
+    const report = { ...healthy, activation: 0.32, stickiness: 0.24 };
+    const plans = mondays([0, report], [1, report], [2, { ...report, ...problem("cooling") }], [4, report]);
+    expect(steps(plans)).toEqual(["activation 1", "activation 2", "cooling 1", "activation 1"]);
+    expect(plans.map(({ step }) => step?.isOptional)).toEqual([true, true, false, true]);
+    expect(plans[0].later).toEqual([]);
+    // It never needed attention, so it cannot stop needing it.
+    expect(plans[1].followUps).toMatchObject([{ key: "activation", settled: false }]);
+    // The number of active members is no goal of its own.
+    expect(improvable({ ...excellent, weeklyActive: 40 })).toEqual([]);
+  });
+
+  it("proposes another hour for the daily question only when it differs clearly", () => {
+    const hours = { min: 8, max: 20 };
+    const better = (bestHour: number | null, current = 10) => betterDailyHour({ bestHour }, current, hours);
+    expect([null, 9, 12, 13, 22, 1, 6].map((hour) => better(hour))).toEqual([null, null, null, 13, 20, 20, null]);
+    expect(better(21, 18)).toBeNull();
   });
 
   it("stays for four weeks, then gives the next one its turn", () => {
@@ -348,7 +377,7 @@ describe("the step for the week", () => {
 
 describe("the report as text", () => {
   const view = (report: HealthReport, given: GivenStep[] = [], extra: Partial<HealthView> = {}): HealthView => ({
-    report, plan: planWeek(report, given, TODAY), hasWeeklyReport: true,
+    report, plan: planWeek(report, given, TODAY), hasWeeklyReport: true, dailyHour: 10, overlooked: [],
     places: { welcome: "11", community: "22", daily: "33", greeters: "44" }, ...extra,
   });
   const render = (lang: "az" | "en", input: HealthView) => healthEmbeds(lang, input).map((embed) => embed.toJSON());
@@ -428,13 +457,38 @@ describe("the report as text", () => {
   });
 
   it("says so when nothing needs fixing, and does not say it without data", () => {
-    const [fine] = render("en", view({ ...healthy, firstReplyMinutes: 12 }));
+    const [optional] = render("en", view({ ...healthy, activation: 0.32, firstReplyMinutes: 12 }));
+    expect(optional.title).toBe("🧭 This week's step");
+    expect(optional.description).toContain("No figure needs special attention this week.");
+    expect(optional.description).toContain("**Write a sample introduction for newcomers**");
+    expect(optional.description).toContain("• A newcomer's wait for the first reply (median, 30 days): **12 min**");
+    const [fine] = render("en", view(excellent));
     expect(fine.title).toBe("✅ Nothing needs fixing this week");
     expect(fine.description).toContain("• A newcomer's wait for the first reply (median, 30 days): **12 min**");
     const [unknown] = render("en", view(build({ dataStart: ago(5) })));
     expect(unknown.title).toBe("🧭 This week's step");
     expect(unknown.description).toContain("not enough data to judge yet");
     expect(unknown.description).toContain("<#33>");
+  });
+
+  it("links to what waits for an answer, and to a livelier hour, whatever the step is", () => {
+    const url = "https://discord.com/channels/1/2/3";
+    const lively = { hours: Array.from({ length: 24 }, (_, i) => i), bestHour: 19 };
+    const [step, figures] = render("en", view({ ...problem("daily_question"), ...lively }, [], { overlooked: [url] }));
+    expect(step.fields?.[0]).toEqual({
+      name: "💬 Waiting for an answer for more than a day",
+      value: `One sentence is enough. Answer yourself or pass it to someone who knows:\n• ${url}`,
+    });
+    expect(step.description).toContain("The daily question goes out at 10:00 now. For a livelier time: `/ayar daily-hour hour:19`.");
+    expect(JSON.stringify(figures)).toContain("hour:19");
+    expect(JSON.stringify(render("en", view({ ...healthy, ...lively }, [], { dailyHour: 18 })))).not.toContain("daily-hour");
+  });
+
+  it.each(["belonging", "competence", "autonomy", "energy", "safety", "usefulness"])("answers a low score for %s with its own action", (dimension) => {
+    const text = (question: string) => render("en", view({ ...healthy, ...pulse(1.5, 10, question) }))[0].description;
+    expect(text(dimension)).toContain("**How:** ");
+    expect(text(dimension)).not.toContain("one point higher");
+    expect(text("gone")).toContain("one point higher");
   });
 });
 

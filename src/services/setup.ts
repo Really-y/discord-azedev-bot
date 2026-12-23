@@ -95,6 +95,13 @@ export const ROLE_SPECS = [
     key: SETTING_KEYS.greeterRoleId,
     core: false,
   },
+  {
+    type: "ping_role",
+    name: "Daily Question",
+    color: 0x3498db,
+    key: SETTING_KEYS.pingRoleId,
+    core: false,
+  },
 ] as const;
 
 type ChannelSpec = (typeof CHANNEL_SPECS)[number];
@@ -304,6 +311,18 @@ async function setupChannel(
   return { kind: "channel", type: spec.type, status, id: item?.id ?? null };
 }
 
+/**
+ * Members may call the greeters. The question role is only for the bot, which
+ * needs it open to everyone when it lacks the permission to mention any role.
+ */
+function isMentionable(guild: Guild, { type }: RoleSpec): boolean {
+  if (type === "greeter") return true;
+  const mayMentionAny = guild.members.me?.permissions.has(
+    PermissionFlagsBits.MentionEveryone,
+  );
+  return type === "ping_role" && !mayMentionAny;
+}
+
 async function setupRole(guild: Guild, spec: RoleSpec): Promise<SetupResult> {
   const { status, item } = await resolveItem<Role>({
     spec,
@@ -323,7 +342,7 @@ async function setupRole(guild: Guild, spec: RoleSpec): Promise<SetupResult> {
         name: spec.name,
         color: spec.color,
         permissions: [],
-        mentionable: spec.type === "greeter",
+        mentionable: isMentionable(guild, spec),
         reason: "Azedev OS setup",
       }),
   });

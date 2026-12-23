@@ -22,6 +22,13 @@ const az = {
   how: "**Necə:** {text}",
   done: "**Hədəf:** {text}",
   later: "**Sonraya qalsın:** {steps}",
+  optional:
+    "Bu həftə heç bir göstərici xüsusi diqqət tələb etmir. Ən çox yaxşılaşma imkanı burada görünür:",
+  waiting_title: "💬 Bir gündən çoxdur cavab gözləyirlər",
+  waiting_body:
+    "Bir cümlə də bəs edir. Özün cavab yaz və ya bilən birinə göndər:",
+  hour_hint:
+    "Günün sualının indiki saatı: {now}. Daha canlı vaxta keçirmək üçün: `/ayar daily-hour hour:{hour}`.",
   fine_title: "✅ Bu həftə düzəldiləsi bir şey yoxdur",
   fine_body: "Görünən rəqəmlərin heç biri indi xüsusi diqqət tələb etmir.",
   fine_strengths: "**Yaxşı gedir:**\n{list}\nBunları olduğu kimi davam etdir.",
@@ -137,14 +144,25 @@ const az = {
 
   label_pulse_low: "Son sorğunun orta balı",
   reason_pulse_low:
-    "Bunu üzvlər özləri deyib. Rəqəm səbəbi göstərmir, soruşmaq lazımdır.",
-  step_pulse_low: "Aşağı balın səbəbini soruş",
+    "Bunu üzvlər özləri deyib. Nəticədən sonra bir şeyin dəyişdiyini görsünlər.",
+  step_pulse_low: "Sorğunun nəticəsinə cavab olaraq bir iş gör",
   how_pulse_low:
     "{community} kanalında nəticənin altında yaz: “Nə dəyişsə, bir bal yuxarı verərdin?” Gələn təkliflərdən birini bu həftə yerinə yetir.",
+  how_pulse_belonging:
+    "{community} kanalında həftədə bir ortaq iş başlat: hamı bir şəkil və ya link qoysun (“masam”, “bu həftəki xətam”). Hər paylaşana adı ilə cavab yaz.",
+  how_pulse_competence:
+    "{community} kanalında “Bu həftə nəyi həll etdin?” mövzusunu aç və hər cavaba nəyin yaxşı alındığını konkret yaz.",
+  how_pulse_autonomy:
+    "{community} kanalında növbəti mövzu və ya tədbir üçün üç variantlı səsvermə aç və qalib variantı bu həftə yerinə yetir.",
+  how_pulse_energy:
+    "Bir həftə üçün işi azalt: bir elanı və ya tədbiri ləğv et və {community} kanalında yüngül mövzu aç: “Bu həftə səni nə güldürdü?”",
+  how_pulse_safety:
+    "{community} kanalında özün sadə bir sual ver və bilmədiyini açıq yaz: “Bunu heç vaxt tam başa düşməmişəm”. Gələn ilk cavaba təşəkkür et.",
+  how_pulse_usefulness:
+    "{community} kanalında soruş: “Son vaxtlar burada nə işinə yaradı, nə yox?” Ən çox adı çəkilən mövzudan bu həftə bir nümunə və ya link paylaş.",
   alt_pulse_low:
     "Tanıdığın 3 üzvdən söhbət arasında soruş: “Burada sənə nə mane olur?” Eyni cavabı iki dəfə eşitsən, ondan başla.",
-  done_pulse_low:
-    "Bir təklif yerinə yetirilib və bunu {community} kanalında yazmısan.",
+  done_pulse_low: "Bir iş görülüb və bunu {community} kanalında yazmısan.",
 
   label_concentration: "Ən aktiv {people} nəfərin mesaj payı",
   reason_concentration: "Onlar ara verəndə kanallar susur.",
@@ -215,6 +233,13 @@ const en: Record<keyof typeof az, string> = {
   how: "**How:** {text}",
   done: "**Done when:** {text}",
   later: "**For later:** {steps}",
+  optional:
+    "No figure needs special attention this week. The most room to improve seems to be here:",
+  waiting_title: "💬 Waiting for an answer for more than a day",
+  waiting_body:
+    "One sentence is enough. Answer yourself or pass it to someone who knows:",
+  hour_hint:
+    "The daily question goes out at {now} now. For a livelier time: `/ayar daily-hour hour:{hour}`.",
   fine_title: "✅ Nothing needs fixing this week",
   fine_body: "None of the figures shown needs special attention now.",
   fine_strengths: "**Going well:**\n{list}\nKeep these as they are.",
@@ -332,14 +357,25 @@ const en: Record<keyof typeof az, string> = {
 
   label_pulse_low: "Average of the last poll",
   reason_pulse_low:
-    "Members said this themselves. The number does not show the reason, so it takes asking.",
-  step_pulse_low: "Ask what is behind the low score",
+    "Members said this themselves. Let them see that something changes after a result.",
+  step_pulse_low: "Do one thing in answer to the poll",
   how_pulse_low:
     "Write under the result in {community}: “What would have to change for you to answer one point higher?” Carry out one of the suggestions this week.",
+  how_pulse_belonging:
+    "Start one shared thing a week in {community}: everyone posts a picture or a link (“my desk”, “this week's bug”). Reply to each person by name.",
+  how_pulse_competence:
+    "Open “What did you solve this week?” in {community} and tell each person specifically what went well.",
+  how_pulse_autonomy:
+    "Open a vote with three options for the next topic or event in {community}, and carry out the winner this week.",
+  how_pulse_energy:
+    "Do less for one week: cancel one announcement or event and open a light topic in {community}: “What made you laugh this week?”",
+  how_pulse_safety:
+    "Ask a simple question in {community} yourself and admit that you don't know: “I never fully understood this”. Thank the first person who answers.",
+  how_pulse_usefulness:
+    "Ask in {community}: “What has been useful to you here lately, and what hasn't?” Share one example or link this week on the topic named most.",
   alt_pulse_low:
     "Ask 3 members you know, in conversation: “What gets in your way here?” If you hear the same answer twice, start there.",
-  done_pulse_low:
-    "One suggestion is carried out and you have said so in {community}.",
+  done_pulse_low: "One thing is done and you have said so in {community}.",
 
   label_concentration: "Share of messages from the {people} most active",
   reason_concentration: "When they take a break, the channels go quiet.",

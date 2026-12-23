@@ -35,7 +35,7 @@ const az = {
   turned_off: "söndürülüb",
   language_name: "Azərbaycan dili",
   view_hint:
-    "Dəyişmək üçün: `/ayar channel`, `/ayar role`, `/ayar daily-hour`, `/ayar language`. Kanalı söndürmək üçün: `/ayar off`. `/ayar setup` çatışmayan kanal və rolları yaradır, “Günün sualı bildirişi” rolunu isə özün seçirsən.",
+    "Dəyişmək üçün: `/ayar channel`, `/ayar role`, `/ayar daily-hour`, `/ayar language`. Kanalı söndürmək üçün: `/ayar off`. `/ayar setup` çatışmayan kanal və rolları yaradır.",
 
   channel_set_title: "Kanal təyin olundu",
   channel_set: "{label}: {channel}",
@@ -169,7 +169,7 @@ const en: Record<keyof typeof az, string> = {
   turned_off: "turned off",
   language_name: "English",
   view_hint:
-    "To change them: `/ayar channel`, `/ayar role`, `/ayar daily-hour`, `/ayar language`. To turn a channel off: `/ayar off`. `/ayar setup` creates missing channels and roles; you choose the daily question ping role yourself.",
+    "To change them: `/ayar channel`, `/ayar role`, `/ayar daily-hour`, `/ayar language`. To turn a channel off: `/ayar off`. `/ayar setup` creates missing channels and roles.",
 
   channel_set_title: "Channel set",
   channel_set: "{label}: {channel}",

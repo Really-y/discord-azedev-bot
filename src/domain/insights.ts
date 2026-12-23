@@ -1,5 +1,6 @@
 import { isOwnAction } from "./metrics.js";
 import type { MetricCounts } from "./metrics.js";
+import type { MotivationType } from "./motivation.js";
 import { addDays, weekdayIndex } from "../utils/time.js";
 
 /**
@@ -75,10 +76,11 @@ export const CURVES: Record<Dimension, readonly Curve[]> = {
     { signal: "newcomerReplies", weight: 0.15, half: 3 },
   ],
   contribution: [
-    { signal: "thanksReceived", weight: 0.3, half: 3 },
-    { signal: "replies", weight: 0.3, half: 20 },
-    { signal: "newcomerReplies", weight: 0.2, half: 3 },
-    { signal: "dailyAnswers", weight: 0.2, half: 6 },
+    // Thanks and newcomers are rare in a small community, so few count much.
+    { signal: "replies", weight: 0.4, half: 15 },
+    { signal: "thanksReceived", weight: 0.25, half: 1 },
+    { signal: "newcomerReplies", weight: 0.15, half: 2 },
+    { signal: "dailyAnswers", weight: 0.2, half: 4 },
   ],
   consistency: [
     { signal: "activeDays", weight: 0.7, half: 8 },
@@ -90,6 +92,55 @@ export const CURVES: Record<Dimension, readonly Curve[]> = {
     { signal: "questKinds", weight: 0.3, half: 4 },
   ],
 };
+
+/**
+ * What the advice for a dimension asks for (`step_*` in `i18n/insights.ts`),
+ * with exceptions for members who took the quiz.
+ */
+const ADVICE: Record<
+  Dimension,
+  { default: keyof Signals } & Partial<Record<MotivationType, keyof Signals>>
+> = {
+  connection: {
+    default: "replies",
+    connector: "peopleReached",
+    achiever: "peopleReached",
+  },
+  contribution: {
+    default: "dailyAnswers",
+    helper: "newcomerReplies",
+    connector: "replies",
+    achiever: "replies",
+  },
+  consistency: { default: "activeDays" },
+  curiosity: { default: "extraChannels", achiever: "questKinds" },
+};
+
+/** Whether the member already does what the advice would tell them to do. */
+function followsAdvice(
+  dimension: Dimension,
+  signals: Signals,
+  motivation: MotivationType | null,
+): boolean {
+  const advice = ADVICE[dimension];
+  const signal = (motivation && advice[motivation]) ?? advice.default;
+  const curve = CURVES[dimension].find((curve) => curve.signal === signal);
+  return curve !== undefined && signals[signal] >= curve.half;
+}
+
+/** The lowest dimension whose advice would be news, null when there is none. */
+function chooseFocus(
+  scores: Scores,
+  signals: Signals,
+  motivation: MotivationType | null,
+): Dimension | null {
+  const news = DIMENSIONS.filter(
+    (dimension) =>
+      scores[dimension] < HIGH_SCORE &&
+      !followsAdvice(dimension, signals, motivation),
+  );
+  return news.sort((a, b) => scores[a] - scores[b])[0] ?? null;
+}
 
 /** 0 at zero, 0.5 at `half`, approaching 1. */
 export function saturate(value: number, half: number): number {
@@ -182,7 +233,7 @@ export type InsightsReport =
       /** Null when the member's previous window cannot be compared fairly. */
       changes: Scores | null;
       strongest: Dimension;
-      /** What the suggestion is about; null when every dimension is high. */
+      /** What the suggestion is about; null when no advice would be news. */
       focus: Dimension | null;
       weekday: number | null;
       veryActive: boolean;
@@ -203,6 +254,7 @@ export function buildInsights(input: {
   quests: readonly CompletedQuest[];
   firstDay: string | null;
   today: string;
+  motivation: MotivationType | null;
 }): InsightsReport {
   const previousStart = insightsFrom(input.today);
   const start = addDays(previousStart, WINDOW_DAYS);
@@ -228,14 +280,13 @@ export function buildInsights(input: {
     input.firstDay < addDays(previousStart, 7);
 
   const ranked = [...DIMENSIONS].sort((a, b) => scores[b] - scores[a]);
-  const lowest = ranked[ranked.length - 1];
   return {
     status: "ready",
     signals,
     scores,
     changes: comparable ? difference(scores, scoreSignals(before)) : null,
     strongest: ranked[0],
-    focus: scores[lowest] >= HIGH_SCORE ? null : lowest,
+    focus: chooseFocus(scores, signals, input.motivation),
     weekday: busiestWeekday(rows),
     veryActive: signals.activeDays >= VERY_ACTIVE_DAYS,
   };

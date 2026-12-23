@@ -4,7 +4,7 @@ import {
   ButtonStyle,
   MessageFlags,
 } from "discord.js";
-import type { EmbedBuilder } from "discord.js";
+import type { APIEmbedField, EmbedBuilder } from "discord.js";
 import { MOTIVATION_TYPES } from "../domain/motivation.js";
 import type { MotivationType } from "../domain/motivation.js";
 import {
@@ -53,18 +53,33 @@ function row(...buttons: ButtonBuilder[]): ActionRowBuilder<ButtonBuilder> {
 }
 
 export function introView(lang: Lang, saved: MotivationType | null): QuizView {
-  const body = [tQuiz(lang, "intro_body")];
   const buttons = [button("start", tQuiz(lang, "start"), ButtonStyle.Primary)];
   if (saved) {
-    const type = tQuiz(lang, `type_${saved}`);
-    body.push(tQuiz(lang, "intro_current", { type }));
+    buttons[0].setLabel(tQuiz(lang, "retake"));
     buttons.push(button("delete", tQuiz(lang, "delete")));
+    return {
+      embeds: [
+        infoEmbed(
+          tQuiz(lang, "result_title", {
+            emoji: MOTIVATION_EMOJI[saved],
+            type: tQuiz(lang, `type_${saved}`),
+          }),
+          [tQuiz(lang, "intro_current"), tQuiz(lang, `about_${saved}`)].join(
+            "\n\n",
+          ),
+        )
+          .addFields(waysField(lang, saved))
+          .setFooter({ text: tQuiz(lang, "disclaimer") }),
+      ],
+      components: [row(...buttons)],
+    };
   }
   return {
     embeds: [
-      infoEmbed(tQuiz(lang, "intro_title"), body.join("\n\n")).setFooter({
-        text: tQuiz(lang, "disclaimer"),
-      }),
+      infoEmbed(
+        tQuiz(lang, "intro_title"),
+        tQuiz(lang, "intro_body"),
+      ).setFooter({ text: tQuiz(lang, "disclaimer") }),
     ],
     components: [row(...buttons)],
   };
@@ -117,6 +132,14 @@ function questionView(lang: Lang, answers: MotivationType[]): QuizView {
   };
 }
 
+function waysField(lang: Lang, type: MotivationType): APIEmbedField {
+  const value = tQuiz(lang, `ways_${type}`)
+    .split("\n")
+    .map((way, i) => `${i + 1}. ${way}`)
+    .join("\n");
+  return { name: tQuiz(lang, "ways_title"), value };
+}
+
 type ResultState = "saved" | "shared" | "not_saved";
 
 function resultView(
@@ -143,10 +166,6 @@ function resultView(
   );
   if (state === "shared") body.push(tQuiz(lang, "shared"));
 
-  const ways = tQuiz(lang, `ways_${primary}`)
-    .split("\n")
-    .map((way, i) => `${i + 1}. ${way}`)
-    .join("\n");
   const embed = brandEmbed(
     tQuiz(lang, "result_title", {
       emoji: MOTIVATION_EMOJI[primary],
@@ -154,16 +173,10 @@ function resultView(
     }),
     body.join("\n\n"),
   )
-    .addFields(
-      { name: tQuiz(lang, "ways_title"), value: ways },
-      {
-        name: tQuiz(lang, "changes_title"),
-        value: tQuiz(
-          lang,
-          state === "not_saved" ? "not_saved" : "changes_body",
-        ),
-      },
-    )
+    .addFields(waysField(lang, primary), {
+      name: tQuiz(lang, "changes_title"),
+      value: tQuiz(lang, state === "not_saved" ? "not_saved" : "changes_body"),
+    })
     .setFooter({ text: tQuiz(lang, "disclaimer") });
 
   const buttons = [button("start", tQuiz(lang, "retake"))];
