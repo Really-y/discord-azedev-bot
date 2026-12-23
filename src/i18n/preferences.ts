@@ -12,7 +12,7 @@ const az = {
     "**Açıqdır.** Cümə günləri 15-20 dəqiqəlik söhbət üçün sənə təsadüfi həmsöhbət seçilir. Cütlər kanalda elan olunur.",
   coffee_off:
     "**Bağlıdır.** Qoşulsan, cümə günləri 15-20 dəqiqəlik söhbət üçün sənə təsadüfi həmsöhbət seçiləcək. Cütlər kanalda elan olunur.",
-  celebrate_name: "🎉 Açıq təbriklər",
+  celebrate_name: "🎉 Kanalda təbrik",
   celebrate_on:
     "**Açıqdır.** Yeni rol qazananda və ya kömək etdiyinə görə nailiyyət qazananda kanalda qısa təbrik yazılır, həftənin yekununda da adın çəkilə bilər.",
   celebrate_off: "**Bağlıdır.** Uğurların haqqında kanalda heç nə yazılmır.",
@@ -20,9 +20,9 @@ const az = {
   insights_on: "**Razılıq vermisən.** İcmalı yalnız sən görürsən.",
   topics_name: "🙋 Kömək mövzuları",
   topics_on:
-    "{topics}\nBu mövzuda sual bir saat cavabsız qalsa, bot səni həmin kanalda çağıra bilər: gündə ən çoxu bir dəfə.",
+    "{topics}\nBu mövzulardan birində sual bir saat cavabsız qalsa, bot səni həmin kanalda çağıra bilər: gündə ən çoxu bir dəfə.",
   topics_off:
-    "Seçilməyib. Bildiyin mövzuları aşağıdan seçsən, orada cavabsız qalan sual olanda bot səni çağıracaq: gündə ən çoxu bir dəfə.",
+    "Seçilməyib. Bildiyin mövzuları aşağıdan seç: həmin mövzularda sual bir saat cavabsız qalsa, bot səni çağıra bilər, gündə ən çoxu bir dəfə.",
   topics_placeholder: "Hansı mövzularda kömək edə bilərsən?",
   dm_enable: "Xatırlatmanı aç",
   dm_disable: "Xatırlatmanı bağla",
@@ -60,7 +60,7 @@ const en: Record<keyof typeof az, string> = {
   topics_on:
     "{topics}\nWhen a question on one of these goes unanswered for an hour, the bot may mention you in that channel, once a day at most.",
   topics_off:
-    "None. Pick the topics you know below, and the bot will mention you when a question on them goes unanswered, once a day at most.",
+    "None. Pick the topics you know below, and the bot may mention you when a question on them goes unanswered for an hour, once a day at most.",
   topics_placeholder: "Which topics can you help with?",
   dm_enable: "Turn reminders on",
   dm_disable: "Turn reminders off",

@@ -24,7 +24,7 @@ const az = {
   refused_role_unavailable:
     "Bot bu rolu hazırda verə bilmir. Adminə xəbər ver, xalların yerindədir.",
   refused_too_poor:
-    "Bu alış üçün hələ {missing} AzC lazımdır. Tapşırıqlarla yığa bilərsən: `/quests`.",
+    "Bu alış üçün daha {missing} AzC lazımdır. Tapşırıqlarla yığa bilərsən: `/quests`.",
   refused_opted_out:
     "Fəaliyyətinin qeydini dayandırmısan, ona görə mağaza bağlıdır. Yenidən qoşulmaq üçün: `/mydata resume`.",
   refused_failed: "Rol verilə bilmədi, xalların tam geri qaytarıldı.",

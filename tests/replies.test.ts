@@ -51,7 +51,7 @@ describe("replies to what the bot posted for a member", () => {
     const wave = await write({ author: helper, content: "👋", repliedUser: BOT_USER, referenceId });
     expect(wave.replies).toHaveLength(1);
     expect(wave.replies[0]).toMatchObject({
-      content: `<@${newcomer.id}>, <@${helper.id}> təqdimatına cavab yazdı.`,
+      content: `<@${newcomer.id}>, <@${helper.id}> sənin təqdimatına cavab yazdı.`,
       allowedMentions: { users: [newcomer.id], repliedUser: false },
     });
     expect((await write({ repliedUser: BOT_USER, referenceId })).replies).toEqual([]);

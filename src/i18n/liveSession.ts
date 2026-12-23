@@ -11,10 +11,10 @@ const az = {
   date_label: "Tarix (GG.AA.İİİİ)",
   time_label: "Başlama saatı (Bakı vaxtı)",
   time_hint: "Məsələn, 20:00. Görüş bir saatlıq yaradılır.",
-  voice_label: "Səs kanalı",
+  voice_label: "Səsli kanal",
   voice_hint: "Görüş başqa yerdədirsə, boş saxla.",
   place_label: "Başqa yer",
-  place_hint: "Link və ya ünvan. Səs kanalı seçmisənsə, nəzərə alınmır.",
+  place_hint: "Link və ya ünvan. Səsli kanal seçmisənsə, nəzərə alınmır.",
 
   problem_title: "Görüş yaradılmadı",
   problem_date:
@@ -24,7 +24,7 @@ const az = {
   problem_past: "Bu vaxt artıq keçib. Gələcək bir vaxt seç.",
   problem_far:
     "Bu tarix çox uzaqdır. Ən çoxu {max} gün sonraya görüş yaratmaq olur.",
-  problem_place: "Görüşün yeri yoxdur. Səs kanalı seç və ya başqa yer yaz.",
+  problem_place: "Görüşün yeri yoxdur. Səsli kanal seç və ya başqa yer yaz.",
   problem_failed: "Discord görüşü qəbul etmədi. Bir az sonra yenidən cəhd et.",
   missing_server:
     "Botun serverdə bu icazəsi çatmır: {permissions}. Server Settings → Roles bölməsində botun roluna ver, sonra yenidən cəhd et.",

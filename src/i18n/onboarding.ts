@@ -10,7 +10,7 @@ const az = {
   doing_placeholder: "Məsələn: frontend yazıram, bir startapda işləyirəm",
   learning_label: "Nə öyrənmək istəyirsən? (məcburi deyil)",
   learning_placeholder: "Məsələn: sistem dizaynı, ilk müştərini necə tapmaq",
-  fun_label: "Maraqlı bir fakt (məcburi deyil)",
+  fun_label: "Özün haqqında maraqlı fakt (məcburi deyil)",
   fun_placeholder: "Məsələn: həftəsonları dağa çıxıram",
   intro_title: "👋 {name} ilə tanış olun",
   intro_doing: "Nə ilə məşğuldur",

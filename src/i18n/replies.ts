@@ -1,9 +1,9 @@
 import { createTranslator } from "./translate.js";
 
 const az = {
-  intro: "{user}, {replier} təqdimatına cavab yazdı.",
+  intro: "{user}, {replier} sənin təqdimatına cavab yazdı.",
   answer: "{user}, {replier} günün sualına yazdığın fikrə cavab verdi.",
-  question: "{user}, {replier} sualına cavab yazdı.",
+  question: "{user}, {replier} sənin sualına cavab yazdı.",
   message: "{user}, {replier} sənə yazdı.",
   welcome: "{user}, {replier} sənə yazdı.",
 };

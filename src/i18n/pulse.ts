@@ -8,9 +8,9 @@ const az = {
     "Cavab anonimdir, bir düymə bəs edir. Sorğu cümə axşamı saat 12:00-da bağlanır, o vaxta qədər fikrini dəyişə bilərsən.",
   ].join("\n\n"),
   privacy:
-    "Cavab adınla saxlanmır. Təkrar səsin qarşısını alan kodun açarı sorğu bağlananda silinir.",
+    "Cavab adınla saxlanmır. Təkrar səsi tanımağa kömək edən açar sorğu bağlananda silinir.",
   voted:
-    "Cavabın qeyd olundu: **{score}/5**. Cümə axşamı saat 12:00-a qədər dəyişə bilərsən. Nəticə bağlanandan sonra görünəcək.",
+    "Cavabın qeyd olundu: **{score}/5**. Cümə axşamı saat 12:00-a qədər dəyişə bilərsən. Nəticə sorğu bağlanandan sonra görünəcək.",
   closed_vote: "Bu sorğu artıq bağlanıb.",
   closed_title: "📊 Sorğu bağlandı",
   closed_body: "**{statement}**\n\nCavab verənlərə təşəkkürlər.",
@@ -23,7 +23,7 @@ const az = {
   compare_same:
     "Bu sual əvvəl veriləndə orta {average} idi, demək olar ki, dəyişməyib.",
 
-  name_belonging: "aidiyyət",
+  name_belonging: "mənsubluq hissi",
   name_competence: "bacarıq",
   name_autonomy: "seçim azadlığı",
   name_energy: "enerji",
@@ -48,7 +48,7 @@ const az = {
   follow_safety:
     "Söhbət üçün: hansı sualı yazıb sonra silmisən? İndi paylaşa bilərsən.",
   follow_usefulness:
-    "Söhbət üçün: bu ay burada öyrəndiyin bir şey nə oldu, ya da nəyi öyrənmək istərdin?",
+    "Söhbət üçün: bu ay burada nə öyrəndin, ya da nə öyrənmək istərdin?",
 };
 
 const en: Record<keyof typeof az, string> = {

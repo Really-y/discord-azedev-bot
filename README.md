@@ -15,7 +15,7 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 | **Seriya** | Ardıcıl aktiv həftələr. Həftədə bir gün yazmaq bəsdir, bir həftə buraxanda seriya itmir | Hər həftə |
 | **Birgə hədəf** | Adi həftədən bir az aşağı, yəni çatmaq mümkün olan hədəf; töhfə verən hər kəsə eyni mükafat | Bazar ertəsi 10:30 |
 | **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Çərşənbə axşamı 12:00 – cümə axşamı 12:00 |
-| **Coffee Roulette** | Yalnız özü qoşulanlar üçün: təsadüfi cütə şəxsi mövzu və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir. İştirakçı çatmasa, ən çoxu 4 həftədə bir dəfə qısa dəvət paylaşılır | Cümə 12:00 |
+| **Coffee Roulette** | Yalnız özü qoşulanlar üçün: təsadüfi cütə gizli mövzu (thread) və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir. İştirakçı çatmasa, ən çoxu 4 həftədə bir dəfə qısa dəvət paylaşılır | Cümə 12:00 |
 | **Həftənin yekunu** | Birlikdə görülən işlər, kömək edənlər və ən çox cavab alan sual | Bazar 20:00 |
 | **İcmanın vəziyyəti** | Admin üçün həftənin bir addımı (nə, niyə, necə), əvvəlki addımın nəticəsi, sonra ümumi rəqəmlər. Addım canlı görüşdürsə, “Canlı görüş yarat” düyməsi Discord tədbiri yaradır | Bazar ertəsi 09:00 və ya `/health` |
 
@@ -47,7 +47,7 @@ Bunlar diaqnoz və ya şəxsiyyət testi deyil: bot yalnız fəaliyyət sayları
 | `/health` | Bu həftənin addımı və icmanın vəziyyəti |
 | `/daily trigger` | Bugünkü sualı paylaşır və ya dəyişir (cavab yazan yoxdursa) |
 | `/shop add`, `/shop remove` | Rolu AzC ilə satışa çıxarmaq |
-| `/notify` | `@everyone` ilə elan (əvvəlcə önizləmə göstərilir) |
+| `/notify` | `@everyone` ilə elan (əvvəlcə ön baxış göstərilir) |
 
 ## Quraşdırma
 
@@ -73,7 +73,7 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
    npm start
    ```
    Prisma-nın yeni versiya təklifinə məhəl qoyma.
-4. Discord-da `/ayar setup` yaz. Sonra server ayarlarında botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter) yuxarı çək.
+4. Discord-da `/ayar setup` yaz. Sonra server tənzimləmələrində botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter) yuxarı çək.
 5. “Greeter” rolunu yeni üzvləri qarşılamaq istəyən 2-3 nəfərə ver.
 6. Bot daim işləməlidir. Server yenidən başlayanda və ya xəta olanda özü qalxsın deyə, `npm start` əvəzinə pm2 işlət:
 
@@ -107,17 +107,17 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 - Bot artıq aktiv olmayanlara özbaşına şəxsi mesaj yazmır. Xatırlatmanı üzv `/preferences` ilə özü açır.
 - Coffee Roulette-ə hər kəs özü qoşulur: “Qoşul” düyməsi və ya `/preferences`. Köhnə bot hamını özü seçdiyi üçün siyahı sıfırdan başlayır; cüt alınmasa, bot ilk cümə kanalda dəvət paylaşır.
 - Coffee Roulette `@everyone` işlətmir və xalı yalnız hər iki üzv görüşü təsdiqləyəndən sonra verir.
-- Mesaja görə XP gündə 150 ilə məhdudlaşır, yəni çox yazmaq üstünlük vermir.
+- Mesaj və səsli kanal XP-si birlikdə gündə 150 ilə məhdudlaşır, yəni çox yazmaq üstünlük vermir.
 - `/profile` və `/leaderboard` yalnız yazan üzvə görünür, istəsə “Kanalda paylaş” düyməsini basır. Kanalda yalnız yeni rol və kömək nailiyyətləri təbrik olunur.
 - `/daily` indi `/daily view` və `/daily trigger` əmrlərinə bölünüb.
 - “Active Member”, “Veteran” və “Elite” rollarını indi hər üzv qeyd (ping) edə bilir. Server ayarlarında bu üç rolda **Allow anyone to @mention this role** seçimini söndür. “Greeter” rolunda açıq qalsın.
-- “Canlı görüş yarat” düyməsi üçün botun roluna **Create Events** icazəsi ver. Görüş gizli səs kanalında olacaqsa, bot həmin kanalı görməli və ona qoşula bilməlidir (**View Channel**, **Connect**).
+- “Canlı görüş yarat” düyməsi üçün botun roluna **Create Events** icazəsi ver. Görüş gizli səsli kanalda olacaqsa, bot həmin kanalı görməli və ona qoşula bilməlidir (**View Channel**, **Connect**).
 - Yeni kanallar (`welcome`, `community`, `admin-report`) yalnız `/ayar setup` yazandan sonra yaranır.
 
 ## Məxfilik
 
 - Mesajların mətni saxlanmır, loga yazılmır və AI-yə göndərilmir. AI-yə ad və ID də getmir.
-- Kimin kimə yazdığı saxlanmır, yalnız günlük saylar saxlanır.
+- Kimin kimə yazdığı saxlanmır, yalnız gündəlik saylar saxlanır.
 - Cavab gözləyən mesajın mətni yox, yalnız linki və ümumi mövzusu (məsələn, “backend”) qeyd olunur: kimsə yazana qədər, ən çoxu 7 gün.
 - Fərdi icmalı yalnız üzvün özü görür. Adminə 5 nəfərdən kiçik qruplar göstərilmir.
 - Həftəlik sorğu bağlananda səsləri üzvlərlə əlaqələndirən açar silinir.

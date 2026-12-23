@@ -166,7 +166,7 @@ describe("weekly pulse", () => {
     expect(open.map((p) => p.dimension)).toEqual(["competence"]);
     expect(channel.sent.map((m: { embeds: { title?: string }[] }) => m.embeds[0].title)).toEqual([
       "📊 Həftənin sorğusu",
-      "📊 Nəticə: aidiyyət",
+      "📊 Nəticə: mənsubluq hissi",
       "📊 Həftənin sorğusu",
     ]);
   });

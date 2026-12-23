@@ -4,10 +4,10 @@ import type { Lang } from "./translate.js";
 const az = {
   announce_title: "☕ Bu həftənin qəhvə cütləri",
   announce_body:
-    "Cütlər 15-20 dəqiqə vaxt ayırıb tanış olur: yazışma, səsli söhbət və ya canlı görüş, hansı rahatdırsa.\n\nSən də istəyirsənsə, “Qoşul” düyməsini bas: gələn cümədən sən də cütlərə qatılırsan.",
+    "Cütlər 15-20 dəqiqə vaxt ayırıb tanış olur: yazışma, səsli söhbət və ya üz-üzə görüş, hansı rahatdırsa.\n\nSən də istəyirsənsə, “Qoşul” düyməsini bas: gələn cümədən sən də cütlərə qatılırsan.",
   invite_title: "☕ Hər cümə bir üzvlə tanışlıq",
   invite_body:
-    "Coffee Roulette hər cümə iştirakçılardan təsadüfi cütlər seçir. Hər cüt üçün ayrıca gizli mövzu (thread) açılır və söhbətə başlamaq üçün 3 sual verilir. 15-20 dəqiqə kifayətdir: yazışma, zəng və ya canlı görüş.\n\nYalnız özü qoşulanlar seçilir. Cütlər bu kanalda elan olunur, istədiyin vaxt çıxa bilərsən.",
+    "Coffee Roulette hər cümə iştirakçılardan təsadüfi cütlər seçir. Hər cüt üçün ayrıca gizli mövzu (thread) açılır və söhbətə başlamaq üçün 3 sual verilir. 15-20 dəqiqə kifayətdir: yazışma, zəng və ya üz-üzə görüş.\n\nYalnız özü qoşulanlar seçilir. Cütlər bu kanalda elan olunur, istədiyin vaxt çıxa bilərsən.",
   sitting_out:
     "{user}, bu həftə iştirakçıların sayı tək oldu, ona görə sənə həmsöhbət düşmədi. Gələn dəfə birinci növbə sənindir.",
   button_done: "Görüşdük",
@@ -47,7 +47,7 @@ const az = {
   nudge_both:
     "{users}, hələ görüşməmisinizsə, 15 dəqiqəlik söhbət də kifayətdir. Bu həftə alınmasa, eybi yoxdur: təsdiq {date} tarixinədək açıqdır.",
   nudge_one:
-    "{users}, həmsöhbətin görüşü təsdiqləyib. Görüşmüsünüzsə, sən də “Görüşdük” düyməsini bas. Təsdiq {date} tarixinədək açıqdır.",
+    "{users}, həmsöhbətin artıq görüşü təsdiqləyib. Görüşmüsünüzsə, sən də “Görüşdük” düyməsini bas. Təsdiq {date} tarixinədək açıqdır.",
 };
 
 const en: Record<keyof typeof az, string> = {

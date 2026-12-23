@@ -164,7 +164,7 @@ describe("asking for help", () => {
     const { messageId } = await db.memberPost.findFirstOrThrow({ where: { kind: "question", user: { discordId: author.id } } });
     const reply = fakeMessage({ author: fakeUser(id), channel, content: "Hansı versiyadır?", repliedUser: BOT_USER, referenceId: messageId });
     await processMessage(reply as never);
-    expect(reply.replies[0]).toMatchObject({ content: `<@${author.id}>, <@${id}> sualına cavab yazdı.` });
+    expect(reply.replies[0]).toMatchObject({ content: `<@${author.id}>, <@${id}> sənin sualına cavab yazdı.` });
     expect(await db.waitingMessage.count({ where: { user: { discordId: author.id } } })).toBe(0);
     expect(await db.dailyActivity.count({ where: { user: { discordId: id }, replies: 1 } })).toBe(1);
   });

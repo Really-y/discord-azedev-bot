@@ -23,7 +23,7 @@ const az = {
   done: "**Hədəf:** {text}",
   later: "**Sonraya qalsın:** {steps}",
   fine_title: "✅ Bu həftə düzəldiləsi bir şey yoxdur",
-  fine_body: "Görünən rəqəmlərin heç biri diqqət həddində deyil.",
+  fine_body: "Görünən rəqəmlərin heç biri indi xüsusi diqqət tələb etmir.",
   fine_strengths: "**Yaxşı gedir:**\n{list}\nBunları olduğu kimi davam etdir.",
   unknown_body:
     "Qiymət vermək üçün rəqəmlər hələ azdır. Bu vaxt hər icmada işə yarayan bir addım:",
@@ -44,7 +44,7 @@ const az = {
     "Son sorğunun sualı başqadır, ona görə müqayisə etmək olmur.",
   cause_unknown:
     "Səbəb başqa şey də ola bilər: bot addımın atılıb-atılmadığını bilmir.",
-  settled: "Göstərici indi diqqət həddində deyil.",
+  settled: "Bu göstərici indi xüsusi diqqət tələb etmir.",
 
   figures_title: "🩺 Rəqəmlər",
   period: "Dünən daxil olmaqla tam günlər.",
@@ -58,7 +58,7 @@ const az = {
 
   figure: "{label}: **{value}**",
   under_five: "5 nəfərdən az",
-  all_but_few: "hamısı (5 nəfərdən azı istisna)",
+  all_but_few: "hamısı, 5 nəfərdən azı istisna olmaqla",
   minutes: "{value} dəq",
   hours: "{value} saat",
   with_usual: "{value} (adətən {usual})",
@@ -81,7 +81,7 @@ const az = {
   place_welcome: "yeni üzvlər",
   place_community: "icma",
   place_daily: "günün sualı",
-  place_greeters: "`/ayar role` ilə seçdiyin qarşılayanlar",
+  place_greeters: "`/ayar role` ilə seçəcəyin “Qarşılayanlar”",
   place_time: "axşam saatları",
 
   label_weekly_drop: "Həftəlik aktiv üzv (7 gün)",
@@ -106,18 +106,18 @@ const az = {
   label_first_reply_time:
     "Yeni üzvün ilk cavabı gözlədiyi vaxt (median, 30 gün)",
   reason_first_reply_time:
-    "Cavab gec gələndə yeni üzv çox vaxt artıq serveri bağlamış olur.",
+    "Cavab gec gələndə yeni üzv çox vaxt artıq Discord-u bağlamış olur.",
   step_first_reply_time: "Qarşılayanlar arasında günü bölüşdür",
   how_first_reply_time:
     "{greeters} rolu olanlara şəxsən yaz və razılaş: biri gündüz, biri axşam baxsın.",
   alt_first_reply_time:
     "{greeters} rolu olanlara hazır cümlə göndər ki, cavab bir dəqiqə çəksin: “Xoş gəldin! Hazırda nə üzərində işləyirsən?”",
   done_first_reply_time:
-    "Gündüz və axşam üçün bir-bir adam var, hər ikisi razıdır.",
+    "Gündüz üçün bir, axşam üçün bir nəfər var, hər ikisi razıdır.",
 
   label_activation: "Qoşulandan sonra ilk mesajını yazanlar (30 gün)",
   reason_activation: "Nə yazacağını bilməyən adam susur.",
-  step_activation: "Yeni üzvlər üçün nümunə tanışlıq yaz",
+  step_activation: "Yeni üzvlər üçün nümunə təqdimat yaz",
   how_activation:
     "{welcome} kanalında özün haqqında bir cümlə yaz və mesajı bərkit (pin): “Mən …, indi … üzərində işləyirəm”.",
   alt_activation:
@@ -125,14 +125,14 @@ const az = {
   done_activation:
     "Nümunə bərkidilib və bu həftə qoşulanların hamısına salam verilib.",
 
-  label_retention: "Yazıb ikinci həftədə qayıdan yeni üzvlər",
+  label_retention: "İlk mesajını yazıb ikinci həftədə də gələn yeni üzvlər",
   reason_retention:
     "Adamı ikinci həftədə tanış ad və ya yarımçıq söhbət qaytarır.",
   step_retention: "Yeni üzvlərin əvvəlki söhbətinə qayıt",
   how_retention:
     "{welcome} kanalında 1-2 həftə əvvəl yazmış 3 nəfəri tap və mesajına cavab yaz: “O məsələ necə oldu?”",
   alt_retention:
-    "3 yeni üzvü eyni mövzu ilə məşğul olan köhnə üzvlə tanış et: ikisini də kanalda qeyd et və bir ortaq sual ver.",
+    "3 yeni üzvün hər birini eyni mövzu ilə məşğul olan köhnə bir üzvlə tanış et: ikisinin də adını kanalda @ ilə yaz və bir ortaq sual ver.",
   done_retention: "3 yeni üzvlə söhbət davam edir.",
 
   label_pulse_low: "Son sorğunun orta balı",
@@ -171,12 +171,13 @@ const az = {
     "İlk iki-üç cavab görünəndə qalanları daha rahat yazır.",
   step_daily_question: "Günün sualına ilk cavabı özün yaz",
   how_daily_question:
-    "5 gün {daily} kanalında günorta 12:00-a qədər bir cümləlik cavab yaz və gələn hər cavaba reaksiya ver.",
+    "5 gün {daily} kanalında sual çıxandan sonra iki saat ərzində bir cümləlik cavab yaz və gələn hər cavaba reaksiya ver.",
   alt_daily_question:
     "2 üzvlə razılaş: {daily} kanalında ilk cavabı növbə ilə onlar yazsın. Sual maraqsızdırsa və hələ cavab yoxdursa, `/daily trigger` ilə dəyiş.",
   done_daily_question: "5 gün dalbadal hər sualın ən azı 3 cavabı var.",
 
-  label_stickiness: "Həftəlik aktivlərin adi bir gündə gələn hissəsi",
+  label_stickiness:
+    "Həftə ərzində aktiv olanlardan adi bir gündə gələnlərin payı",
   reason_stickiness:
     "Üzvlər gəlir, amma növbəti dəfə nə vaxt qayıtmalı olduqlarını bilmirlər.",
   step_stickiness: "Həftənin bir gününə sabit mövzu təyin et",
@@ -193,7 +194,7 @@ const az = {
   how_helping:
     "Bu həftə həll olunan 3 sual tap və kömək edənə `/thanks` yaz. Səbəbini bir cümlə ilə de: “Deploy xətasını tapdı”.",
   alt_helping:
-    "Sualı həll olunan 3 nəfərə yada sal: kömək edən mesaja cavab olaraq `!təşəkkür` yazsın.",
+    "Sualı həll olunan 3 nəfərə xatırlat: kömək edən mesaja cavab olaraq `!təşəkkür` yazsın.",
   done_helping: "Ən azı 3 yeni təşəkkür var və səbəbi yazılıb.",
 };
 
@@ -215,7 +216,7 @@ const en: Record<keyof typeof az, string> = {
   done: "**Done when:** {text}",
   later: "**For later:** {steps}",
   fine_title: "✅ Nothing needs fixing this week",
-  fine_body: "None of the figures shown has crossed its attention threshold.",
+  fine_body: "None of the figures shown needs special attention now.",
   fine_strengths: "**Going well:**\n{list}\nKeep these as they are.",
   unknown_body:
     "There is not enough data to judge yet. Meanwhile, a step that helps in any community:",
@@ -300,7 +301,7 @@ const en: Record<keyof typeof az, string> = {
   label_first_reply_time:
     "A newcomer's wait for the first reply (median, 30 days)",
   reason_first_reply_time:
-    "When the reply comes late, the newcomer has often already closed the server.",
+    "When the reply comes late, the newcomer has often already closed Discord.",
   step_first_reply_time: "Split the day between greeters",
   how_first_reply_time:
     "Message the people with {greeters} and agree: one looks in during the day, one in the evening.",
@@ -365,7 +366,7 @@ const en: Record<keyof typeof az, string> = {
     "Once two or three answers are visible, others write more easily.",
   step_daily_question: "Write the first answer to the daily question yourself",
   how_daily_question:
-    "On 5 days, write a one-sentence answer in {daily} before 12:00 and react to each answer that comes in.",
+    "On 5 days, write a one-sentence answer in {daily} within two hours of the question and react to each answer that comes in.",
   alt_daily_question:
     "Agree with 2 members that they take turns writing the first answer in {daily}. If a question is dull and has no answers yet, replace it with `/daily trigger`.",
   done_daily_question:

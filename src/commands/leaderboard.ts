@@ -26,7 +26,7 @@ export const leaderboardCommand: SlashCommand = {
         .setDescription("Kateqoriya / Category")
         .addChoices(
           { name: "Xallar / Points", value: "points" },
-          { name: "Köməkçilər / Helpers", value: "helpers" },
+          { name: "Kömək edənlər / Helpers", value: "helpers" },
           { name: "Seriyalar / Streaks", value: "streak" },
         ),
     ) as SlashCommandBuilder,

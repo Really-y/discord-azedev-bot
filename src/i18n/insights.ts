@@ -4,7 +4,7 @@ const az = {
   consent_title: "🔍 Fəaliyyət icmalın",
   consent_body: [
     "Bu icmal son 28 gününü **öz** əvvəlki 28 gününlə müqayisə edir. Başqa üzvlərlə müqayisə yoxdur.",
-    "**Nəyə baxılır:** aktiv günlərinin, mesajlarının, cavablarının (reply), cavab yazdığın üzvlərin, aldığın təşəkkürlərin, səsli kanal dəqiqələrinin, yazdığın kanalların, günün sualına cavablarının və tamamladığın tapşırıqların sayına. Mesajlarının mətni və kimə cavab yazdığın saxlanmır.",
+    "**Nəyə baxılır:** yalnız saylara: aktiv günlər, mesajlar, cavablar (reply), cavab yazdığın üzvlər, aldığın təşəkkürlər, səsli kanalda dəqiqələr, yazdığın kanallar, günün sualına cavablar və tamamladığın tapşırıqlar. Mesajlarının mətni və kimə cavab yazdığın saxlanmır.",
     "**Kim görür:** yalnız sən.",
     "**Necə imtina etmək olar:** icmalın altındakı “Razılığı geri götür” düyməsi ilə, istədiyin vaxt.",
   ].join("\n\n"),
@@ -16,9 +16,9 @@ const az = {
   withdraw: "Razılığı geri götür",
   withdrawn_title: "Razılıq geri götürüldü",
   withdrawn_body:
-    "Bot artıq sənin üçün icmal hazırlamır. Gündəlik saylar tapşırıqlar və seriya üçün qalır. Fikrini dəyişsən, `/insights` yaz.",
+    "Bot artıq sənin üçün icmal hazırlamır. Gündəlik saylar silinmir: onlar tapşırıqlar və seriya üçün lazımdır. Fikrini dəyişsən, `/insights` yaz.",
 
-  report_title: "🔍 Son 28 günün",
+  report_title: "🔍 Son 28 günün icmalı",
   report_intro: "Yalnız sən görürsən. Hər göstərici 0-dan 100-ə qədərdir.",
   versus: "Oxlar öz əvvəlki 28 gününlə müqayisəni göstərir.",
   no_comparison:

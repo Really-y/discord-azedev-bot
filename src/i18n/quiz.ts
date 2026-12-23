@@ -55,11 +55,11 @@ const az = {
   about_helper:
     "Cavablarında ən çox kiminsə probleminə qoşulmaq var. Vaxtının kiməsə fayda verdiyini görmək istəyirsən, məqsədsiz söhbət isə səni az çəkir. Hər suala cavab vermək sənin borcun deyil: öz işin yarımçıq qalırsa, sualı başqasına saxla.",
   about_connector:
-    "Cavablarında mövzudan çox, orada kimin olması önə çıxır. Tanış adlar görəndə yazırsan, adamsız texniki kanal isə tez darıxdırır. Söhbət uzananda əsas sual itə bilər, bəzən onu yada salmaq lazım gəlir.",
+    "Cavablarında mövzudan çox, orada kimin olması ön plana çıxır. Tanış adlar görəndə yazırsan, adamsız texniki kanal isə tez darıxdırır. Söhbət uzananda əsas sual itə bilər, bəzən onu yada salmaq lazım gəlir.",
   about_achiever:
     "Cavablarında aydın hədəf və görünən irəliləyiş var. Nəyin bitdiyini görəndə davam edirsən, nəticəsi bilinməyən müzakirə isə vaxt itkisi kimi görünə bilər. Rəqəm yalnız işarədir: bəzən ən faydalı mesaj heç bir tapşırığa düşmür.",
   about_explorer:
-    "Cavablarında yeni mövzu və “bu necə işləyir?” sualı önə çıxır. Tanımadığın bir şey görəndə qoşulursan, təkrarlanan söhbətdə isə marağın azalır. Yeni mövzu çox olanda bəzisi yarımçıq qala bilər, ona görə tapdığını qısa yazmaq həm sənə, həm başqalarına lazım olur.",
+    "Cavablarında yeni mövzu və “bu necə işləyir?” sualı ön plana çıxır. Tanımadığın bir şey görəndə qoşulursan, təkrarlanan söhbətdə isə marağın azalır. Yeni mövzu çox olanda bəzisi yarımçıq qala bilər, ona görə tapdığını qısa yazmaq həm sənə, həm başqalarına lazım olur.",
 
   ways_helper: [
     "`/preferences` ilə bildiyin mövzuları seç: cavabsız qalan suallar sənə çatsın. Tam həlli bilməsən, ilk nəyi yoxlamalı olduğunu göstər.",
