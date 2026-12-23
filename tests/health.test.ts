@@ -477,6 +477,12 @@ describe("the report as text", () => {
     const [fine] = render("en", view(excellent));
     expect(fine.title).toBe("✅ Nothing needs fixing this week");
     expect(fine.description).toContain("• A newcomer's wait for the first reply (median, 30 days): **12 min**");
+    // Not while people are waiting, though.
+    const [busy] = render("en", view(excellent, [], { overlooked: [{ url: "u", isNewcomer: true }] }));
+    expect(busy.title).toBe("🧭 This week's step");
+    expect(busy.description).toContain("**Answer the messages that are waiting**");
+    // A few days with one good figure prove nothing.
+    expect(render("en", view({ ...excellent, historyDays: 6 }))[0].description).toContain("not enough data to judge yet");
     const [unknown] = render("en", view(build({ dataStart: ago(5) })));
     expect(unknown.title).toBe("🧭 This week's step");
     expect(unknown.description).toContain("not enough data to judge yet");

@@ -325,7 +325,15 @@ function strengthLines(lang: Lang, report: HealthReport): string[] {
 
 function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
   const { report } = view;
-  if (!canJudge(report)) {
+  if (view.overlooked.length > 0) {
+    return brandEmbed(
+      tHealth(lang, "step_title"),
+      [tHealth(lang, "waiting_step"), ...strengthLines(lang, report)].join(
+        "\n",
+      ),
+    );
+  }
+  if (!canJudge(report) || report.historyDays < MIN_HISTORY_DAYS) {
     // Nothing is measured, so nothing is remembered or followed up either.
     const { title, how } = stepLines(lang, view, "daily_question", 1);
     return brandEmbed(
