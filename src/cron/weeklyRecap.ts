@@ -1,4 +1,5 @@
 import type { Client, EmbedBuilder } from "discord.js";
+import { onceAWeek } from "./onceAWeek.js";
 import { scheduleJob } from "./schedule.js";
 import { progressBar } from "../domain/bars.js";
 import type { RankedScore } from "../domain/leaderboard.js";
@@ -10,12 +11,10 @@ import { getChannelIds, getLang } from "../services/settings.js";
 import { fetchSendable } from "../services/setup.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
-import { dayKey, isoWeek } from "../utils/time.js";
+import { dayKey } from "../utils/time.js";
 
 const MIN_ACTIVE_MEMBERS = 3;
 const MEDALS = ["🥇", "🥈", "🥉"];
-
-let postedWeek = "";
 
 function podium(
   entries: RankedScore[],
@@ -80,31 +79,31 @@ export function recapEmbed(recap: WeekRecap, lang: Lang): EmbedBuilder {
     .setFooter({ text: tLeaderboard(lang, "recap_footer") });
 }
 
-export async function postWeeklyRecap(client: Client): Promise<void> {
-  const today = dayKey();
-  const week = isoWeek(today);
-  if (postedWeek === week) return;
+export function runWeeklyRecap(client: Client): Promise<void> {
+  return onceAWeek("weeklyRecap", () => postWeeklyRecap(client));
+}
 
+async function postWeeklyRecap(client: Client): Promise<boolean> {
   const { leaderboard } = await getChannelIds();
-  if (!leaderboard) return;
+  if (!leaderboard) return false;
   const channel = await fetchSendable(client, leaderboard);
   if (!channel) {
     logger.warn("weeklyRecap: channel not found or not writable");
-    return;
+    return false;
   }
 
-  const recap = await getWeekRecap(today);
+  const recap = await getWeekRecap(dayKey());
   if (recap.active < MIN_ACTIVE_MEMBERS) {
     logger.info("weeklyRecap: too few active members, skipping");
-    return;
+    return false;
   }
   await channel.send({
     embeds: [recapEmbed(recap, await getLang())],
     allowedMentions: { parse: [] },
   });
-  postedWeek = week;
+  return true;
 }
 
 export function startWeeklyRecap(client: Client): void {
-  scheduleJob("weeklyRecap", "0 20 * * 0", () => postWeeklyRecap(client));
+  scheduleJob("weeklyRecap", "0 20-23 * * 0", () => runWeeklyRecap(client));
 }

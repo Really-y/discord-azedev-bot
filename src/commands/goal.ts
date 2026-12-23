@@ -3,7 +3,7 @@ import { tGoal } from "../i18n/goal.js";
 import { tProfile } from "../i18n/profile.js";
 import { getGoalStatus, goalEmbed } from "../services/communityGoal.js";
 import { isOptedOut } from "../services/progress.js";
-import { getLang } from "../services/settings.js";
+import { getChannelIds, getLang } from "../services/settings.js";
 import type { SlashCommand } from "../types/index.js";
 import { infoEmbed } from "../utils/embedBuilder.js";
 
@@ -20,9 +20,13 @@ export const goalCommand: SlashCommand = {
       isOptedOut(interaction.user.id),
     ]);
     if (!status) {
+      const { community } = await getChannelIds();
       await interaction.reply({
         embeds: [
-          infoEmbed(tGoal(lang, "none_title"), tGoal(lang, "none_body")),
+          infoEmbed(
+            tGoal(lang, "none_title"),
+            tGoal(lang, community ? "none_body" : "none_channel"),
+          ),
         ],
         flags: MessageFlags.Ephemeral,
       });

@@ -393,16 +393,17 @@ export async function setCoffeeOptOut(
   discordId: string,
   username: string,
   coffeeOptOut: boolean,
-): Promise<void> {
-  await db.user.upsert({
+): Promise<{ trackingOptOut: boolean }> {
+  return db.user.upsert({
     where: { discordId },
     // Not the username: this must also work for members who opted out of tracking.
     update: { coffeeOptOut },
     create: { discordId, username, coffeeOptOut },
+    select: { trackingOptOut: true },
   });
 }
 
-/** Reminds pairs in their own thread. Scheduled once, on the round's Sunday. */
+/** Reminds pairs in their own thread. Runs once, on the round's Sunday. */
 export async function nudgePairs(client: Client): Promise<void> {
   const lang = await getLang();
   const week = isoWeek(dayKey());

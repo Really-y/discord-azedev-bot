@@ -15,7 +15,8 @@ export const SETTING_KEYS = {
   communityChannelId: "COMMUNITY_CHANNEL_ID",
   adminReportChannelId: "ADMIN_REPORT_CHANNEL_ID",
   greeterRoleId: "GREETER_ROLE_ID",
-  language: "LANGUAGE",
+  // Not LANGUAGE, which Linux systems set themselves.
+  language: "BOT_LANGUAGE",
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];

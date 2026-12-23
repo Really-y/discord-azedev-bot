@@ -1,4 +1,5 @@
 import type { Client } from "discord.js";
+import { onceAWeek } from "./onceAWeek.js";
 import { scheduleJob } from "./schedule.js";
 import { healthEmbeds } from "../commands/health.js";
 import { loadCommunityHealth } from "../services/health.js";
@@ -6,18 +7,23 @@ import { getChannelIds, getLang } from "../services/settings.js";
 import { logger } from "../utils/logger.js";
 
 export function startHealthReport(client: Client): void {
-  scheduleJob("healthReport", "0 9 * * 1", () => postHealthReport(client));
+  scheduleJob("healthReport", "0 9-20 * * 1", () => runHealthReport(client));
 }
 
-export async function postHealthReport(client: Client): Promise<void> {
+export function runHealthReport(client: Client): Promise<void> {
+  return onceAWeek("healthReport", () => postHealthReport(client));
+}
+
+async function postHealthReport(client: Client): Promise<boolean> {
   const { adminReport } = await getChannelIds();
-  if (!adminReport) return;
+  if (!adminReport) return false;
   const channel = await client.channels.fetch(adminReport).catch(() => null);
   if (!channel?.isSendable()) {
     logger.warn("healthReport: admin report channel is not reachable");
-    return;
+    return false;
   }
   const health = await loadCommunityHealth();
-  if (!health) return;
+  if (!health) return true;
   await channel.send({ embeds: healthEmbeds(await getLang(), health) });
+  return true;
 }

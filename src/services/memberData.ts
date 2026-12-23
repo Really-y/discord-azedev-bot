@@ -120,11 +120,6 @@ export function deleteMemberData(discordId: string): Promise<boolean> {
         db.coffeePair.deleteMany({
           where: { OR: [{ user1Id: userId }, { user2Id: userId }] },
         }),
-        // Older versions wrote the giver's name into the receiver's ledger.
-        db.transaction.updateMany({
-          where: { description: `Thanked by ${user.username}` },
-          data: { description: "Thanks received" },
-        }),
         // The remaining tables cascade.
         db.user.delete({ where: { id: userId } }),
         tombstone,

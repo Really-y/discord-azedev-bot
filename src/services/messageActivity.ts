@@ -1,5 +1,5 @@
 import type { Message } from "discord.js";
-import { claimDailyAnswer } from "./dailyQuestion.js";
+import { answerAuthor, claimDailyAnswer } from "./dailyQuestion.js";
 import {
   newcomerForMessage,
   noteFirstMessage,
@@ -64,19 +64,29 @@ function addNew(set: Set<string>, value: string): number {
   return 1;
 }
 
-/** The human being replied to, or null. An intro the bot posted counts as its author. */
+/** The human being replied to, or null. */
 async function repliedHuman(message: Message): Promise<string | null> {
   if (!message.reference?.messageId) return null;
-  let author = message.mentions.repliedUser;
-  if (!author) {
-    const original = await message.fetchReference().catch(() => null);
-    author = original?.author ?? null;
-  }
+  const author =
+    message.mentions.repliedUser ??
+    (await message.fetchReference().catch(() => null))?.author;
   if (!author) return null;
   const targetId = author.bot
-    ? await newcomerForMessage(message.reference.messageId)
+    ? await writtenThroughBot(message, message.reference.messageId)
     : author.id;
   return targetId === message.author.id ? null : targetId;
+}
+
+/** Who wrote an introduction or a daily answer that the bot posted for them. */
+async function writtenThroughBot(
+  message: Message,
+  originalId: string,
+): Promise<string | null> {
+  const newcomer = await newcomerForMessage(originalId);
+  if (newcomer) return newcomer;
+  const original = await message.fetchReference().catch(() => null);
+  if (!original || original.author.id !== message.client.user.id) return null;
+  return answerAuthor(original.content);
 }
 
 export async function processMessage(

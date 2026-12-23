@@ -9,7 +9,7 @@ const WELCOMES_PER_MINUTE = 5;
 /** Ledger type of the zero-amount entry that marks a posted introduction. */
 const INTRO_ENTRY = "INTRO";
 
-/** Join times, so replies do not query the database for every message. */
+/** Since when members are here, so replies do not query the database for every message. */
 const joinTimes = new Map<string, number>();
 
 /** Members whose first message is already recorded. */
@@ -17,9 +17,19 @@ const spoken = new Set<string>();
 
 let recentWelcomes: number[] = [];
 
-function isNewcomer(joinedAt: Date | number | null | undefined): boolean {
-  if (joinedAt === null || joinedAt === undefined) return false;
-  return Date.now() - Number(joinedAt) <= NEWCOMER_DAYS * DAY_MS;
+function isNewcomer(since: number): boolean {
+  return Date.now() - since <= NEWCOMER_DAYS * DAY_MS;
+}
+
+/** When a member first appeared. Rejoining does not make them new again. */
+function memberSince(user: {
+  joinedAt: Date | null;
+  firstMessageAt: Date | null;
+}): number | null {
+  const times = [user.joinedAt, user.firstMessageAt].flatMap((time) =>
+    time ? [time.getTime()] : [],
+  );
+  return times.length > 0 ? Math.min(...times) : null;
 }
 
 /** Drops everything remembered about a member, for data deletion. */
@@ -49,7 +59,8 @@ export function recordJoin(input: {
       update: { username, joinedAt, leftAt: null },
       create: { discordId, username, joinedAt },
     });
-    joinTimes.set(discordId, joinedAt.getTime());
+    // Read again when needed: they may have been here before.
+    joinTimes.delete(discordId);
     return known === null;
   });
 }
@@ -122,16 +133,12 @@ export async function noteFirstMessage(input: {
       update: present,
       create: { discordId, username, ...present },
     });
-    if (joinedAt) joinTimes.set(discordId, joinedAt.getTime());
-
     const now = new Date();
     const claimed = await db.user.updateMany({
       where: { discordId, firstMessageAt: null },
       data: { firstMessageAt: now },
     });
-    // Active before the bot recorded join times, so this is not their first.
-    const alreadyActive = Boolean(before?.lastActive && !before.joinedAt);
-    if (claimed.count === 1 && isNewcomer(joinedAt) && !alreadyActive) {
+    if (claimed.count === 1 && joinedAt && isNewcomer(joinedAt.getTime())) {
       await db.newcomerWatch.upsert({
         where: { userId: user.id },
         update: {},
@@ -147,18 +154,18 @@ export async function noteFirstMessage(input: {
  * so the replier can be credited for welcoming them.
  */
 export async function noteReplyTo(targetId: string): Promise<boolean> {
-  let joinedAt = joinTimes.get(targetId);
-  if (joinedAt === undefined) {
+  let since = joinTimes.get(targetId);
+  if (since === undefined) {
     const user = await db.user.findUnique({
       where: { discordId: targetId },
-      select: { joinedAt: true },
+      select: { joinedAt: true, firstMessageAt: true },
     });
     // Unknown join times are not cached: they are filled in later.
     if (!user?.joinedAt) return false;
-    joinedAt = user.joinedAt.getTime();
-    joinTimes.set(targetId, joinedAt);
+    since = memberSince(user) as number;
+    joinTimes.set(targetId, since);
   }
-  if (!isNewcomer(joinedAt)) return false;
+  if (!isNewcomer(since)) return false;
   await markReplied({ user: { discordId: targetId } }, new Date());
   return true;
 }

@@ -59,8 +59,9 @@ async function view(_interaction: Command, lang: Lang): Promise<EmbedBuilder> {
   const unset = `*${tAdmin(lang, "not_set")}*`;
   const channels = CHANNEL_SPECS.map(({ type, key }) => {
     const id = settings[key];
-    const isSet = id && id !== TURNED_OFF;
-    return `${tAdmin(lang, `channel_${type}`)}: ${isSet ? `<#${id}>` : unset}`;
+    const label = tAdmin(lang, `channel_${type}`);
+    if (id === TURNED_OFF) return `${label}: *${tAdmin(lang, "turned_off")}*`;
+    return `${label}: ${id ? `<#${id}>` : unset}`;
   });
   const roles = ROLE_SETTINGS.map(({ type, key }) => {
     const id = settings[key];

@@ -38,6 +38,8 @@ const az = {
   joined_title: "Yenidən siyahıdasan",
   joined_body:
     "Cütlər cümə günləri seçilir. Həmin günə qədərki {days} gündə aktiv olmusansa, sən də daxil edilirsən.",
+  joined_untracked:
+    "Amma fəaliyyətinin qeydini dayandırmısan, ona görə bot səni cütlərə daxil edə bilmir. Qeydi `/mydata resume` ilə aça bilərsən.",
   nudge_both:
     "{users}, hələ görüşməmisinizsə, 15 dəqiqəlik söhbət də kifayətdir. Bu həftə alınmasa, eybi yoxdur: təsdiq {date} tarixinədək açıqdır.",
   nudge_one:
@@ -81,6 +83,8 @@ const en: Record<keyof typeof az, string> = {
   joined_title: "You are back in",
   joined_body:
     "Pairs are drawn on Fridays. If you were active in the {days} days before, you are included.",
+  joined_untracked:
+    "But you turned activity recording off, so the bot cannot include you in the pairs. `/mydata resume` turns it on again.",
   nudge_both:
     "{users}, if you have not met yet, a 15-minute chat is plenty. If this week does not work out, that is fine: you can confirm until {date}.",
   nudge_one:

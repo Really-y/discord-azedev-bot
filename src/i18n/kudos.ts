@@ -7,7 +7,6 @@ const az = {
   taught: "📚 Yeni bir şey öyrətdiyin üçün",
   inspired: "✨ İlham verdiyin üçün",
   teamwork: "🧩 Komanda işinə görə",
-  reward: "+{points} AzC · +{xp} XP",
   refused_title: "Təşəkkür göndərilmədi",
   no_target:
     "Kimə təşəkkür edirsən? `!təşəkkür @üzv` yaz və ya onun mesajına cavab olaraq `!təşəkkür` göndər.",
@@ -27,7 +26,6 @@ const en: Record<keyof typeof az, string> = {
   taught: "📚 For teaching something new",
   inspired: "✨ For being an inspiration",
   teamwork: "🧩 For great teamwork",
-  reward: "+{points} AzC · +{xp} XP",
   refused_title: "Thanks not sent",
   no_target:
     "Who are you thanking? Write `!thanks @member`, or send `!thanks` as a reply to their message.",

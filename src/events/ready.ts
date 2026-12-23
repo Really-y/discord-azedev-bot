@@ -9,7 +9,7 @@ import { syncMembership } from "../services/newcomers.js";
 import { getLang } from "../services/settings.js";
 import { ensureSetup } from "../services/setup.js";
 import { BOT_STATUS_TEXT } from "../utils/constants.js";
-import { isHomeGuild } from "../utils/homeGuild.js";
+import { isHomeGuild, tracksMembership } from "../utils/homeGuild.js";
 import { logger } from "../utils/logger.js";
 
 export const readyEvent = {
@@ -21,12 +21,12 @@ export const readyEvent = {
     await db.$connect();
     logger.info("Database connected");
 
-    await registerCommands(client);
-    logger.info("Commands registered");
+    // Known commands keep working even when this fails.
+    await catchUp("command registration", () => registerCommands(client));
 
     for (const guild of client.guilds.cache.values()) {
       if (!isHomeGuild(guild.id)) continue;
-      await autoSetupGuild(guild);
+      await catchUp("server setup", () => autoSetupGuild(guild));
       await catchUp("membership", () => refreshMembership(client, guild));
     }
 
@@ -45,20 +45,19 @@ export const readyEvent = {
   },
 };
 
-/** Work missed while offline. A failure here must not stop the bot. */
+/** One failed step, such as an unreachable API, must not stop the others. */
 async function catchUp(name: string, run: () => Promise<void>): Promise<void> {
   try {
     await run();
   } catch (error) {
-    logger.error(`Startup catch-up failed: ${name}`, {
+    logger.error(`Startup step failed: ${name}`, {
       error: error instanceof Error ? error.message : String(error),
     });
   }
 }
 
 async function refreshMembership(client: Client, guild: Guild): Promise<void> {
-  // Without a configured home server, "not in this one" does not mean "left".
-  if (!process.env.DISCORD_GUILD_ID && client.guilds.cache.size > 1) return;
+  if (!tracksMembership(guild.id, client.guilds.cache.size)) return;
   await syncMembership(await guild.members.fetch());
 }
 

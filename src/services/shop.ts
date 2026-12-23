@@ -135,7 +135,9 @@ export function purchase(input: {
     ]);
     if (!entry) return "not_found";
     if (!user) return "too_poor";
-    const blocker = purchaseBlocker(guild, member, user, entry);
+    // The cached roles lack one bought a moment ago until Discord reports it.
+    const current = entry.kind === "role" ? await member.fetch(true) : member;
+    const blocker = purchaseBlocker(guild, current, user, entry);
     if (blocker) return blocker;
 
     const label = entry.kind === "freeze" ? entry.key : entry.name;

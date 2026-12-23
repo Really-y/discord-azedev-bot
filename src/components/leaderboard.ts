@@ -17,7 +17,6 @@ import type {
 import { tLeaderboard } from "../i18n/leaderboard.js";
 import type { Lang } from "../i18n/translate.js";
 import { getBoard } from "../services/leaderboard.js";
-import { isOptedOut } from "../services/progress.js";
 import { getLang } from "../services/settings.js";
 import type { ComponentHandler } from "../types/index.js";
 import { LEADERBOARD_PAGE_SIZE } from "../utils/constants.js";
@@ -96,10 +95,7 @@ function pageButtons(
 }
 
 export async function renderLeaderboard(view: LeaderboardView, lang: Lang) {
-  const [board, viewerHidden] = await Promise.all([
-    getBoard(view.period, view.category),
-    isOptedOut(view.viewerId),
-  ]);
+  const board = await getBoard(view.period, view.category);
   const pages = Math.max(1, Math.ceil(board.length / LEADERBOARD_PAGE_SIZE));
   const page = Math.min(Math.max(0, view.page), pages - 1);
   const start = page * LEADERBOARD_PAGE_SIZE;
@@ -114,8 +110,9 @@ export async function renderLeaderboard(view: LeaderboardView, lang: Lang) {
     const fresh = view.period === "week" && view.category !== "streak";
     lines.push(tLeaderboard(lang, fresh ? "empty_week" : "empty_all"));
   }
-  // The message is public, so it does not reveal that the viewer opted out.
-  if (!viewerHidden) lines.push("", viewerLine(board, view, lang));
+  // The message is public. Someone who opted out reads the same as someone
+  // without a score, so it does not reveal their choice.
+  lines.push("", viewerLine(board, view, lang));
 
   const footer = [
     ...note(view, lang),

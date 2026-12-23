@@ -1,5 +1,5 @@
 import { db } from "./database.js";
-import { isOptedOut, track } from "./progress.js";
+import { track } from "./progress.js";
 import type { ProgressEvent } from "./progress.js";
 import {
   checkLimits,
@@ -20,8 +20,6 @@ export type ThanksResult =
   | { status: "refused"; reason: ThanksRefusal }
   | {
       status: "ok";
-      /** False when the receiver asked the bot not to record anything. */
-      rewarded: boolean;
       giverEvents: ProgressEvent[];
       receiverEvents: ProgressEvent[];
     };
@@ -86,7 +84,6 @@ export async function giveThanks(input: ThanksInput): Promise<ThanksResult> {
       metrics: { thanksGiven: 1 },
       xp: XP_VALUES.thanksGiven,
     });
-    const rewarded = !(await isOptedOut(receiver.id));
     const receiverEvents = await track({
       discordId: receiver.id,
       username: receiver.username,
@@ -94,6 +91,6 @@ export async function giveThanks(input: ThanksInput): Promise<ThanksResult> {
       xp: XP_VALUES.thanksReceived,
       points: { amount: THANKS_POINTS, reason: description },
     });
-    return { status: "ok", rewarded, giverEvents, receiverEvents };
+    return { status: "ok", giverEvents, receiverEvents };
   });
 }

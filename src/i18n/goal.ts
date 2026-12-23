@@ -26,6 +26,8 @@ const az = {
   none_title: "Bu həftə birgə hədəf yoxdur",
   none_body:
     "Yeni hədəf həftənin əvvəlində açılır. O vaxta qədər bugünkü tapşırıqlarına baxa bilərsən: `/quests`.",
+  none_channel:
+    "Birgə hədəflər bu serverdə hələ açılmayıb. Bugünkü tapşırıqlarına baxa bilərsən: `/quests`.",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -53,6 +55,8 @@ const en: Record<keyof typeof az, string> = {
   none_title: "No shared goal this week",
   none_body:
     "A new goal opens at the start of the week. Until then, see today's quests: `/quests`.",
+  none_channel:
+    "Shared goals are not set up on this server yet. You can see today's quests: `/quests`.",
 };
 
 export const tGoal = createTranslator({ az, en });

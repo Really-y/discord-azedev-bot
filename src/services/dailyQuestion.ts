@@ -192,6 +192,19 @@ export function postDailyQuestion(
   );
 }
 
+/**
+ * The previous version stored no message ID, and its dates depended on the
+ * host's timezone. This matters only on the day of the update.
+ */
+async function postedByOldVersion(day: string): Promise<boolean> {
+  const latest = await db.dailyQuestion.findFirst({
+    where: { messageId: null },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  return latest !== null && dayKey(latest.createdAt) === day;
+}
+
 async function postLocked(
   client: Client,
   replace: boolean,
@@ -202,7 +215,9 @@ async function postLocked(
     where: { date },
     include: { _count: { select: { participations: true } } },
   });
-  if (existing?.messageId && !replace) return { status: "already_posted" };
+  if (!replace && (existing?.messageId || (await postedByOldVersion(day)))) {
+    return { status: "already_posted" };
+  }
   if (existing && existing._count.participations > 0) {
     return { status: "has_answers" };
   }
@@ -328,6 +343,14 @@ export async function postAnswer(
     }
   }
   return null;
+}
+
+/**
+ * Whose answer a message from `postAnswer` holds. Its content is one mention
+ * and nothing else, unlike every other message of the bot.
+ */
+export function answerAuthor(content: string): string | null {
+  return /^<@(\d+)>$/.exec(content)?.[1] ?? null;
 }
 
 /**

@@ -26,19 +26,18 @@ const az = {
     "Bot sənin haqqında qeyd aparmır, ona görə təqdimatı onun vasitəsilə paylaşmaq olmur. Özün haqqında birbaşa kanalda yaza bilərsən.",
   intro_failed:
     "Bot bu kanala yaza bilmədi. Bir az sonra yenidən cəhd et və ya birbaşa kanalda yaz.",
-  about_title: "Üç rahat başlanğıc",
+  about_title: "Rahat başlanğıc",
   about_daily_name: "💬 Günün sualı",
-  about_daily: "Hər gün bir sual. Bir cümləlik cavab da kifayətdir.{where}",
+  about_daily: "Hər gün bir sual. Bir cümləlik cavab da kifayətdir. Kanal: <#{channel}>.",
   about_quests_name: "🎯 Gündəlik tapşırıqlar",
   about_quests:
     "Hər gün üç kiçik tapşırıq, məsələn, kiməsə cavab yazmaq. Baxmaq üçün: `/quests`",
   about_coffee_name: "☕ Coffee Roulette",
   about_coffee:
-    "Həftədə bir dəfə təsadüfi seçilmiş bir üzvlə qısa söhbət.{where} İstəmirsənsə, `/preferences` ilə çıxa bilərsən.",
+    "Həftədə bir dəfə təsadüfi seçilmiş bir üzvlə qısa söhbət. Kanal: <#{channel}>. İstəmirsənsə, `/preferences` ilə çıxa bilərsən.",
   about_dm_name: "✉️ Xatırlatma istəyirsən?",
   about_dm:
     "Sən açmasan, bot sənə şəxsi mesaj yazmır. Xatırlatmanı `/preferences` ilə aça bilərsən.",
-  where: " Kanal: <#{channel}>.",
   alert:
     "<@&{role}>, yeni üzvümüz ilk mesajını yazıb. Kim salam verib söhbəti davam etdirmək istəyir?",
 };
@@ -69,19 +68,18 @@ const en: Record<keyof typeof az, string> = {
     "The bot records nothing about you, so it can't post an introduction for you. You can write about yourself in the channel directly.",
   intro_failed:
     "The bot couldn't write in this channel. Try again in a moment, or write in the channel directly.",
-  about_title: "Three easy ways to start",
+  about_title: "Easy ways to start",
   about_daily_name: "💬 Daily question",
-  about_daily: "One question a day. A one-sentence answer is plenty.{where}",
+  about_daily: "One question a day. A one-sentence answer is plenty. Find it in <#{channel}>.",
   about_quests_name: "🎯 Daily quests",
   about_quests:
     "Three small quests a day, such as replying to someone. See yours: `/quests`",
   about_coffee_name: "☕ Coffee Roulette",
   about_coffee:
-    "Once a week, a short chat with a randomly chosen member.{where} Not for you? Leave it with `/preferences`.",
+    "Once a week, a short chat with a randomly chosen member. Find it in <#{channel}>. Not for you? Leave it with `/preferences`.",
   about_dm_name: "✉️ Want reminders?",
   about_dm:
     "The bot never messages you privately unless you turn it on. You can turn reminders on with `/preferences`.",
-  where: " Find it in <#{channel}>.",
   alert:
     "<@&{role}>, a new member has posted their first message. Who'd like to say hi and keep the conversation going?",
 };

@@ -207,3 +207,27 @@ CREATE UNIQUE INDEX "PulseResponse_pulseId_voterKey_key" ON "PulseResponse"("pul
 
 -- CreateIndex
 CREATE INDEX "Purchase_userId_createdAt_idx" ON "Purchase"("userId", "createdAt");
+
+-- Data from the previous version
+
+-- A pair without a thread ID counts as not announced yet, so this week's pairs
+-- would be announced and paid a second time.
+UPDATE "CoffeePair" SET "threadId" = 'legacy';
+
+-- Known members have written before; their next message is not their first.
+UPDATE "User" SET "firstMessageAt" = "createdAt" WHERE "lastActive" IS NOT NULL;
+
+-- Earlier entries named the person who gave thanks.
+UPDATE "Transaction" SET "description" = 'Thanks received' WHERE "description" LIKE 'Thanked by %';
+
+-- Reached before achievements existed. Without this every existing member's
+-- next message would announce them publicly.
+INSERT INTO "UserAchievement" ("id", "userId", "key")
+SELECT lower(hex(randomblob(16))), "User"."id", "earned"."key"
+FROM "User"
+JOIN (
+    SELECT 'first_words' AS "key", 1 AS "level"
+    UNION ALL SELECT 'level_5', 5
+    UNION ALL SELECT 'level_10', 10
+) AS "earned" ON "User"."level" >= "earned"."level"
+WHERE "User"."lastActive" IS NOT NULL;

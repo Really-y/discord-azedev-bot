@@ -202,19 +202,3 @@ describe("/mydata", () => {
     expect(again.interaction.text()).toContain("onsuz da");
   });
 });
-
-describe("ledger entries from older versions", () => {
-  it("removes a deleted member's name from other members' history", async () => {
-    const receiver = await db.user.create({
-      data: {
-        discordId: "legacy-receiver",
-        username: "receiver",
-        transactions: { create: { amount: 10, type: "EARN", description: "Thanked by legacy-giver" } },
-      },
-    });
-    await db.user.create({ data: { discordId: "legacy-giver-id", username: "legacy-giver" } });
-    await deleteMemberData("legacy-giver-id");
-    const row = await db.transaction.findFirstOrThrow({ where: { userId: receiver.id } });
-    expect(row).toMatchObject({ amount: 10, description: "Thanks received" });
-  });
-});

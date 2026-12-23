@@ -130,7 +130,12 @@ describe("/thanks", () => {
     await db.user.create({ data: { discordId: target.id, username: "", trackingOptOut: true } });
     const interaction = await slash(giver, target);
     expect(interaction.last().ephemeral).toBe(false);
-    expect(interaction.last().embeds[0].description).not.toContain("AzC");
+    // It reads exactly like thanks for anyone else.
+    const other = fakeUser();
+    const usual = await slash(giver, other);
+    expect(interaction.last().embeds[0].description.replaceAll(target.id, "ID")).toBe(
+      usual.last().embeds[0].description.replaceAll(other.id, "ID"),
+    );
     expect(await user(target.id)).toMatchObject({ username: "", xp: 0, azcPoints: 0 });
     expect((await slash(giver, target)).last().ephemeral).toBe(true);
   });

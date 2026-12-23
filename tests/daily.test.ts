@@ -144,6 +144,18 @@ describe("posting", () => {
     expect((await posted()).question.date).toEqual(dayKeyToDate("2026-07-09"));
   });
 
+  it("does not ask twice on the day the old version is replaced", async () => {
+    const env = setup();
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, env.channel.id);
+    // The old bot's day depended on the host, so its date can be the day before.
+    await db.dailyQuestion.create({
+      data: { question: "köhnə", date: new Date("2026-07-07T20:00:00Z"), createdBy: "AI", createdAt: new Date("2026-07-08T06:00:00Z") },
+    });
+    expect((await postDailyQuestion(env.client)).status).toBe("already_posted");
+    vi.setSystemTime(new Date("2026-07-09T07:00:00Z"));
+    expect((await postDailyQuestion(env.client)).status).toBe("posted");
+  });
+
   it("can be retried after a missing channel or a failed send", async () => {
     const env = setup();
     expect((await postDailyQuestion(env.client)).status).toBe("no_channel");
@@ -365,6 +377,7 @@ describe("ping role button", () => {
     await setSetting(SETTING_KEYS.pingRoleId, "555");
     const first = fakeInteraction({ customId: "daily:ping" });
     await dailyComponents.execute(first as never, ["ping"]);
+    await first.member.fetch();
     expect(first.member.roles.cache.has("555")).toBe(true);
     const second = fakeInteraction({ customId: "daily_ping_toggle", member: first.member });
     await legacyDailyPing.execute(second as never, []);

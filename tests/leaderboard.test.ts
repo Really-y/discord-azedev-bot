@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leaderboardCommand } from "../src/commands/leaderboard.js";
 import { leaderboardComponents } from "../src/components/leaderboard.js";
-import { postWeeklyRecap } from "../src/cron/weeklyRecap.js";
+import { runWeeklyRecap } from "../src/cron/weeklyRecap.js";
 import {
   mostImproved,
   rankScores,
@@ -151,7 +151,9 @@ describe("/leaderboard", () => {
 
   it("does not reveal publicly that the viewer opted out", async () => {
     await member("private", { user: { trackingOptOut: true } });
-    expect((await run(command("private"))).embeds[0].description).not.toContain("private");
+    const line = async (id: string) =>
+      (await run(command(id))).embeds[0].description.replaceAll(id, "ID");
+    expect(await line("private")).toBe(await line("stranger"));
   });
 });
 
@@ -166,7 +168,7 @@ describe("weekly recap", () => {
 
     await member("a", { activity: { messages: 1, pointsEarned: 30, thanksGiven: 2 } });
     await member("b", { activity: { messages: 1, pointsEarned: 20 } });
-    await postWeeklyRecap(client);
+    await runWeeklyRecap(client);
     expect(channel.sent).toHaveLength(0);
 
     await member("c", { activity: { messages: 1, pointsEarned: 10, thanksReceived: 2 } });
@@ -186,8 +188,8 @@ describe("weekly recap", () => {
     expect(await getWeekRecap("2026-07-12")).toMatchObject({
       active: 5, improved: "up", newcomers: 1, thanks: 2, answers: 3, goal: null,
     });
-    await postWeeklyRecap(client);
-    await postWeeklyRecap(client);
+    await runWeeklyRecap(client);
+    await runWeeklyRecap(client);
     expect(channel.sent).toHaveLength(1);
     expect(channel.sent[0].allowedMentions).toEqual({ parse: [] });
     expect(channel.sent[0].content).toBeUndefined();

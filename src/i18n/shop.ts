@@ -6,7 +6,7 @@ const az = {
   freeze: "🧊 Seriya qoruyucusu",
   freeze_name: "Seriya qoruyucusu",
   freeze_body:
-    "Bir gün yaza bilməsən, seriyanı saxlayır. Səndə: {freezes}/{max}. Seriyanın hər {days} günündə biri pulsuz verilir.",
+    "Bir gün yaza bilməsən, seriyanı saxlayır. Səndə: {freezes}/{max}. Seriyanın hər {days} günündə biri pulsuz verilir, ən çoxu {max} ədəd saxlanır.",
   line: "**{name}** · {price} AzC",
   role_body: "{role} rolu",
   blocked_already_owned: "Səndə artıq var",
@@ -51,7 +51,7 @@ const en: Record<keyof typeof az, string> = {
   freeze: "🧊 Streak freeze",
   freeze_name: "Streak freeze",
   freeze_body:
-    "Protects your streak on a day you can't write. You have {freezes}/{max}. Every {days} days of streak give you one for free.",
+    "Protects your streak on a day you can't write. You have {freezes}/{max}. Every {days} days of streak give you one for free, up to {max} in stock.",
   line: "**{name}** · {price} AzC",
   role_body: "The {role} role",
   blocked_already_owned: "You already have it",

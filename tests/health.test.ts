@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { healthCommand, healthEmbeds } from "../src/commands/health.js";
-import { postHealthReport } from "../src/cron/healthReport.js";
+import { runHealthReport } from "../src/cron/healthReport.js";
 import { buildHealth, heatStrip, lifecycleStage, recommend } from "../src/domain/health.js";
 import type { ActiveDay, HealthInput, HealthMember, HealthReport } from "../src/domain/health.js";
 import { emptyCounts } from "../src/domain/metrics.js";
@@ -278,13 +278,16 @@ describe("/health", () => {
     const channel = fakeChannel();
     const client = { channels: { fetch: async () => channel } } as never;
     for (const id of ids(6, "r")) await seed(id, [1]);
-    await postHealthReport(client);
+    await runHealthReport(client);
     expect(channel.sent).toHaveLength(0);
     await setSetting(SETTING_KEYS.adminReportChannelId, channel.id);
-    await postHealthReport(client);
+    await runHealthReport(client);
     expect(channel.sent).toHaveLength(1);
+    // Not again this week, and not next week without anyone to report on.
+    await runHealthReport(client);
+    vi.setSystemTime(Date.now() + 7 * 86_400_000);
     await db.user.deleteMany();
-    await postHealthReport(client);
+    await runHealthReport(client);
     expect(channel.sent).toHaveLength(1);
   });
 });

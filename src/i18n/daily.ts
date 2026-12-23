@@ -36,6 +36,7 @@ const az = {
   none_title: "Hələ sual yoxdur",
   none_body:
     "Bugünkü sual hələ paylaşılmayıb. Yeni sual hər gün saat 10:00-da gəlir.",
+  none_channel: "Günün sualı bu serverdə hələ açılmayıb.",
   no_permission_title: "İcazə yoxdur",
   no_permission_body: "Günün sualını yalnız adminlər dəyişə bilər.",
   trigger_posted_title: "Sual paylaşıldı",
@@ -97,6 +98,7 @@ const en: Record<keyof typeof az, string> = {
   none_title: "No question yet",
   none_body:
     "Today's question has not been posted yet. A new one arrives every day at 10:00.",
+  none_channel: "The daily question is not set up on this server yet.",
   no_permission_title: "No permission",
   no_permission_body: "Only admins can change the question of the day.",
   trigger_posted_title: "Question posted",

@@ -4,7 +4,7 @@ import { getTodayQuests, rerollQuest, track } from "../src/services/progress.js"
 import { processMessage, processReaction } from "../src/services/messageActivity.js";
 import { deductPoints } from "../src/services/points.js";
 import { DAILY_PASSIVE_XP_CAP } from "../src/utils/constants.js";
-import { fakeMessage, fakeUser } from "./helpers/discord.js";
+import { BOT_USER, fakeId, fakeMessage, fakeUser } from "./helpers/discord.js";
 
 let counter = 0;
 const newId = () => `p${++counter}`;
@@ -153,6 +153,21 @@ describe("messages", () => {
     }
     const day = await db.dailyActivity.findFirstOrThrow({ where: { user: { discordId: author.id } } });
     expect(day).toMatchObject({ messages: 4, replies: 2, peopleReached: 1 });
+  });
+
+  it("credits replies to an answer the bot posted for someone", async () => {
+    const author = fakeUser(fakeId(), "replier");
+    const reply = (repliedUser: ReturnType<typeof fakeUser>, referenceContent: string) => {
+      advance(60_000);
+      const content = `Maraqlı cavabdır ${newId()}`;
+      return processMessage(fakeMessage({ author, content, repliedUser, referenceContent }) as never);
+    };
+    await reply(BOT_USER, `<@${fakeId()}>`);
+    await reply(BOT_USER, `Xoş gəldin, <@${fakeId()}>`);
+    await reply(BOT_USER, `<@${author.id}>`);
+    await reply(fakeUser(newId(), "other-bot", true), `<@${fakeId()}>`);
+    const day = await db.dailyActivity.findFirstOrThrow({ where: { user: { discordId: author.id } } });
+    expect(day).toMatchObject({ messages: 4, replies: 1, peopleReached: 1 });
   });
 
   it("counts one reaction per message and none on own messages", async () => {

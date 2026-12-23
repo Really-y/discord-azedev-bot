@@ -97,13 +97,14 @@ describe("buying", () => {
   it("grants a role, and refuses a second one", async () => {
     await addVip();
     const key = await vipKey();
-    const id = confirmId(await press(`shop:buy:${key}`));
-    // A member's cached roles only update after Discord's event arrives.
-    member.roles.add.mockImplementation(async () => undefined);
-    await Promise.all([press(id), press(id)]);
+    // Two open confirmations, each pressed twice.
+    const ids = [
+      confirmId(await press(`shop:buy:${key}`)),
+      confirmId(await press(`shop:buy:${key}`)),
+    ];
+    await Promise.all([...ids, ...ids].map((id) => press(id)));
     expect(member.roles.add).toHaveBeenCalledTimes(1);
     expect(await user()).toMatchObject({ azcPoints: 150 });
-    member.roles.cache.add(VIP.id);
     expect(JSON.stringify(await press(`shop:buy:${key}`))).toContain("artıq var");
   });
 

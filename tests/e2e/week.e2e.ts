@@ -119,10 +119,10 @@ it("sells a role once and gives it to the buyer", async () => {
 
 it("Sunday and Monday: posts the recap, the private report and a new goal", async () => {
   const board = harness.channel("leaderboard").id;
-  await harness.run(at(6, "20:01"), "cron/weeklyRecap.js", "postWeeklyRecap");
-  await harness.run(at(6, "20:01"), "cron/weeklyRecap.js", "postWeeklyRecap");
+  await harness.run(at(6, "20:01"), "cron/weeklyRecap.js", "runWeeklyRecap");
+  await harness.run(at(6, "20:01"), "cron/weeklyRecap.js", "runWeeklyRecap");
   expect(harness.posts(board)).toHaveLength(1);
-  await harness.run(at(7, "09:01"), "cron/healthReport.js", "postHealthReport");
+  await harness.run(at(7, "09:01"), "cron/healthReport.js", "runHealthReport");
   const report = harness.posts(harness.channel("admin-report").id);
   expect(report).toHaveLength(1);
   for (const id of MEMBERS) expect(text(report)).not.toContain(id);

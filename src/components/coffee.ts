@@ -173,7 +173,7 @@ async function setParticipation(
   joining: boolean,
 ): Promise<void> {
   const { id, username } = interaction.user;
-  await setCoffeeOptOut(id, username, !joining);
+  const { trackingOptOut } = await setCoffeeOptOut(id, username, !joining);
   const lang = await getLang();
   const state = joining ? "joined" : "left";
   const join = new ButtonBuilder()
@@ -184,7 +184,11 @@ async function setParticipation(
     embeds: [
       infoEmbed(
         tCoffee(lang, `${state}_title`),
-        tCoffee(lang, `${state}_body`, { days: ROULETTE_ACTIVE_WINDOW_DAYS }),
+        joining && trackingOptOut
+          ? tCoffee(lang, "joined_untracked")
+          : tCoffee(lang, `${state}_body`, {
+              days: ROULETTE_ACTIVE_WINDOW_DAYS,
+            }),
       ),
     ],
     components: joining

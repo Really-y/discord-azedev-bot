@@ -73,30 +73,31 @@ function introModal(lang: Lang): ModalBuilder {
 
 async function aboutEmbed(lang: Lang): Promise<EmbedBuilder> {
   const channels = await getChannelIds();
-  const where = (channel: string) =>
-    channel ? tOnboarding(lang, "where", { channel }) : "";
-  return infoEmbed(tOnboarding(lang, "about_title")).addFields(
-    {
+  const embed = infoEmbed(tOnboarding(lang, "about_title"));
+  if (channels.dailyQuestion) {
+    embed.addFields({
       name: tOnboarding(lang, "about_daily_name"),
       value: tOnboarding(lang, "about_daily", {
-        where: where(channels.dailyQuestion),
+        channel: channels.dailyQuestion,
       }),
-    },
-    {
-      name: tOnboarding(lang, "about_quests_name"),
-      value: tOnboarding(lang, "about_quests"),
-    },
-    {
+    });
+  }
+  embed.addFields({
+    name: tOnboarding(lang, "about_quests_name"),
+    value: tOnboarding(lang, "about_quests"),
+  });
+  if (channels.coffeeRoulette) {
+    embed.addFields({
       name: tOnboarding(lang, "about_coffee_name"),
       value: tOnboarding(lang, "about_coffee", {
-        where: where(channels.coffeeRoulette),
+        channel: channels.coffeeRoulette,
       }),
-    },
-    {
-      name: tOnboarding(lang, "about_dm_name"),
-      value: tOnboarding(lang, "about_dm"),
-    },
-  );
+    });
+  }
+  return embed.addFields({
+    name: tOnboarding(lang, "about_dm_name"),
+    value: tOnboarding(lang, "about_dm"),
+  });
 }
 
 function introEmbed(

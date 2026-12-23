@@ -13,7 +13,7 @@ import {
 } from "../services/dailyQuestion.js";
 import type { PostResult } from "../services/dailyQuestion.js";
 import { isBotAdmin } from "../services/permissions.js";
-import { getLang } from "../services/settings.js";
+import { getChannelIds, getLang } from "../services/settings.js";
 import { tDaily } from "../i18n/daily.js";
 import type { Lang } from "../i18n/translate.js";
 import type { SlashCommand } from "../types/index.js";
@@ -27,9 +27,13 @@ import {
 async function view(interaction: ChatInputCommandInteraction): Promise<void> {
   const [lang, question] = await Promise.all([getLang(), getTodaysQuestion()]);
   if (!question) {
+    const { dailyQuestion } = await getChannelIds();
     await interaction.reply({
       embeds: [
-        infoEmbed(tDaily(lang, "none_title"), tDaily(lang, "none_body")),
+        infoEmbed(
+          tDaily(lang, "none_title"),
+          tDaily(lang, dailyQuestion ? "none_body" : "none_channel"),
+        ),
       ],
       flags: MessageFlags.Ephemeral,
     });

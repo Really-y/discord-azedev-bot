@@ -11,6 +11,8 @@ import {
   newcomerForMessage,
   noteFirstMessage,
   noteReplyTo,
+  recordJoin,
+  recordLeave,
 } from "../src/services/newcomers.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { fakeChannel, fakeGuild, fakeId, fakeInteraction, fakeMember, fakeMessage, fakeUser } from "./helpers/discord.js";
@@ -20,6 +22,10 @@ const DAY = 86_400_000;
 const WELCOME = fakeId();
 const GREETERS = fakeId();
 const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
+const leave = (id: string, guildCount = 1) =>
+  guildMemberRemoveEvent.execute({
+    id, guild: { id: "1" }, client: { guilds: { cache: { size: guildCount } } },
+  } as never);
 const user = (discordId: string) => db.user.findUniqueOrThrow({ where: { discordId } });
 const watchOf = (discordId: string) => db.newcomerWatch.findFirst({ where: { user: { discordId } } });
 
@@ -61,7 +67,10 @@ describe("joining and leaving", () => {
     expect(welcome.sent[0].content).toContain(`<@${member.id}>`);
     expect(welcome.sent[0].allowedMentions).toEqual({ users: [member.id] });
 
-    await guildMemberRemoveEvent.execute(member as never);
+    // Leaving one of several servers does not mean leaving the community.
+    await leave(member.id, 2);
+    expect((await user(member.id)).leftAt).toBeNull();
+    await leave(member.id);
     expect((await user(member.id)).leftAt).not.toBeNull();
     advance(DAY);
     await join({ ...member, joinedAt: new Date() });
@@ -77,7 +86,7 @@ describe("joining and leaving", () => {
     const hidden = fakeMember();
     await db.user.create({ data: { discordId: hidden.id, username: "", trackingOptOut: true } });
     await join(hidden);
-    await guildMemberRemoveEvent.execute(hidden as never);
+    await leave(hidden.id);
     expect(await user(hidden.id)).toMatchObject({ username: "", joinedAt: null, leftAt: null });
     expect(welcome.sent).toHaveLength(0);
   });
@@ -115,11 +124,15 @@ describe("first message", () => {
     expect(await noteReplyTo(id)).toBe(false);
   });
 
-  it("is not assumed for members active before join times were stored", async () => {
+  it("does not make someone who rejoins new again", async () => {
     const id = fakeId();
-    await db.user.create({ data: { discordId: id, username: "n", lastActive: new Date() } });
+    await firstMessage(id, new Date(Date.now() - 300 * DAY));
+    await db.user.update({ where: { discordId: id }, data: { firstMessageAt: new Date(Date.now() - 300 * DAY) } });
+    await recordLeave(id);
+    await recordJoin({ discordId: id, username: "n", joinedAt: new Date() });
     await firstMessage(id);
     expect(await watchOf(id)).toBeNull();
+    expect(await noteReplyTo(id)).toBe(false);
   });
 });
 
@@ -162,16 +175,24 @@ describe("introduction", () => {
   };
 
   it("opens a modal and explains the server in both languages", async () => {
+    const about = async () => {
+      const interaction = fakeInteraction({ customId: "welcome:about" });
+      await onboardingComponents.execute(interaction as never, ["about"]);
+      return interaction;
+    };
+    // Features without a channel are not advertised.
+    expect((await about()).last().embeds[0].fields).toHaveLength(2);
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, "11");
+    await setSetting(SETTING_KEYS.coffeeRouletteChannelId, "22");
     for (const lang of ["az", "en"]) {
       await setSetting(SETTING_KEYS.language, lang);
       const intro = fakeInteraction({ customId: "welcome:intro" });
       await onboardingComponents.execute(intro as never, ["intro"]);
       expect(intro.modals).toHaveLength(1);
-      const about = fakeInteraction({ customId: "welcome:about" });
-      await onboardingComponents.execute(about as never, ["about"]);
-      expect(about.last().ephemeral).toBe(true);
-      expect(about.last().embeds[0].fields).toHaveLength(4);
-      expect(about.text()).not.toMatch(/\{\w+\}/);
+      const shown = await about();
+      expect(shown.last().ephemeral).toBe(true);
+      expect(shown.last().embeds[0].fields).toHaveLength(4);
+      expect(shown.text()).not.toMatch(/\{\w+\}/);
     }
   });
 
@@ -258,7 +279,7 @@ describe("greeter alerts", () => {
     const [quiet, answered, left] = [fakeId(), fakeId(), fakeId()];
     for (const id of [quiet, answered, left]) await firstMessage(id, new Date(), { channelId: channel.id });
     await noteReplyTo(answered);
-    await guildMemberRemoveEvent.execute({ id: left } as never);
+    await leave(left);
     advance(30 * MINUTE);
     await setSetting(SETTING_KEYS.greeterRoleId, "");
     await runNewcomerAlerts(client);

@@ -30,6 +30,7 @@ const az = {
   view_roles: "Rollar",
   view_language: "Dil",
   not_set: "təyin olunmayıb",
+  turned_off: "söndürülüb",
   language_name: "Azərbaycan dili",
   view_hint:
     "Dəyişmək üçün: `/ayar channel`, `/ayar role`, `/ayar language`. Kanalı söndürmək üçün: `/ayar off`. `/ayar setup` çatışmayan kanal və rolları yaradır, günün sualı bildirişi rolunu isə özün seçirsən.",
@@ -153,6 +154,7 @@ const en: Record<keyof typeof az, string> = {
   view_roles: "Roles",
   view_language: "Language",
   not_set: "not set",
+  turned_off: "turned off",
   language_name: "English",
   view_hint:
     "To change them: `/ayar channel`, `/ayar role`, `/ayar language`. To turn a channel off: `/ayar off`. `/ayar setup` creates missing channels and roles; you choose the daily question ping role yourself.",

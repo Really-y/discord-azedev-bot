@@ -26,7 +26,6 @@ import type { ThanksResult } from "../services/kudos.js";
 import type { ProgressEvent } from "../services/progress.js";
 import { getLang } from "../services/settings.js";
 import type { PrefixCommand, SlashCommand } from "../types/index.js";
-import { THANKS_POINTS, XP_VALUES } from "../utils/constants.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 
 type Accepted = Extract<ThanksResult, { status: "ok" }>;
@@ -92,16 +91,14 @@ async function thanksEmbed(input: {
   if (reason) {
     lines.push(`> ${escapeMarkdown(reason, { maskedLink: true })}`);
   }
-  if (result.rewarded) {
-    lines.push(
-      "",
-      tKudos(lang, "reward", {
-        points: THANKS_POINTS,
-        xp: XP_VALUES.thanksReceived,
-      }),
-      ...(await milestoneLines(target.id, result.receiverEvents, lang)),
-    );
-  }
+  // No reward line: it would be missing for members who opted out, which would
+  // tell everyone about their choice. It also keeps the thanks about the help.
+  const milestones = await milestoneLines(
+    target.id,
+    result.receiverEvents,
+    lang,
+  );
+  if (milestones.length > 0) lines.push("", ...milestones);
   return brandEmbed(tKudos(lang, "title"), lines.join("\n"));
 }
 

@@ -178,9 +178,14 @@ export function fakeInteraction(input: FakeInteractionOptions = {}) {
   return interaction;
 }
 
+/** This bot, as the author of messages it posted. */
+export const BOT_USER = fakeUser(fakeId(), "azedev-bot", true);
+
 export function fakeMember(user = fakeUser(), joinedAt: Date | null = new Date()) {
   const roles = new Set<string>();
-  return {
+  // As in discord.js, a new role shows in the cache only after an event or a fetch.
+  const granted = new Set<string>();
+  const member = {
     id: user.id,
     user,
     joinedAt,
@@ -188,11 +193,16 @@ export function fakeMember(user = fakeUser(), joinedAt: Date | null = new Date()
     permissions: new PermissionsBitField(0n),
     roles: {
       cache: roles,
-      add: vi.fn(async (id: string) => void roles.add(id)),
+      add: vi.fn(async (id: string) => void granted.add(id)),
       remove: vi.fn(async (id: string) => void roles.delete(id)),
+    },
+    fetch: async () => {
+      granted.forEach((id) => roles.add(id));
+      return member;
     },
     toString: () => `<@${user.id}>`,
   };
+  return member;
 }
 
 export function fakeChannel(id = fakeId()) {
@@ -250,6 +260,7 @@ export interface FakeMessageOptions {
   channel?: ReturnType<typeof fakeChannel>;
   repliedUser?: ReturnType<typeof fakeUser> | null;
   referenceId?: string;
+  referenceContent?: string;
   joinedAt?: Date | null;
   mentions?: ReturnType<typeof fakeUser>[];
   guild?: ReturnType<typeof fakeGuild>;
@@ -261,6 +272,7 @@ export function fakeMessage(input: FakeMessageOptions = {}) {
   const replies: SentPayload[] = [];
   return {
     id: fakeId(),
+    client: { user: BOT_USER },
     author,
     content: input.content ?? "Salam, necəsiniz?",
     system: false,
@@ -277,7 +289,10 @@ export function fakeMessage(input: FakeMessageOptions = {}) {
       repliedUser: input.repliedUser ?? null,
       users: { first: () => input.mentions?.[0], values: () => input.mentions ?? [] },
     },
-    fetchReference: vi.fn(async () => ({ author: input.repliedUser })),
+    fetchReference: vi.fn(async () => ({
+      author: input.repliedUser,
+      content: input.referenceContent ?? "",
+    })),
     inGuild: () => true,
     replies,
     async reply(payload: unknown) {
