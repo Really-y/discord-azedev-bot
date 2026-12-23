@@ -223,6 +223,21 @@ export const notifyComponents: ComponentHandler = {
     if (!interaction.isButton()) return;
     const lang = await getLang();
     if (action === "send") {
+      // They may have lost the right since they wrote it.
+      if (!(await isBotAdmin(interaction))) {
+        drafts.delete(id);
+        await interaction.update({
+          content: "",
+          embeds: [
+            errorEmbed(
+              tAdmin(lang, "denied_title"),
+              tAdmin(lang, "denied_body"),
+            ),
+          ],
+          components: [],
+        });
+        return;
+      }
       await sendDraft(interaction, id, lang);
       return;
     }

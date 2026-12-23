@@ -81,17 +81,33 @@ async function openAnswerModal(
   );
 }
 
+/** Checked where the answer goes: the form can be opened in any channel. */
+function canWrite(
+  interaction: ModalSubmitInteraction,
+  { channelId }: DailyQuestion,
+): boolean {
+  const channel =
+    channelId && interaction.inCachedGuild()
+      ? interaction.guild.channels.cache.get(channelId)
+      : null;
+  const permissions =
+    channel?.permissionsFor(interaction.user.id) ??
+    interaction.memberPermissions;
+  return (
+    permissions?.any([
+      PermissionFlagsBits.SendMessages,
+      PermissionFlagsBits.SendMessagesInThreads,
+    ]) ?? true
+  );
+}
+
 /** The bot must not write what the member could not write themselves. */
 async function postRefusal(
   interaction: ModalSubmitInteraction,
   question: DailyQuestion,
 ): Promise<"refused_old" | "refused_muted" | "refused_limit" | null> {
   if (!(await isOpen(question))) return "refused_old";
-  const canWrite = interaction.memberPermissions?.any([
-    PermissionFlagsBits.SendMessages,
-    PermissionFlagsBits.SendMessagesInThreads,
-  ]);
-  if (canWrite === false) return "refused_muted";
+  if (!canWrite(interaction, question)) return "refused_muted";
   return reservePost(question.id, interaction.user.id) ? null : "refused_limit";
 }
 

@@ -4,6 +4,7 @@ import type {
   Guild,
   GuildBasedChannel,
   OverwriteResolvable,
+  PermissionOverwrites,
   PermissionsBitField,
   Role,
   SendableChannels,
@@ -141,7 +142,7 @@ export function roleProblem(guild: Guild, role: Role): RoleProblem | null {
     STAFF_PERMISSIONS.some((flag) => permissions.has(flag));
   if (
     givesPower(role.permissions) ||
-    channelGrants(guild, role).some(({ allow }) => givesPower(allow))
+    overwritesOf(guild, role).some(({ allow }) => givesPower(allow))
   ) {
     return "dangerous";
   }
@@ -152,23 +153,26 @@ export function roleProblem(guild: Guild, role: Role): RoleProblem | null {
   return me.roles.highest.comparePositionTo(role) > 0 ? null : "too_high";
 }
 
-function channelGrants(guild: Guild, role: Role) {
+function overwritesOf(guild: Guild, role: Role): PermissionOverwrites[] {
   return [...guild.channels.cache.values()].flatMap((channel) => {
     if (!("permissionOverwrites" in channel)) return [];
-    const overwrite = channel.permissionOverwrites.cache.get(role.id);
-    return overwrite ? [{ channel, allow: overwrite.allow }] : [];
+    return channel.permissionOverwrites.cache.get(role.id) ?? [];
   });
 }
 
 /**
- * Whether the role lets members into private channels. That can be a perk or a
- * staff room, so only someone who manages roles in Discord may decide it.
+ * Whether the role is only a label. One that opens or closes anything, such as
+ * a perk, a staff room or a mute, may only be chosen by someone who manages
+ * roles in Discord.
  */
-export function opensPrivateChannels(guild: Guild, role: Role): boolean {
-  return channelGrants(guild, role).some(
-    ({ channel, allow }) =>
-      allow.has(PermissionFlagsBits.ViewChannel) &&
-      !isPublicChannel(guild, channel),
+export function isPlainRole(guild: Guild, role: Role): boolean {
+  const extra =
+    role.permissions.bitfield & ~guild.roles.everyone.permissions.bitfield;
+  return (
+    extra === 0n &&
+    overwritesOf(guild, role).every(
+      ({ allow, deny }) => allow.bitfield === 0n && deny.bitfield === 0n,
+    )
   );
 }
 
@@ -308,7 +312,8 @@ async function setupRole(guild: Guild, spec: RoleSpec): Promise<SetupResult> {
       [...guild.roles.cache.values()].find((role) => {
         if (role.name !== spec.name) return false;
         const problem = roleProblem(guild, role);
-        return problem !== "managed" && problem !== "dangerous";
+        const allowed = problem !== "managed" && problem !== "dangerous";
+        return allowed && isPlainRole(guild, role);
       }),
     canCreate:
       guild.members.me?.permissions.has(PermissionFlagsBits.ManageRoles) ??

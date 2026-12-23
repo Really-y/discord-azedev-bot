@@ -7,7 +7,7 @@ import { VOICE_TICK_MINUTES, XP_VALUES } from "../utils/constants.js";
 
 /**
  * Members in a real conversation: at least two people in the channel who can
- * hear each other. Idling alone, deafened, or in the AFK channel earns nothing.
+ * hear each other. Idling alone, muted, deafened, or in the AFK channel earns nothing.
  */
 export function talkingMembers(
   guild: Guild,
@@ -17,7 +17,10 @@ export function talkingMembers(
     const present = [...channel.members.values()].filter(
       (member) => !member.user.bot && !member.voice.deaf,
     );
-    if (present.length < 2) return [];
+    // Silent listeners count, but someone has to be able to speak.
+    if (present.length < 2 || present.every((member) => member.voice.mute)) {
+      return [];
+    }
     return present.map((member) => ({
       id: member.id,
       username: member.user.username,

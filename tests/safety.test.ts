@@ -12,7 +12,8 @@ import { giveThanks } from "../src/services/kudos.js";
 import { deleteMemberData, resumeTracking } from "../src/services/memberData.js";
 import { claimIntro } from "../src/services/newcomers.js";
 import { preparePulse, votePulse } from "../src/services/pulse.js";
-import { SETTING_KEYS, getPingRoleId, setSetting } from "../src/services/settings.js";
+import { SETTING_KEYS, getPingRoleId, getRoleIds, setSetting } from "../src/services/settings.js";
+import { ensureSetup } from "../src/services/setup.js";
 import { addDays, dayKeyToDate } from "../src/utils/time.js";
 import { exposeLinks, plainText } from "../src/utils/text.js";
 import { emptyCounts } from "../src/domain/metrics.js";
@@ -105,16 +106,15 @@ it("does not let /health show which group a leaving member was in", async () => 
 describe("roles", () => {
   const everything = new PermissionsBitField(PermissionsBitField.All);
   /** A role without server permissions that has `allow` in one channel. */
-  function guildWith(allow: bigint, isPrivate: boolean) {
+  function guildWith(allow: bigint, isPrivate: boolean, deny = 0n) {
     const guild: any = fakeGuild();
     const role: any = { id: fakeId(), name: "Lounge", managed: false, permissions: new PermissionsBitField(0n) };
-    guild.roles.everyone = { id: guild.id };
     guild.roles.cache.set(role.id, role);
     guild.roles.fetch = async (id: string) => guild.roles.cache.get(id) ?? null;
     guild.members.me = { permissions: everything, roles: { highest: { comparePositionTo: () => 1 } } };
     guild.channels.cache.set("room", {
       permissionsFor: () => new PermissionsBitField(isPrivate ? 0n : PermissionsBitField.All),
-      permissionOverwrites: { cache: new Map([[role.id, { allow: new PermissionsBitField(allow) }]]) },
+      permissionOverwrites: { cache: new Map([[role.id, { allow: new PermissionsBitField(allow), deny: new PermissionsBitField(deny) }]]) },
     });
     return { guild, role };
   }
@@ -130,17 +130,27 @@ describe("roles", () => {
     const staff = guildWith(PermissionFlagsBits.ManageMessages, false);
     expect(await choose(staff, false)).toBe(false);
     expect(await choose(staff, true)).toBe(false);
-    expect(await choose(guildWith(PermissionFlagsBits.ViewChannel, false), false)).toBe(true);
+    expect(await choose(guildWith(0n, false), false)).toBe(true);
   });
 
-  it("lets only those who manage roles offer access to private channels", async () => {
+  it("lets only those who manage roles offer more than a label", async () => {
     const lounge = guildWith(PermissionFlagsBits.ViewChannel, true);
     expect(await choose(lounge, false)).toBe(false);
     const sell = fakeInteraction({ guild: lounge.guild, userId: "helper", options: { subcommand: "add", name: "x", price: 1, role: lounge.role } });
     await shopCommand.execute(sell as never);
     expect(await db.shopItem.count()).toBe(0);
-    expect(sell.text()).toContain("gizli kanalları açır");
+    expect(sell.text()).toContain("icazələri dəyişir");
     expect(await choose(lounge, true)).toBe(true);
+
+    const muted = guildWith(0n, false, PermissionFlagsBits.SendMessages);
+    expect(await choose(muted, false)).toBe(false);
+    const wide = guildWith(0n, false);
+    wide.role.permissions = new PermissionsBitField(PermissionFlagsBits.Connect | PermissionFlagsBits.PrioritySpeaker);
+    expect(await choose(wide, false)).toBe(false);
+
+    lounge.role.name = "Veteran";
+    await ensureSetup(lounge.guild, "core", "az");
+    expect((await getRoleIds()).veteran).not.toBe(lounge.role.id);
   });
 
   it("checks a level role again before giving it", async () => {

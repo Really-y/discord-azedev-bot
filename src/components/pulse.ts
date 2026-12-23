@@ -6,7 +6,11 @@ import {
 } from "discord.js";
 import type { EmbedBuilder } from "discord.js";
 import { progressBar } from "../domain/bars.js";
-import { PULSE_SCORES, comparePulse } from "../domain/pulse.js";
+import {
+  MIN_VOTES_FOR_SPLIT,
+  PULSE_SCORES,
+  comparePulse,
+} from "../domain/pulse.js";
 import type { PulseDimension, PulseResult } from "../domain/pulse.js";
 import { tPulse } from "../i18n/pulse.js";
 import type { Lang } from "../i18n/translate.js";
@@ -60,13 +64,17 @@ export function resultEmbed(
   { dimension, previousAverage }: ClosedPulse,
   result: PulseResult,
 ): EmbedBuilder {
-  const bars = result.distribution.map((votes, i) => {
+  // With few votes, someone who knows most of them could work out the rest.
+  const shown = result.votes >= MIN_VOTES_FOR_SPLIT ? result.distribution : [];
+  const bars = shown.map((votes, i) => {
     const share = Math.round((votes / result.votes) * 100);
     return `${PULSE_SCORES[i]} ${progressBar(votes, result.votes)} ${share}%`;
   });
   const lines = [
     `**${tPulse(lang, `statement_${dimension}`)}**`,
-    `\`\`\`\n${bars.reverse().join("\n")}\n\`\`\``,
+    ...(bars.length > 0
+      ? [`\`\`\`\n${bars.reverse().join("\n")}\n\`\`\``]
+      : []),
     tPulse(lang, "average", {
       average: formatAverage(lang, result.average),
       votes: result.votes,

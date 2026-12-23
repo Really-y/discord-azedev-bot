@@ -57,7 +57,7 @@ const az = {
   role_problem_dangerous:
     "Bu rolun idarəetmə icazələri var. Bot belə rolları avtomatik paylamır.",
   role_problem_private:
-    "Bu rol gizli kanalları açır. Onu yalnız serverdə **Manage Roles** icazəsi olan admin seçə bilər.",
+    "Bu rol bəzi kanal və ya icazələri dəyişir. Onu yalnız serverdə **Manage Roles** icazəsi olan admin seçə bilər.",
 
   daily_hour_title: "Vaxt dəyişdi",
   daily_hour_set:
@@ -191,7 +191,7 @@ const en: Record<keyof typeof az, string> = {
   role_problem_dangerous:
     "This role has moderation or management permissions. The bot doesn't hand those out automatically.",
   role_problem_private:
-    "This role opens private channels. Only an admin with the **Manage Roles** permission in this server can choose it.",
+    "This role changes channels or permissions. Only an admin with the **Manage Roles** permission in this server can choose it.",
 
   daily_hour_title: "Time changed",
   daily_hour_set:

@@ -23,6 +23,7 @@ import {
   successEmbed,
   warningEmbed,
 } from "../utils/embedBuilder.js";
+import { plainText } from "../utils/text.js";
 
 const BUTTONS_PER_ROW = 5;
 
@@ -43,7 +44,7 @@ function entryText(
   lang: Lang,
 ): string {
   const lines = [
-    tShop(lang, "line", { name: entry.name, price: entry.price }),
+    tShop(lang, "line", { name: plainText(entry.name), price: entry.price }),
     tShop(lang, "role_body", { role: `<@&${entry.roleId}>` }),
   ];
   if (blocker && blocker !== "opted_out") {
@@ -143,7 +144,7 @@ async function showConfirmation(
       infoEmbed(
         tShop(lang, "confirm_title"),
         tShop(lang, "confirm_body", {
-          name: entry.name,
+          name: plainText(entry.name),
           price: entry.price,
           balance: user.azcPoints,
           after: user.azcPoints - entry.price,
@@ -183,7 +184,7 @@ async function completePurchase(
       successEmbed(
         tShop(lang, "bought_title"),
         tShop(lang, "bought_body", {
-          name: entry?.name ?? "",
+          name: plainText(entry?.name ?? ""),
           balance,
         }),
       ),

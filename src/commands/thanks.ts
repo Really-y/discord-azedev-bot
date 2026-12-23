@@ -140,6 +140,18 @@ async function findTarget(
   return original?.author ?? null;
 }
 
+/** When each member was last told why their thanks did not count. */
+const lastRefusal = new Map<string, number>();
+const REFUSAL_COOLDOWN_MS = 60_000;
+
+function mayExplain(memberId: string): boolean {
+  const now = Date.now();
+  if (now - (lastRefusal.get(memberId) ?? 0) < REFUSAL_COOLDOWN_MS)
+    return false;
+  lastRefusal.set(memberId, now);
+  return true;
+}
+
 export const thanksCommand: PrefixCommand = {
   name: "thanks",
   aliases: ["təşəkkür", "tesekkur", "sağol", "sagol"],
@@ -153,6 +165,7 @@ export const thanksCommand: PrefixCommand = {
       ? await thank(message.guild, message.author, target)
       : null;
     if (!target || !result || result.status === "refused") {
+      if (!mayExplain(message.author.id)) return;
       const reason = result?.status === "refused" ? result.reason : "no_target";
       await message.reply({
         embeds: [refusalEmbed(lang, reason)],

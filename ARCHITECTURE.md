@@ -179,7 +179,7 @@ Changing one means changing those texts too.
 | No message text in the database, logs or AI prompts | `messageActivity.ts`, `ai.ts` |
 | No names or IDs in AI prompts | `ai.ts` |
 | Who talked to whom stays in memory for the day and is never stored | `messageActivity.ts` |
-| Nothing is recorded about members with `trackingOptOut`, and nothing public shows that they opted out | every service |
+| Nothing is recorded about members with `trackingOptOut`, and nothing public says that they opted out | every service |
 | Individual analysis: own data, after consent, ephemeral | `insights.ts`, `quiz.ts` |
 | Groups under five are hidden from admins, also when only one side of a share is that small, and the report is worked out once a day so that two reports cannot be compared | `domain/health.ts`, `services/health.ts` |
 | Who thanked whom is recognisable until the following night only | `housekeeping.ts` |

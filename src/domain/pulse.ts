@@ -57,6 +57,9 @@ export function isPulseOver(
   return day > closeDay || (day === closeDay && hour >= PULSE_HOUR);
 }
 
+/** How the votes are spread is only published from here on. */
+export const MIN_VOTES_FOR_SPLIT = 2 * MIN_GROUP_SIZE;
+
 export interface PulseResult {
   votes: number;
   average: number;

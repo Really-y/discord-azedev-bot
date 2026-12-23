@@ -258,7 +258,11 @@ export function fakeGuild(members: ReturnType<typeof fakeMember>[] = []) {
       }),
     },
     channels: { cache: new Map(), fetch: vi.fn(async () => null) },
-    roles: { cache: new Map(), fetch: vi.fn(async (): Promise<unknown> => null) },
+    roles: {
+      cache: new Map(),
+      everyone: { id: "1", permissions: new PermissionsBitField(PermissionsBitField.Default) },
+      fetch: vi.fn(async (): Promise<unknown> => null),
+    },
   };
 }
 

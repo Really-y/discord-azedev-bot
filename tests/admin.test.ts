@@ -31,7 +31,6 @@ function setupGuild({ permissions = [PermissionFlagsBits.Administrator] }: Guild
   const { channels, roles } = guild;
   channels.fetch = fetchFrom(channels.cache, 10003);
   roles.fetch = fetchFrom(roles.cache, 10011);
-  roles.everyone = { id: guild.id };
   channels.create = vi.fn(async (input: any) => addChannel(guild, input.name, Boolean(input.permissionOverwrites)));
   roles.create = vi.fn(async (input: any) => addRole(guild, input.name));
   guild.members.me = {
@@ -202,8 +201,8 @@ describe("/notify", () => {
     );
     return { channel, reply, send: ids[0], cancel: ids[1] };
   };
-  const press = async (customId: string) => {
-    const interaction = fakeInteraction({ customId });
+  const press = async (customId: string, userId?: string) => {
+    const interaction = fakeInteraction({ customId, userId, admin: userId === undefined });
     await notifyComponents.execute(interaction as never, customId.split(":").slice(1));
     return interaction;
   };
@@ -234,6 +233,15 @@ describe("/notify", () => {
     vi.useRealTimers();
 
     expect((await prepare({}, false)).reply.components).toEqual([]);
+  });
+
+  it("refuses someone who lost the right after writing it", async () => {
+    await setSetting(SETTING_KEYS.adminUserIds, "helper");
+    const { channel, send } = await prepare({ message: "Salam" });
+    await setSetting(SETTING_KEYS.adminUserIds, "");
+    expect((await press(send, "helper")).last().embeds[0].title).toContain("İcazə yoxdur");
+    await press(send);
+    expect(channel.sent).toEqual([]);
   });
 
   it("reports a failed send and allows another try", async () => {

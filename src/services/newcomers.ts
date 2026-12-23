@@ -146,7 +146,8 @@ export async function noteFirstMessage(input: {
  */
 export async function forgetFirstMessages(messageIds: string[]): Promise<void> {
   const watches = await db.newcomerWatch.findMany({
-    where: { messageId: { in: messageIds }, repliedAt: null },
+    // Not after an alert: deleting it must not call the greeters once more.
+    where: { messageId: { in: messageIds }, repliedAt: null, alertedAt: null },
     select: { userId: true, user: { select: { discordId: true } } },
   });
   for (const { userId, user } of watches) {

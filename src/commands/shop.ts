@@ -19,6 +19,7 @@ import {
   successEmbed,
   warningEmbed,
 } from "../utils/embedBuilder.js";
+import { plainText } from "../utils/text.js";
 
 const MAX_NAME_LENGTH = 50;
 const MAX_PRICE = 1_000_000;
@@ -61,7 +62,11 @@ async function addItem(
       )
     : successEmbed(
         tShop(lang, "added_title"),
-        tShop(lang, "added_body", { name, price, role: `<@&${role.id}>` }),
+        tShop(lang, "added_body", {
+          name: plainText(name),
+          price,
+          role: `<@&${role.id}>`,
+        }),
       );
 }
 
@@ -78,7 +83,7 @@ async function removeItem(
       )
     : successEmbed(
         tShop(lang, "removed_title"),
-        tShop(lang, "removed_body", { name }),
+        tShop(lang, "removed_body", { name: plainText(name) }),
       );
 }
 
