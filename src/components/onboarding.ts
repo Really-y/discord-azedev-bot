@@ -12,6 +12,7 @@ import type {
   EmbedBuilder,
   ModalSubmitInteraction,
 } from "discord.js";
+import { topicsOf } from "../domain/helpTopics.js";
 import { tOnboarding } from "../i18n/onboarding.js";
 import type { Lang } from "../i18n/translate.js";
 import { applyLevelRoles, progressLines } from "../services/celebrations.js";
@@ -23,6 +24,7 @@ import {
   releaseIntro,
 } from "../services/newcomers.js";
 import type { IntroStatus } from "../services/newcomers.js";
+import { waitingLines } from "./quests.js";
 import { track } from "../services/progress.js";
 import { joinButton } from "../services/roulette.js";
 import { getChannelIds, getLang } from "../services/settings.js";
@@ -74,12 +76,18 @@ function introModal(lang: Lang): ModalBuilder {
     );
 }
 
-async function aboutView(lang: Lang): Promise<{
+async function aboutView(
+  interaction: ButtonInteraction,
+  lang: Lang,
+): Promise<{
   embeds: EmbedBuilder[];
   components: ActionRowBuilder<ButtonBuilder>[];
 }> {
   const channels = await getChannelIds();
   const embed = infoEmbed(tOnboarding(lang, "about_title"));
+  // People first: an open question is the easiest way into a conversation.
+  const waiting = await waitingLines(interaction, lang);
+  if (waiting.length > 0) embed.setDescription(waiting.join("\n"));
   if (channels.dailyQuestion) {
     embed.addFields({
       name: tOnboarding(lang, "about_daily_name"),
@@ -206,7 +214,14 @@ async function submitIntro(
     messageId,
   });
   await noteMemberPost(discordId, messageId, "intro");
-  await addWaiting(discordId, { channelId: channel.id, messageId });
+  const answers = INTRO_FIELDS.map(({ id }) =>
+    interaction.fields.getTextInputValue(id),
+  );
+  await addWaiting(discordId, {
+    channelId: channel.id,
+    messageId,
+    topics: topicsOf(answers.join("\n")),
+  });
   const events = await track({
     discordId,
     username,
@@ -236,7 +251,7 @@ async function pressButton(
     await openIntro(interaction, lang);
   } else if (action === "about") {
     await interaction.reply({
-      ...(await aboutView(lang)),
+      ...(await aboutView(interaction, lang)),
       flags: MessageFlags.Ephemeral,
     });
   }

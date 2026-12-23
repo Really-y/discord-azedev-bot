@@ -4,9 +4,11 @@ import { preferencesComponents } from "../src/components/preferences.js";
 import { chooseHelpers, HELP_TOPICS, joinTopics, parseTopics, topicsOf } from "../src/domain/helpTopics.js";
 import { db } from "../src/services/database.js";
 import { askAboutWaitingQuestions } from "../src/services/helpers.js";
+import { noteMemberPost } from "../src/services/memberPosts.js";
 import { processMessage } from "../src/services/messageActivity.js";
+import { addWaiting } from "../src/services/waitingMessages.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
-import { BOT_USER, fakeChannel, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
+import { BOT_USER, fakeChannel, fakeId, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
 
 const HOUR = 3_600_000;
 const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
@@ -114,6 +116,44 @@ describe("asking for help", () => {
     await run();
     expect(channel.sent).toHaveLength(2);
     expect((channel.sent[1] as any).allowedMentions.users).toHaveLength(1);
+  });
+
+  it("takes the topic from the channel when the question names none", async () => {
+    const { channel, run, helper, ask } = setup();
+    await helper("startup");
+    await ask("Qiyməti saytda yazmaq lazımdır, yoxsa yox?");
+    expect((await db.waitingMessage.findFirstOrThrow()).topics).toBeNull();
+    channel.name = "startup";
+    await ask("Bunu necə etməliyəm, bilən var?");
+    advance(HOUR);
+    await run();
+    expect(channel.sent).toHaveLength(1);
+    expect(channel.sent[0].content).toContain("Startap və biznes");
+  });
+
+  it("brings a newcomer together with someone who shares their topic", async () => {
+    const { channel, run, helper } = setup();
+    const id = await helper("startup");
+    const newcomer = fakeUser();
+    await db.user.create({ data: { discordId: newcomer.id, username: "" } });
+    const messageId = fakeId();
+    await noteMemberPost(newcomer.id, messageId, "intro");
+    await addWaiting(newcomer.id, { channelId: channel.id, messageId, topics: ["startup"] });
+    advance(HOUR);
+    await run();
+    expect(channel.sent[0].content).toContain(`<@${id}>, yeni üzvümüz <@${newcomer.id}> ilə ortaq mövzunuz var`);
+    expect(channel.sent[0].allowedMentions).toEqual({ users: [id], repliedUser: false });
+  });
+
+  it("asks nobody when the answer came without reply", async () => {
+    const { channel, run, helper, ask } = setup();
+    await helper("data");
+    await ask();
+    advance(25 * 60_000);
+    await processMessage(fakeMessage({ channel, content: "Mən WHERE-dəki sütundan başlayıram" }) as never);
+    advance(HOUR);
+    await run();
+    expect(channel.sent).toHaveLength(0);
   });
 
   it("leaves out whoever cannot or should not be asked", async () => {

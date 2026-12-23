@@ -60,7 +60,7 @@ function questLine(
 }
 
 /** Real messages nobody has answered, which matter more than any quest. */
-async function waitingLines(
+export async function waitingLines(
   interaction: BaseInteraction,
   lang: Lang,
 ): Promise<string[]> {

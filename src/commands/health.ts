@@ -56,7 +56,7 @@ export interface HealthView {
   hasWeeklyReport: boolean;
   dailyHour: number;
   /** Links to messages that nobody has answered for a day. */
-  overlooked: string[];
+  overlooked: { url: string; isNewcomer: boolean }[];
 }
 
 type Format = (value: number, lang: Lang) => string;
@@ -118,7 +118,11 @@ function label(lang: Lang, key: RuleKey, report: HealthReport): string {
 const clock = (hour: number) => `${String(hour % 24).padStart(2, "0")}:00`;
 
 /** Where to move the daily question to, "" when its hour is fine. */
-function hourHint(lang: Lang, { report, dailyHour }: HealthView): string {
+function hourHint(
+  lang: Lang,
+  { report, dailyHour, places }: HealthView,
+): string {
+  if (!places.daily) return "";
   const better = betterDailyHour(report, dailyHour, DAILY_HOURS);
   return better === null
     ? ""
@@ -257,7 +261,7 @@ function stepLines(
   const places = placeNames(lang, view);
   // Two ways take turns, so the same text never appears two weeks in a row.
   const way = week % 2 === 1 ? "how" : "alt";
-  const question = view.report.pulse?.dimension;
+  const question = view.plan.step?.question;
   const text =
     key === "pulse_low" && way === "how" && isPulseDimension(question)
       ? tHealth(lang, `how_pulse_${question}`, places)
@@ -278,16 +282,23 @@ function stepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
   if (!step) return noStepEmbed(lang, view);
   const { title, how } = stepLines(lang, view, step.key, step.week);
   const isNew = step.week === 1;
+  // A step for an earlier poll is not explained by the latest one.
+  const isOtherPoll =
+    step.key === "pulse_low" && step.question !== report.pulse?.dimension;
   const lines = [
     ...(step.isOptional ? [tHealth(lang, "optional"), ""] : []),
     title,
     ...(isNew ? [] : [tHealth(lang, "step_continues", { week: step.week })]),
     "",
-    tHealth(lang, "why", {
-      label: label(lang, step.key, report),
-      value: showNow(lang, report, step),
-      reason: isNew ? tHealth(lang, `reason_${step.key}`) : "",
-    }).trimEnd(),
+    ...(isOtherPoll
+      ? []
+      : [
+          tHealth(lang, "why", {
+            label: label(lang, step.key, report),
+            value: showNow(lang, report, step),
+            reason: isNew ? tHealth(lang, `reason_${step.key}`) : "",
+          }).trimEnd(),
+        ]),
     ...how,
   ];
   if (later.length > 0) {
@@ -400,7 +411,11 @@ export function healthEmbeds(
             name: tHealth(lang, "waiting_title"),
             value: [
               tHealth(lang, "waiting_body"),
-              ...view.overlooked.map((url) => `• ${url}`),
+              ...view.overlooked.map(({ url, isNewcomer }) =>
+                isNewcomer
+                  ? tHealth(lang, "waiting_newcomer", { url })
+                  : `• ${url}`,
+              ),
             ].join("\n"),
           },
         ];
@@ -443,9 +458,13 @@ export async function loadHealthView(guild: Guild): Promise<HealthView | null> {
     getDailyHour(),
     findOverlooked(guild),
   ]);
+  // Nobody can answer a question that is not posted.
+  const report: HealthReport = channels.dailyQuestion
+    ? health.report
+    : { ...health.report, dailyParticipation: "few" };
   return {
-    report: health.report,
-    plan: planWeek(health.report, health.given, dayKey()),
+    report,
+    plan: planWeek(report, health.given, dayKey()),
     places: {
       welcome: channels.welcome,
       community: channels.community,
@@ -454,9 +473,10 @@ export async function loadHealthView(guild: Guild): Promise<HealthView | null> {
     },
     hasWeeklyReport: channels.adminReport !== "",
     dailyHour,
-    overlooked: overlooked.map(({ channelId, messageId }) =>
-      messageUrl(guild.id, channelId, messageId),
-    ),
+    overlooked: overlooked.map(({ channelId, messageId, isNewcomer }) => ({
+      url: messageUrl(guild.id, channelId, messageId),
+      isNewcomer,
+    })),
   };
 }
 

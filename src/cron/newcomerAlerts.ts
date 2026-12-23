@@ -8,6 +8,7 @@ import {
   markAnswered,
 } from "../services/newcomers.js";
 import { noteMemberPost } from "../services/memberPosts.js";
+import { forgetWaiting } from "../services/waitingMessages.js";
 import type { WaitingNewcomer } from "../services/newcomers.js";
 import { getGreeterRoleId, getLang } from "../services/settings.js";
 import { logger } from "../utils/logger.js";
@@ -61,6 +62,7 @@ async function alertGreeters(
   if (channel?.isSendable()) {
     const answeredAt = await findAnswer(channel, newcomer);
     if (answeredAt) {
+      await forgetWaiting([newcomer.messageId]);
       await markAnswered(newcomer.userId, answeredAt);
       return;
     }
@@ -83,7 +85,7 @@ async function alertGreeters(
     allowedMentions: { roles: [roleId], repliedUser: false },
   });
   // Greeters may reply to the alert instead of the newcomer.
-  await noteMemberPost(newcomer.discordId, id, "message");
+  await noteMemberPost(newcomer.discordId, id, "alert");
 }
 
 export async function runNewcomerAlerts(client: Client): Promise<void> {

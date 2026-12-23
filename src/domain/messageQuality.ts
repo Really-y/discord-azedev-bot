@@ -37,6 +37,13 @@ export function saysSolved(content: string): boolean {
   return !content.includes("?") && SOLVED.test(content);
 }
 
+const THANKS =
+  /(?<!\p{L})(?:sa[ğg] ?ol|t[əe][şs][əe]kk[üu]r|minn[əe]tdar|thanks|thank you|thx)/iu;
+
+export function saysThanks(content: string): boolean {
+  return !content.includes("?") && THANKS.test(content);
+}
+
 /**
  * Whether a message deserves XP. It filters only noise ("k", "...", "aaaaa"),
  * because judging anything finer would punish people who write briefly.

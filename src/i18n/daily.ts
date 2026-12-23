@@ -25,7 +25,10 @@ const az = {
     "Bu sual köhnə olduğu üçün xal yazılmır. Bugünkü sual: `/daily view`",
   answered_untracked:
     "Fəaliyyətinin qeydini dayandırmısan, ona görə xal yazılmadı.",
-  answered_count: "Bu suala indiyədək {count} nəfər cavab verib.",
+  answered_fellow:
+    "💬 {user} də cavab yazıb: [bax]({url}). Razısan, yoxsa səndə başqa cürdür?",
+  answered_first:
+    "İlk cavab səninkidir. Kimsə ona cavab yazsa, bildiriş alacaqsan.",
   too_short_title: "Cavab çox qısadır",
   too_short_body: "Ən azı {min} simvol yaz.",
   gone_title: "Sual tapılmadı",
@@ -91,7 +94,10 @@ const en: Record<keyof typeof az, string> = {
     "This is an older question, so it no longer earns points. See today's question with `/daily view`",
   answered_untracked:
     "You turned activity recording off, so no points were added.",
-  answered_count: "{count} people have answered this question so far.",
+  answered_fellow:
+    "💬 {user} answered too: [have a look]({url}). Do you agree, or is it different for you?",
+  answered_first:
+    "Yours is the first answer. You will be told when someone replies to it.",
   too_short_title: "That answer is too short",
   too_short_body: "Write at least {min} characters.",
   gone_title: "Question not found",

@@ -27,6 +27,7 @@ const az = {
   waiting_title: "💬 Bir gündən çoxdur cavab gözləyirlər",
   waiting_body:
     "Bir cümlə də bəs edir. Özün cavab yaz və ya bilən birinə göndər:",
+  waiting_newcomer: "• 🌱 {url} · yeni üzv, bundan başla",
   hour_hint:
     "Günün sualının indiki saatı: {now}. Daha canlı vaxta keçirmək üçün: `/ayar daily-hour hour:{hour}`.",
   fine_title: "✅ Bu həftə düzəldiləsi bir şey yoxdur",
@@ -238,6 +239,7 @@ const en: Record<keyof typeof az, string> = {
   waiting_title: "💬 Waiting for an answer for more than a day",
   waiting_body:
     "One sentence is enough. Answer yourself or pass it to someone who knows:",
+  waiting_newcomer: "• 🌱 {url} · new member, start here",
   hour_hint:
     "The daily question goes out at {now} now. For a livelier time: `/ayar daily-hour hour:{hour}`.",
   fine_title: "✅ Nothing needs fixing this week",

@@ -32,6 +32,8 @@ const az = {
     "Bu həftə serverdə **{active} üzv** aktiv olub. Hər birinizə təşəkkürlər!",
   recap_question: "💬 Ən çox cavab alan sual",
   recap_question_value: "[{text}]({url}) · {answers} cavab",
+  recap_open: "🙋 Hələ cavab gözləyir",
+  recap_open_hint: "Birini bilirsənsə, bir cümlə yaz.",
   recap_helpers: "🤝 Ən çox kömək edənlər",
   recap_improved: "🚀 Ən böyük irəliləyiş",
   recap_improved_value:
@@ -80,6 +82,8 @@ const en: Record<keyof typeof az, string> = {
     "**{active} members** were active this week. Thank you, every one of you!",
   recap_question: "💬 Most answered question",
   recap_question_value: "[{text}]({url}) · {answers} answers",
+  recap_open: "🙋 Still waiting for an answer",
+  recap_open_hint: "If you know one of them, write a sentence.",
   recap_helpers: "🤝 Most helpful",
   recap_improved: "🚀 Biggest step forward",
   recap_improved_value: "{user} improved most on their own previous week.",

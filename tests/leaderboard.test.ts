@@ -203,7 +203,7 @@ describe("weekly recap", () => {
     await db.user.updateMany({ where: { discordId: { in: ["c", "up"] } }, data: { levelUpNotices: false } });
     const discreet = await getWeekRecap("1", "2026-07-12");
     expect(discreet.active).toBe(5);
-    expect(JSON.stringify(recapEmbed(discreet, "az"))).not.toMatch(/<@(c|up)>/);
+    expect(JSON.stringify(recapEmbed(discreet, [], "az"))).not.toMatch(/<@(c|up)>/);
   });
 
   it("links the question that most members answered, and hides a goal out of reach", async () => {
@@ -224,9 +224,11 @@ describe("weekly recap", () => {
       text: "Sual 2026-07-07?", url: "https://discord.com/channels/1/7/2026-07-07", answers: 4,
     });
     const shown = (total: number) =>
-      JSON.stringify(recapEmbed({ ...recap, goal: { total, target: 10, reached: total >= 10 } }, "az"));
+      JSON.stringify(recapEmbed({ ...recap, goal: { total, target: 10, reached: total >= 10 } }, [], "az"));
     expect(shown(6)).not.toContain("birgə hədəfi");
     expect(shown(7)).toContain("7/10");
+    expect(shown(7)).not.toContain("Hələ cavab gözləyir");
+    expect(JSON.stringify(recapEmbed(recap, ["• link"], "az"))).toContain("• link\\nBirini bilirsənsə");
     await db.dailyParticipation.deleteMany();
     await db.dailyQuestion.deleteMany();
     await db.communityGoal.deleteMany();

@@ -26,6 +26,7 @@ import {
   pickFallback,
   topicForDay,
 } from "../domain/dailyTopics.js";
+import { isMeaningful } from "../domain/messageQuality.js";
 import { FALLBACK_QUESTIONS, tDaily } from "../i18n/daily.js";
 import type { Lang } from "../i18n/translate.js";
 import { DAILY_PARTICIPATION_POINTS, XP_VALUES } from "../utils/constants.js";
@@ -58,6 +59,9 @@ const ALWAYS_OPEN_DAYS = 1;
 const LATEST_OPEN_DAYS = 2;
 
 const THREAD_NAME_LIMIT = 100;
+
+/** Messages looked through for an answer to talk about. */
+const FELLOW_SEARCH_LIMIT = 50;
 
 export type PostResult =
   | { status: "posted"; question: DailyQuestion }
@@ -396,6 +400,50 @@ export async function postAnswer(
       logger.warn("Daily question: could not post an answer", {
         error: error instanceof Error ? error.message : String(error),
       });
+    }
+  }
+  return null;
+}
+
+/** Whose answer this message is, null for anything else in the thread. */
+function answerAuthor(message: Message): string | null {
+  if (message.reference) return null;
+  if (!message.author.bot) {
+    return isMeaningful(message.content) ? message.author.id : null;
+  }
+  // One the bot posted for a member.
+  return /^<@(\d+)>$/.exec(message.content)?.[1] ?? null;
+}
+
+/**
+ * Someone else's answer to talk about: the latest that nobody has replied to,
+ * or else the latest. Null when there is none.
+ */
+export async function findFellowAnswer(
+  client: Client,
+  channelId: string,
+  discordId: string,
+): Promise<{ discordId: string; url: string } | null> {
+  const channel = await fetchSendable(client, channelId);
+  const messages = await channel?.messages
+    .fetch({ limit: FELLOW_SEARCH_LIMIT })
+    .catch(() => null);
+  if (!messages) return null;
+  const replied = new Set(
+    messages.map(({ reference }) => reference?.messageId),
+  );
+  const answers = [...messages.values()].flatMap((message) => {
+    const author = answerAuthor(message);
+    return author && author !== discordId ? [{ author, message }] : [];
+  });
+  const isAlone = ({ message }: (typeof answers)[number]) =>
+    !replied.has(message.id);
+  for (const { author, message } of [
+    ...answers.filter(isAlone),
+    ...answers.filter((answer) => !isAlone(answer)),
+  ]) {
+    if (!(await isOptedOut(author))) {
+      return { discordId: author, url: message.url };
     }
   }
   return null;

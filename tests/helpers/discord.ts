@@ -1,4 +1,5 @@
 import {
+  Collection,
   ActionRowBuilder,
   EmbedBuilder,
   ModalBuilder,
@@ -233,7 +234,9 @@ export function fakeChannel(id = fakeId()) {
     permissionsFor: () => new PermissionsBitField(PermissionsBitField.All),
     members: { add: vi.fn(async () => undefined) },
     threads: { create: vi.fn(makeThread) },
-    messages: { fetch: vi.fn(async () => ({ edit: vi.fn(async () => ({})) })) },
+    messages: {
+      fetch: vi.fn(async (what?: unknown): Promise<any> => (typeof what === "object" ? new Collection() : { edit: vi.fn(async () => ({})) })),
+    },
     async send(payload: unknown) {
       sent.push(serialise("send", payload));
       return { id: fakeId(), channelId: id, startThread: vi.fn(makeThread), edit: vi.fn(async () => ({})) };

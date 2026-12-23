@@ -282,13 +282,25 @@ describe("the step for the week", () => {
   it("suggests where there is most room when nothing needs fixing, and a real problem takes over", () => {
     const report = { ...healthy, activation: 0.32, stickiness: 0.24 };
     const plans = mondays([0, report], [1, report], [2, { ...report, ...problem("cooling") }], [4, report]);
-    expect(steps(plans)).toEqual(["activation 1", "activation 2", "cooling 1", "activation 1"]);
+    expect(steps(plans)).toEqual(["activation 1", "activation 2", "cooling 1", "cooling 3"]);
     expect(plans.map(({ step }) => step?.isOptional)).toEqual([true, true, false, true]);
     expect(plans[0].later).toEqual([]);
     // It never needed attention, so it cannot stop needing it.
     expect(plans[1].followUps).toMatchObject([{ key: "activation", settled: false }]);
     // The number of active members is no goal of its own.
     expect(improvable({ ...excellent, weeklyActive: 40 })).toEqual([]);
+  });
+
+  it("does not go back and forth when a figure hovers at its threshold", () => {
+    const plans = mondays(...[0.215, 0.225, 0.218, 0.226].map((stickiness, week) => [week, { ...excellent, stickiness }] as [number, HealthReport]));
+    expect(steps(plans)).toEqual(["stickiness 1", "stickiness 2", "stickiness 3", "stickiness 4"]);
+    expect(plans[1].followUps).toMatchObject([{ settled: false }]);
+  });
+
+  it("does not take a perfect result, or the poll's changing topics, for room to improve", () => {
+    const few = { ...excellent, firstReplyRate: { atLeast: 0.6 }, ...pulse(3.2, 10) };
+    expect(improvable(few)).toEqual([]);
+    expect(improvable({ ...excellent, dailyParticipation: { atMost: 0.33 } }).map(({ key }) => key)).toEqual(["daily_question"]);
   });
 
   it("proposes another hour for the daily question only when it differs clearly", () => {
@@ -474,10 +486,10 @@ describe("the report as text", () => {
   it("links to what waits for an answer, and to a livelier hour, whatever the step is", () => {
     const url = "https://discord.com/channels/1/2/3";
     const lively = { hours: Array.from({ length: 24 }, (_, i) => i), bestHour: 19 };
-    const [step, figures] = render("en", view({ ...problem("daily_question"), ...lively }, [], { overlooked: [url] }));
+    const [step, figures] = render("en", view({ ...problem("daily_question"), ...lively }, [], { overlooked: [{ url, isNewcomer: false }, { url: "u", isNewcomer: true }] }));
     expect(step.fields?.[0]).toEqual({
       name: "💬 Waiting for an answer for more than a day",
-      value: `One sentence is enough. Answer yourself or pass it to someone who knows:\n• ${url}`,
+      value: `One sentence is enough. Answer yourself or pass it to someone who knows:\n• ${url}\n• 🌱 u · new member, start here`,
     });
     expect(step.description).toContain("The daily question goes out at 10:00 now. For a livelier time: `/ayar daily-hour hour:19`.");
     expect(JSON.stringify(figures)).toContain("hour:19");
@@ -489,6 +501,13 @@ describe("the report as text", () => {
     expect(text(dimension)).toContain("**How:** ");
     expect(text(dimension)).not.toContain("one point higher");
     expect(text("gone")).toContain("one point higher");
+    // Two weeks on, the step still speaks about the poll it was given for.
+    const given: GivenStep[] = [{ key: "pulse_low", value: 1.5, day: ago(14), question: dimension }];
+    const later = (question: string) => render("en", view({ ...healthy, ...pulse(1.6, 10, question) }, given))[0].description;
+    const how = /\*\*How:.*/.exec(text(dimension) ?? "")?.[0];
+    expect(later("gone")).toContain(how);
+    expect(later("gone")).not.toContain("**Why:**");
+    expect(later(dimension)).toContain("**Why:**");
   });
 });
 

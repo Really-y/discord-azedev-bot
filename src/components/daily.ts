@@ -12,6 +12,7 @@ import { applyLevelRoles, progressLines } from "../services/celebrations.js";
 import {
   claimAnswer,
   countAnswers,
+  findFellowAnswer,
   getQuestion,
   isOpen,
   postAnswer,
@@ -35,9 +36,6 @@ import { logger } from "../utils/logger.js";
 const MIN_ANSWER_LENGTH = 10;
 const MAX_ANSWER_LENGTH = 1000;
 const PLACEHOLDER_LIMIT = 100;
-
-/** Below this, "how many answered" discourages more than it encourages. */
-const MIN_COUNT_SHOWN = 3;
 
 const CLAIM_TEXT = {
   claimed: "answered_reward",
@@ -188,7 +186,10 @@ async function submitAnswer(
     }
   }
 
-  const count = await countAnswers(question.id);
+  const [count, fellow] = await Promise.all([
+    countAnswers(question.id),
+    findFellowAnswer(interaction.client, channelId, discordId),
+  ]);
   const lines = [
     tDaily(lang, "answered_where", { channel: `<#${channelId}>` }),
     tDaily(lang, CLAIM_TEXT[claim], {
@@ -197,8 +198,11 @@ async function submitAnswer(
     }),
     ...progressLines(events, lang),
   ];
-  if (count >= MIN_COUNT_SHOWN) {
-    lines.push(tDaily(lang, "answered_count", { count }));
+  if (fellow) {
+    const user = `<@${fellow.discordId}>`;
+    lines.push("", tDaily(lang, "answered_fellow", { user, url: fellow.url }));
+  } else if (claim === "claimed" && count === 1) {
+    lines.push("", tDaily(lang, "answered_first"));
   }
   await interaction.editReply({
     embeds: [successEmbed(tDaily(lang, "answered_title"), lines.join("\n"))],

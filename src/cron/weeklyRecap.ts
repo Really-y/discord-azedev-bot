@@ -10,8 +10,10 @@ import { getWeekRecap } from "../services/recap.js";
 import type { WeekRecap } from "../services/recap.js";
 import { getChannelIds, getLang } from "../services/settings.js";
 import { fetchSendable } from "../services/setup.js";
+import { findOverlooked } from "../services/waitingMessages.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
+import { messageUrl } from "../utils/text.js";
 import { dayKey } from "../utils/time.js";
 
 const GOAL_IN_SIGHT = 0.7;
@@ -43,7 +45,12 @@ function goalInSight(
   return goal !== null && goal.total >= goal.target * GOAL_IN_SIGHT;
 }
 
-export function recapEmbed(recap: WeekRecap, lang: Lang): EmbedBuilder {
+export function recapEmbed(
+  recap: WeekRecap,
+  /** Links to public messages that nobody has answered. */
+  open: string[],
+  lang: Lang,
+): EmbedBuilder {
   const together = [
     recap.thanks > 0 &&
       tLeaderboard(lang, "recap_thanks", { count: recap.thanks }),
@@ -77,6 +84,13 @@ export function recapEmbed(recap: WeekRecap, lang: Lang): EmbedBuilder {
         ? tLeaderboard(lang, "recap_question_value", recap.question)
         : "",
     },
+    {
+      name: tLeaderboard(lang, "recap_open"),
+      value:
+        open.length > 0
+          ? [...open, tLeaderboard(lang, "recap_open_hint")].join("\n")
+          : "",
+    },
   ];
   return brandEmbed(
     tLeaderboard(lang, "recap_title"),
@@ -104,8 +118,13 @@ async function postWeeklyRecap(client: Client): Promise<boolean> {
     logger.info("weeklyRecap: too few active members, skipping");
     return false;
   }
+  const open = await findOverlooked(channel.guild);
+  const links = open.map(
+    ({ channelId, messageId }) =>
+      `• ${messageUrl(channel.guildId, channelId, messageId)}`,
+  );
   await channel.send({
-    embeds: [recapEmbed(recap, await getLang())],
+    embeds: [recapEmbed(recap, links, await getLang())],
     allowedMentions: { parse: [] },
   });
   return true;

@@ -7,6 +7,7 @@ import { guildMemberRemoveEvent } from "../src/events/guildMemberRemove.js";
 import { db } from "../src/services/database.js";
 import { findMemberPost } from "../src/services/memberPosts.js";
 import { processMessage } from "../src/services/messageActivity.js";
+import { addWaiting } from "../src/services/waitingMessages.js";
 import {
   findWaitingNewcomers,
   noteFirstMessage,
@@ -307,6 +308,29 @@ describe("greeter alerts", () => {
     advance(24 * 60 * MINUTE);
     await runNewcomerAlerts(client);
     expect(channel.sent).toHaveLength(3);
+  });
+
+  it("takes a greeter's plain welcome for an answer, but nobody else's talk", async () => {
+    const id = fakeId();
+    const messageId = fakeId();
+    await firstMessage(id, new Date(), { channelId: channel.id, messageId });
+    await addWaiting(id, { channelId: channel.id, messageId });
+    advance(70 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(1);
+    const say = async (isGreeter: boolean) => {
+      const message = fakeMessage({ channel, content: "Xoş gəldin! Nə üzərində işləyirsən?" });
+      if (isGreeter) message.member.roles.cache.add(GREETERS);
+      await processMessage(message as never);
+    };
+    await say(false);
+    expect((await watchOf(id))!.repliedAt).toBeNull();
+    await say(true);
+    expect((await watchOf(id))!.repliedAt).not.toBeNull();
+    expect(await db.waitingMessage.count({ where: { messageId } })).toBe(0);
+    vi.setSystemTime(new Date("2026-07-09T06:00:00Z"));
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(1);
   });
 
   it("waits for the morning and gives up after a day", async () => {

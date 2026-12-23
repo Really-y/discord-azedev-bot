@@ -118,7 +118,7 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 
 - Mesajların mətni saxlanmır, loga yazılmır və AI-yə göndərilmir. AI-yə ad və ID də getmir.
 - Kimin kimə yazdığı saxlanmır, yalnız gündəlik saylar saxlanır.
-- Cavab gözləyən mesajın mətni yox, yalnız linki və ümumi mövzusu (məsələn, “backend”) qeyd olunur: kimsə yazana qədər, ən çoxu 7 gün.
+- Cavab gözləyən mesajın mətni yox, yalnız linki və ümumi mövzusu (məsələn, “backend”) qeyd olunur: cavab gələnə qədər, ən çoxu 7 gün. Hamıya açıq kanallarda bir gündən çox gözləyənlərin linki admin hesabatında və bazar günü yekununda görünür.
 - Fərdi icmalı yalnız üzvün özü görür. Adminə 5 nəfərdən kiçik qruplar göstərilmir.
 - Həftəlik sorğu bağlananda səsləri üzvlərlə əlaqələndirən açar silinir.
 - `/mydata delete` hər şeyi silir və bot həmin üzvü bir daha qeyd etmir. Silinənlərin izi hər gecə 04:20-də baza faylından da təmizlənir. Öz ehtiyat nüsxələrini (backup) köhnələndə özün sil.

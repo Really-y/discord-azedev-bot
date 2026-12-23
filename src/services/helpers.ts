@@ -7,7 +7,7 @@ import {
 import type { Client, GuildTextBasedChannel } from "discord.js";
 import type { Prisma } from "@prisma/client";
 import { db } from "./database.js";
-import { noteMemberPost } from "./memberPosts.js";
+import { findMemberPost, noteMemberPost } from "./memberPosts.js";
 import { getLang } from "./settings.js";
 import {
   chooseHelpers,
@@ -110,8 +110,10 @@ async function askHelpers(client: Client, question: Question): Promise<void> {
     .setCustomId("prefs:open")
     .setLabel(tHelpers(lang, "join"))
     .setStyle(ButtonStyle.Secondary);
+  const isIntro = (await findMemberPost(messageId))?.kind === "intro";
   const { id } = await channel.send({
-    content: tHelpers(lang, "ask", {
+    content: tHelpers(lang, isIntro ? "ask_intro" : "ask", {
+      user: `<@${user.discordId}>`,
       helpers: helpers.map(({ discordId }) => `<@${discordId}>`).join(", "),
       topics: topics.map((topic) => topicLabel(topic, lang)).join(", "),
     }),

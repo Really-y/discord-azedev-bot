@@ -175,6 +175,31 @@ describe("messages waiting for an answer", () => {
     expect(await open()).toBe(0);
   });
 
+  it("are answered by naming the author, or by the author's thanks to someone", async () => {
+    const channel = fakeChannel();
+    const author = fakeUser();
+    await write({ author, channel, content: QUESTION });
+    advance(5 * HOUR);
+    await write({ channel, content: "Bunu yoxla: WAL rejimi", mentions: [author] });
+    expect(await open()).toBe(0);
+
+    await write({ author, channel, content: QUESTION + "!" });
+    advance(5 * HOUR);
+    await write({ author, channel, repliedUser: fakeUser(), content: "Razıyam" });
+    expect(await open()).toBe(1);
+    await write({ author, channel, repliedUser: fakeUser(), content: "Sağ ol, yoxlayıram" });
+    expect(await open()).toBe(0);
+  });
+
+  it("stay open when someone replies to another post that stands for the author", async () => {
+    const channel = fakeChannel();
+    const author = fakeUser();
+    await write({ author, channel, content: QUESTION });
+    advance(50 * HOUR);
+    await write({ channel, repliedUser: BOT_USER, referenceId: await postFor(author, "answer"), content: "Çox sağ ol!" });
+    expect(await open()).toBe(1);
+  });
+
   it("are not taken from replies, mentions or threads", async () => {
     await write({ content: QUESTION, repliedUser: fakeUser() });
     await write({ content: QUESTION, mentions: [fakeUser()] });

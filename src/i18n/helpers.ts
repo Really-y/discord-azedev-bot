@@ -11,7 +11,9 @@ const az = {
   topic_startup: "Startap və biznes",
   topic_marketing: "Marketinq",
   topic_career: "Karyera",
-  ask: "🙋 {helpers}, bu suala hələ cavab yoxdur. Mövzu: **{topics}**. Bir cümləlik istiqamət də kömək edər.\n-# Yalnız bu mövzuda köməyə razı olanlara yazılır.",
+  ask: "🙋 {helpers}, bu sual hələ açıq görünür. Mövzu: **{topics}**. Bir cümləlik istiqamət də kömək edər.\n-# Yalnız bu mövzuda köməyə razı olanlara yazılır.",
+  ask_intro:
+    "👋 {helpers}, yeni üzvümüz {user} ilə ortaq mövzunuz var: **{topics}**. Salam və bir sual kifayətdir.\n-# Yalnız bu mövzuda köməyə razı olanlara yazılır.",
   join: "Mən də kömək edərəm",
 };
 
@@ -26,7 +28,9 @@ const en: Record<keyof typeof az, string> = {
   topic_startup: "Startups and business",
   topic_marketing: "Marketing",
   topic_career: "Career",
-  ask: "🙋 {helpers}, nobody has answered this question yet. Topic: **{topics}**. Even a one-line pointer helps.\n-# Only members who offered to help with this topic are asked.",
+  ask: "🙋 {helpers}, this question still looks open. Topic: **{topics}**. Even a one-line pointer helps.\n-# Only members who offered to help with this topic are asked.",
+  ask_intro:
+    "👋 {helpers}, you share a topic with our new member {user}: **{topics}**. A hello and one question is enough.\n-# Only members who offered to help with this topic are asked.",
   join: "I can help too",
 };
 

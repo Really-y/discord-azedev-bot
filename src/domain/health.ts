@@ -613,6 +613,12 @@ export function strengths(report: HealthReport): RuleFigure[] {
 }
 
 /**
+ * The number of active members goes up and down by itself, and the poll asks
+ * about something else every week.
+ */
+const NO_GOALS: readonly RuleKey[] = ["weekly_drop", "pulse_low"];
+
+/**
  * Figures between "needs attention" and "going well", those with the most room
  * first. A community without problems still gets a step worth taking.
  */
@@ -625,8 +631,9 @@ export function improvable(report: HealthReport): RuleFigure[] {
   const rooms = new Map<RuleKey, number>();
   const figures = select(report, (rule, low, high) => {
     rooms.set(rule.key, room(rule, low, high));
-    // The number of active members goes up and down by itself.
-    return rule.key !== "weekly_drop" && room(rule, low, high) > 0;
+    // The best that a limit can stand for: "all but a few" may well be all.
+    const best = rule.better === "higher" ? high : low;
+    return !NO_GOALS.includes(rule.key) && room(rule, best, best) > 0;
   });
   return figures.sort(
     (a, b) => (rooms.get(b.key) ?? 0) - (rooms.get(a.key) ?? 0),
@@ -670,7 +677,15 @@ export interface FollowUp {
 
 export interface Plan {
   /** The one step for this week; `week` counts from 1 while it stays. */
-  step: (RuleFigure & { week: number; isOptional: boolean }) | null;
+  step:
+    | (RuleFigure & {
+        week: number;
+        /** Nothing needs attention: this is the figure with the most room. */
+        isOptional: boolean;
+        /** For the poll: the question that the step was given for. */
+        question?: string;
+      })
+    | null;
   /** Other things that need attention, for later. */
   later: RuleKey[];
   followUps: FollowUp[];
@@ -761,13 +776,13 @@ export function planWeek(
 
   const needed = recommend(report);
   const isOptional = needed.length === 0;
-  const last = given.at(-1);
-  // A step that solved its problem has done its work and makes room.
-  const others = () =>
-    improvable(report).filter(
-      ({ key }) => key !== last?.key || last.isOptional,
-    );
-  const chosen = chooseStep(isOptional ? others() : needed, given, today);
+  // A step stays for its turn until the figure is good, not only until it is
+  // out of trouble: near a threshold it would come and go every week.
+  const chosen = chooseStep(
+    isOptional ? improvable(report) : needed,
+    given,
+    today,
+  );
   // The first value stays the one to compare with, also after an interruption.
   const kept = given.find(
     (step) => step.key === chosen?.key && age(step) < TURN_DAYS,
@@ -788,6 +803,7 @@ export function planWeek(
             ...chosen,
             week: Math.floor(age(current) / WEEK) + 1,
             isOptional,
+            ...(current.question && { question: current.question }),
           }
         : null,
     later: needed
@@ -817,6 +833,7 @@ export function planWeek(
           compareFrom: addDays(step.day, rule.wait),
           settled:
             !step.isOptional &&
+            step.key !== chosen?.key &&
             typeof now !== "string" &&
             !otherQuestion &&
             !needed.some(({ key }) => key === step.key),

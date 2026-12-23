@@ -1,11 +1,12 @@
 import type { Message } from "discord.js";
 import { claimDailyAnswer } from "./dailyQuestion.js";
-import { noteFirstMessage, noteReplyTo } from "./newcomers.js";
+import { noteFirstMessage, noteReplyTo, recordReply } from "./newcomers.js";
 import { isOptedOut, recordHour, track } from "./progress.js";
 import type { ProgressEvent } from "./progress.js";
 import { passOnReply, repliedMessageId, replyTarget } from "./replies.js";
 import { addWaiting, asksEveryone, closeWaiting } from "./waitingMessages.js";
 import { topicsOf } from "../domain/helpTopics.js";
+import type { HelpTopic } from "../domain/helpTopics.js";
 import { bareText, isMeaningful } from "../domain/messageQuality.js";
 import type { MetricDelta } from "../domain/metrics.js";
 import {
@@ -63,6 +64,14 @@ function addNew(set: Set<string>, value: string): number {
   return 1;
 }
 
+/** What the question is about, or else what its channel is about. */
+function questionTopics({ content, channel }: Message): HelpTopic[] {
+  const topics = topicsOf(content);
+  if (topics.length > 0 || channel.isDMBased()) return topics;
+  const named = channel.isThread() ? channel.parent : channel;
+  return topicsOf(named?.name ?? "");
+}
+
 export async function processMessage(
   message: Message,
 ): Promise<ProgressEvent[]> {
@@ -71,7 +80,10 @@ export async function processMessage(
   // Even a "👋" from someone the bot keeps no record of is an answer.
   const target = await replyTarget(message);
   if (target) await passOnReply(message, target);
-  const isAnswer = await closeWaiting(message, target?.discordId ?? null);
+  for (const { id } of message.mentions.users.values()) {
+    if (id !== discordId) await recordReply(id);
+  }
+  const isAnswer = await closeWaiting(message, target);
 
   if (await isOptedOut(discordId)) return [];
   if (!isMeaningful(message.content) && message.attachments.size === 0) {
@@ -98,7 +110,7 @@ export async function processMessage(
     await addWaiting(discordId, {
       channelId,
       messageId: message.id,
-      topics: isQuestion ? topicsOf(message.content) : [],
+      topics: isQuestion ? questionTopics(message) : [],
     });
   }
 

@@ -2,13 +2,16 @@ import { ChannelType, PermissionFlagsBits } from "discord.js";
 import type { Guild, GuildMember, Message } from "discord.js";
 import type { Prisma } from "@prisma/client";
 import { db } from "./database.js";
+import { noteGreeting } from "./newcomers.js";
 import { repliedMessageId } from "./replies.js";
+import type { ReplyTarget } from "./replies.js";
 import { joinTopics } from "../domain/helpTopics.js";
 import type { HelpTopic } from "../domain/helpTopics.js";
 import {
   endsWithQuestion,
   looksLikeQuestion,
   saysSolved,
+  saysThanks,
 } from "../domain/messageQuality.js";
 import { isNewcomer } from "../domain/newcomers.js";
 import { hashSeed } from "../domain/quests.js";
@@ -18,7 +21,11 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 /** Before that, a message is not overlooked yet. */
 const MIN_WAIT_MS = 30 * MINUTE_MS;
-/** How long after a question, or a call for help, plain talk may answer it. */
+/**
+ * How long after a question, or the bot's call for help, plain talk may be the
+ * answer. In simulated months an hour lost more open questions than half an
+ * hour, and spared no needless call for help.
+ */
 const SAME_TALK_MS = 30 * MINUTE_MS;
 const MAX_AGE_MS = 7 * DAY_MS;
 const MAX_LINKS = 2;
@@ -67,28 +74,23 @@ export function asksEveryone(message: Message): boolean {
 }
 
 /**
- * Takes messages off the list that this one answers: the one it replies to, or
- * without a reply, whatever was asked in the channel within the last half hour.
- * People often answer without using "reply", but what is said hours later is
+ * Takes messages off the list that this one answers. `target` is the member it
+ * replies to, also when the bot stood in between. Returns whether there was
+ * anything to take off.
+ *
+ * Without "reply" or a mention, a message counts as an answer only shortly
+ * after the question or the bot's call for help. What is said hours later is
  * mostly about something else, and an open question that nobody is shown again
- * stays open forever. `repliedMember` is the author of the replied message,
- * also when the bot stood in between, as with its call for help. Returns
- * whether there was anything to take off.
+ * stays open forever.
  */
 export async function closeWaiting(
   message: Message,
-  repliedMember: string | null,
+  target: ReplyTarget | null,
 ): Promise<boolean> {
   const { channelId, author, content } = message;
   const others = { channelId, user: { discordId: { not: author.id } } };
-  const around = (time: Date) => ({
-    gte: new Date(time.getTime() - SAME_TALK_MS),
-    lte: new Date(time.getTime() + SAME_TALK_MS),
-  });
-  const recent = [
-    { createdAt: around(new Date()) },
-    { askedAt: around(new Date()) },
-  ];
+  const recently = { gte: new Date(Date.now() - SAME_TALK_MS) };
+  const recent = [{ createdAt: recently }, { askedAt: recently }];
   const repliedMessage = repliedMessageId(message);
   // A thread has the ID of the message it was started from.
   const answered = await db.waitingMessage.findFirst({
@@ -100,30 +102,40 @@ export async function closeWaiting(
   const closed: Prisma.WaitingMessageWhereInput[] = [];
   if (answered) {
     // With the other parts of a question that was split over several messages.
-    const { userId, createdAt } = answered;
+    const time = answered.createdAt.getTime();
     closed.push({
       channelId: answered.channelId,
-      userId,
-      createdAt: around(createdAt),
+      userId: answered.userId,
+      createdAt: {
+        gte: new Date(time - SAME_TALK_MS),
+        lte: new Date(time + SAME_TALK_MS),
+      },
     });
   }
-  if (repliedMember && repliedMember !== author.id) {
-    const isCallForHelp = message.mentions.repliedUser?.bot;
+  if (target) {
+    const isCallForHelp = target.via === "question" || target.via === "alert";
     closed.push({
       channelId,
-      user: { discordId: repliedMember },
+      user: { discordId: target.discordId },
       // A reply to something else they said answers only what is still fresh.
       ...(!isCallForHelp && { OR: recent }),
     });
   }
-  // Two people asking one after the other are not answering each other.
-  if (!repliedMessage && !endsWithQuestion(content)) {
-    closed.push({ ...others, OR: recent });
+  const named = [...message.mentions.users.values()]
+    .map(({ id }) => id)
+    .filter((id) => id !== author.id && id !== target?.discordId);
+  if (named.length > 0) {
+    closed.push({ channelId, user: { discordId: { in: named } } });
   }
-  if (saysSolved(content)) {
+  if (!repliedMessage) {
+    closed.push({ messageId: { in: await noteGreeting(message) } });
+    // Two people asking one after the other are not answering each other.
+    if (!endsWithQuestion(content)) closed.push({ ...others, OR: recent });
+  }
+  // "Thanks, checking" in reply to someone: the question has its answer.
+  if (saysSolved(content) || (repliedMessage && saysThanks(content))) {
     closed.push({ channelId, user: { discordId: author.id } });
   }
-  if (closed.length === 0) return false;
   const { count } = await db.waitingMessage.deleteMany({
     where: { OR: closed },
   });
@@ -174,18 +186,19 @@ export async function findWaiting(
 }
 
 /** What everyone can see and nobody has answered for a day, for the admins. */
-export async function findOverlooked(guild: Guild): Promise<WaitingEntry[]> {
+export async function findOverlooked(
+  guild: Guild,
+): Promise<(WaitingEntry & { isNewcomer: boolean })[]> {
   const entries = await listWaiting(DAY_MS);
   const visible = entries.filter(({ channelId }) => {
     const channel = guild.channels.cache.get(channelId);
     if (!channel || channel.type === ChannelType.PrivateThread) return false;
     return isPublicChannel(guild, channel);
   });
-  const isNew = ({ user }: WaitingRow) => isNewcomer(user);
-  return [...visible.filter(isNew), ...visible.filter((e) => !isNew(e))].slice(
-    0,
-    MAX_OVERLOOKED,
-  );
+  return visible
+    .map((entry) => ({ ...entry, isNewcomer: isNewcomer(entry.user) }))
+    .sort((a, b) => Number(b.isNewcomer) - Number(a.isNewcomer))
+    .slice(0, MAX_OVERLOOKED);
 }
 
 type WaitingRow = Prisma.WaitingMessageGetPayload<{

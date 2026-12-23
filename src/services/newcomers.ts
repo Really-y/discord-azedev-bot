@@ -1,6 +1,8 @@
+import type { Message } from "discord.js";
 import { db } from "./database.js";
 import { ensureUser } from "./points.js";
 import { withMemberLock } from "./progress.js";
+import { getGreeterRoleId } from "./settings.js";
 import { isNewcomer } from "../domain/newcomers.js";
 import type { Arrival } from "../domain/newcomers.js";
 
@@ -311,6 +313,30 @@ export async function markAnswered(
   repliedAt: Date,
 ): Promise<void> {
   await markReplied({ userId }, repliedAt);
+}
+
+/** How long after an alert a greeter's message is taken for the greeting. */
+const GREETING_MS = 30 * 60 * 1000;
+
+/**
+ * Greeters often just write "welcome" after an alert, without "reply". Returns
+ * the first messages that are answered by it.
+ */
+export async function noteGreeting(message: Message): Promise<string[]> {
+  const greeters = await getGreeterRoleId();
+  if (!greeters || !message.member?.roles.cache.has(greeters)) return [];
+  const recently = { gte: new Date(Date.now() - GREETING_MS) };
+  const watches = await db.newcomerWatch.findMany({
+    where: {
+      channelId: message.channelId,
+      repliedAt: null,
+      user: { discordId: { not: message.author.id } },
+      OR: [{ alertedAt: recently }, { remindedAt: recently }],
+    },
+    select: { userId: true, messageId: true },
+  });
+  for (const { userId } of watches) await markAnswered(userId, new Date());
+  return watches.map(({ messageId }) => messageId);
 }
 
 /** True for exactly one caller, and only while the newcomer is still waiting. */

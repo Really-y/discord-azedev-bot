@@ -1,4 +1,4 @@
-import { PermissionsBitField } from "discord.js";
+import { Collection, PermissionsBitField } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dailyCommand } from "../src/commands/daily.js";
 import { dailyComponents, legacyDailyPing } from "../src/components/daily.js";
@@ -21,7 +21,7 @@ import { processMessage } from "../src/services/messageActivity.js";
 import { getDailyHour, SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { DAILY_PARTICIPATION_POINTS } from "../src/utils/constants.js";
 import { addDays, dayKeyToDate } from "../src/utils/time.js";
-import { fakeChannel, fakeGuild, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
+import { BOT_USER, fakeChannel, fakeGuild, fakeId, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
 
 vi.mock("../src/services/ai.js", () => ({ generateDailyQuestion: vi.fn() }));
 const ai = vi.mocked(generateDailyQuestion);
@@ -297,16 +297,35 @@ describe("answering", () => {
     expect(await balance(author.id)).toHaveLength(1);
   });
 
-  it("shows how many answered only from three people up", async () => {
+  it("points to someone else's answer: one without a reply first, never of someone who opted out", async () => {
     const env = await posted();
-    const texts: string[] = [];
-    for (let i = 0; i < 3; i++) {
-      const { interaction, run } = submit(env, env.question.id, newId(), "Uzun bir cavab");
+    const { id } = env.question;
+    const reply = async () => {
+      const { interaction, run } = submit(env, id, fakeId(), "Mənim cavabım budur");
       await run();
-      texts.push(interaction.text());
-    }
-    expect(texts[1]).not.toContain("nəfər cavab verib");
-    expect(texts[2]).toContain("3 nəfər cavab verib");
+      return interaction.text();
+    };
+    expect(await reply()).toContain("İlk cavab səninkidir");
+
+    const [quiet, talked, hidden] = [fakeUser(), fakeUser(), fakeUser()];
+    await db.user.create({ data: { discordId: hidden.id, username: "", trackingOptOut: true } });
+    const post = (author: { id: string; bot?: boolean }, content: string, referenceId?: string) => {
+      const message: any = fakeMessage({ author: author as never, content, referenceId });
+      message.url = `url-${message.id}`;
+      return message;
+    };
+    const old = post(BOT_USER, `<@${quiet.id}>`);
+    const popular = post(talked, "Mən həmişə test yazıram");
+    const messages = [
+      post(hidden, "Mən heç vaxt yazmıram"), post(quiet, "Tam razıyam səninlə", popular.id), post(BOT_USER, "Günün sualı"),
+      post(quiet, "ok"), popular, old,
+    ];
+    env.thread!.messages.fetch = vi.fn(async () => new Collection(messages.map((message) => [message.id, message])));
+    expect(await reply()).toContain(`<@${quiet.id}> də cavab yazıb: [bax](${old.url})`);
+    messages.pop();
+    expect(await reply()).toContain(`<@${talked.id}> də cavab yazıb: [bax](${popular.url})`);
+    env.thread!.messages.fetch = vi.fn(async () => { throw new Error("Missing Access"); });
+    expect(await reply()).not.toMatch(/də cavab yazıb|İlk cavab səninkidir/);
   });
 
   it("keeps the first answer available when posting fails", async () => {
