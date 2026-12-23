@@ -1,6 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import type { ButtonInteraction, Guild, GuildMember } from "discord.js";
-import { FREEZE_EVERY_DAYS, MAX_FREEZES } from "../domain/streak.js";
 import { tShop } from "../i18n/shop.js";
 import type { Lang } from "../i18n/translate.js";
 import { getLang } from "../services/settings.js";
@@ -27,10 +26,6 @@ import {
 
 const BUTTONS_PER_ROW = 5;
 
-function entryName(entry: ShopEntry, lang: Lang): string {
-  return entry.kind === "freeze" ? tShop(lang, "freeze_name") : entry.name;
-}
-
 function backRow(lang: Lang, ...before: ButtonBuilder[]) {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     ...before,
@@ -48,17 +43,8 @@ function entryText(
   lang: Lang,
 ): string {
   const lines = [
-    tShop(lang, "line", {
-      name: entry.kind === "freeze" ? tShop(lang, "freeze") : entry.name,
-      price: entry.price,
-    }),
-    entry.kind === "freeze"
-      ? tShop(lang, "freeze_body", {
-          freezes: user.streakFreezes,
-          max: MAX_FREEZES,
-          days: FREEZE_EVERY_DAYS,
-        })
-      : tShop(lang, "role_body", { role: `<@&${entry.roleId}>` }),
+    tShop(lang, "line", { name: entry.name, price: entry.price }),
+    tShop(lang, "role_body", { role: `<@&${entry.roleId}>` }),
   ];
   if (blocker && blocker !== "opted_out") {
     const missing = entry.price - user.azcPoints;
@@ -68,10 +54,9 @@ function entryText(
 }
 
 function buttonRows(buttons: ButtonBuilder[]) {
-  const [freeze, ...roles] = buttons;
-  const groups = [[freeze]];
-  for (let i = 0; i < roles.length; i += BUTTONS_PER_ROW) {
-    groups.push(roles.slice(i, i + BUTTONS_PER_ROW));
+  const groups: ButtonBuilder[][] = [];
+  for (let i = 0; i < buttons.length; i += BUTTONS_PER_ROW) {
+    groups.push(buttons.slice(i, i + BUTTONS_PER_ROW));
   }
   return groups.map((group) =>
     new ActionRowBuilder<ButtonBuilder>().addComponents(group),
@@ -100,16 +85,14 @@ export async function renderShop(
       ...offers.map(({ entry, blocker }) =>
         entryText(entry, user, blocker, lang),
       ),
+      ...(offers.length === 0 ? [tShop(lang, "empty")] : []),
     ].join("\n\n"),
   );
   const buttons = offers.map(({ entry, blocker }) =>
     new ButtonBuilder()
       .setCustomId(`shop:buy:${entry.key}`)
       .setLabel(
-        tShop(lang, "buy", {
-          name: entryName(entry, lang),
-          price: entry.price,
-        }),
+        tShop(lang, "buy", { name: entry.name, price: entry.price }),
       )
       .setStyle(ButtonStyle.Primary)
       .setDisabled(blocker !== null),
@@ -162,7 +145,7 @@ async function showConfirmation(
       infoEmbed(
         tShop(lang, "confirm_title"),
         tShop(lang, "confirm_body", {
-          name: entryName(entry, lang),
+          name: entry.name,
           price: entry.price,
           balance: user.azcPoints,
           after: user.azcPoints - entry.price,
@@ -202,7 +185,7 @@ async function completePurchase(
       successEmbed(
         tShop(lang, "bought_title"),
         tShop(lang, "bought_body", {
-          name: entry ? entryName(entry, lang) : "",
+          name: entry?.name ?? "",
           balance,
         }),
       ),

@@ -45,7 +45,8 @@ export function serialise(method: string, payload: unknown): SentPayload {
   }
   const components = ((options.components as unknown[]) ?? []).map(toJson);
   if (components.length > 5) throw new Error("More than 5 action rows");
-  if (!content && embeds.length === 0 && components.length === 0 && method !== "deferReply" && method !== "deferUpdate" && method !== "showModal") {
+  // An update keeps whatever it does not mention.
+  if (method !== "update" && !content && embeds.length === 0 && components.length === 0 && method !== "deferReply" && method !== "deferUpdate" && method !== "showModal") {
     throw new Error(`${method} would send an empty message`);
   }
   return {
@@ -223,6 +224,8 @@ export function fakeChannel(id = fakeId()) {
     isDMBased: () => false,
     isVoiceBased: () => false,
     toString: () => `<#${id}>`,
+    guildId: "1",
+    permissionsFor: () => new PermissionsBitField(PermissionsBitField.All),
     members: { add: vi.fn(async () => undefined) },
     threads: { create: vi.fn(makeThread) },
     messages: { fetch: vi.fn(async () => ({ edit: vi.fn(async () => ({})) })) },
@@ -261,6 +264,7 @@ export interface FakeMessageOptions {
   repliedUser?: ReturnType<typeof fakeUser> | null;
   referenceId?: string;
   referenceContent?: string;
+  referenceComponents?: unknown[];
   joinedAt?: Date | null;
   mentions?: ReturnType<typeof fakeUser>[];
   guild?: ReturnType<typeof fakeGuild>;
@@ -287,11 +291,12 @@ export function fakeMessage(input: FakeMessageOptions = {}) {
         : null,
     mentions: {
       repliedUser: input.repliedUser ?? null,
-      users: { first: () => input.mentions?.[0], values: () => input.mentions ?? [] },
+      users: { size: input.mentions?.length ?? 0, first: () => input.mentions?.[0], values: () => input.mentions ?? [] },
     },
     fetchReference: vi.fn(async () => ({
       author: input.repliedUser,
       content: input.referenceContent ?? "",
+      components: input.referenceComponents ?? [],
     })),
     inGuild: () => true,
     replies,

@@ -1,12 +1,10 @@
 import type { Message } from "discord.js";
-import { answerAuthor, claimDailyAnswer } from "./dailyQuestion.js";
-import {
-  newcomerForMessage,
-  noteFirstMessage,
-  noteReplyTo,
-} from "./newcomers.js";
+import { claimDailyAnswer } from "./dailyQuestion.js";
+import { noteFirstMessage, noteReplyTo } from "./newcomers.js";
+import { closeQuestions, noteQuestion } from "./openQuestions.js";
 import { isOptedOut, recordHour, track } from "./progress.js";
 import type { ProgressEvent } from "./progress.js";
+import { passOnReply, replyTarget } from "./replies.js";
 import { isMeaningful, plainText } from "../domain/messageQuality.js";
 import type { MetricDelta } from "../domain/metrics.js";
 import {
@@ -64,35 +62,15 @@ function addNew(set: Set<string>, value: string): number {
   return 1;
 }
 
-/** The human being replied to, or null. */
-async function repliedHuman(message: Message): Promise<string | null> {
-  if (!message.reference?.messageId) return null;
-  const author =
-    message.mentions.repliedUser ??
-    (await message.fetchReference().catch(() => null))?.author;
-  if (!author) return null;
-  const targetId = author.bot
-    ? await writtenThroughBot(message, message.reference.messageId)
-    : author.id;
-  return targetId === message.author.id ? null : targetId;
-}
-
-/** Who wrote an introduction or a daily answer that the bot posted for them. */
-async function writtenThroughBot(
-  message: Message,
-  originalId: string,
-): Promise<string | null> {
-  const newcomer = await newcomerForMessage(originalId);
-  if (newcomer) return newcomer;
-  const original = await message.fetchReference().catch(() => null);
-  if (!original || original.author.id !== message.client.user.id) return null;
-  return answerAuthor(original.content);
-}
-
 export async function processMessage(
   message: Message,
 ): Promise<ProgressEvent[]> {
   const { id: discordId, username } = message.author;
+  // Even a "👋" from someone the bot keeps no record of is an answer.
+  const target = await replyTarget(message);
+  if (target) await passOnReply(message, target);
+  await closeQuestions(message);
+
   if (await isOptedOut(discordId)) return [];
   if (!isMeaningful(message.content) && message.attachments.size === 0) {
     return [];
@@ -128,10 +106,11 @@ export async function processMessage(
     await recordHour(dayKey(), localHour());
   }
 
-  const targetId = await repliedHuman(message);
-  if (targetId && !repeated) {
-    const firstToday = addNew(entry.people, targetId);
-    const welcomed = await noteReplyTo(targetId);
+  if (counts) await noteQuestion(message);
+
+  if (target && !repeated) {
+    const firstToday = addNew(entry.people, target.discordId);
+    const welcomed = await noteReplyTo(target.discordId);
     if (counts) metrics.replies = 1;
     metrics.peopleReached = firstToday;
     // Once per newcomer per day, so a long chat is not a stream of rewards.

@@ -13,6 +13,7 @@ import { generateDailyQuestion } from "../src/services/ai.js";
 import {
   catchUpDailyQuestion,
   claimDailyAnswer,
+  getOpenQuestion,
   postDailyQuestion,
 } from "../src/services/dailyQuestion.js";
 import { db } from "../src/services/database.js";
@@ -122,6 +123,31 @@ describe("topics and fallbacks", () => {
     expect(cleanQuestion('  "Niyə?"\n')).toBe("Niyə?");
     expect(cleanQuestion("x".repeat(500))).toBeNull();
     expect(cleanQuestion(null)).toBeNull();
+  });
+});
+
+describe("a question nobody answered", () => {
+  const next = (days: number) => vi.setSystemTime(new Date(Date.parse("2026-07-08T08:00:00Z") + days * DAY));
+
+  it("stays open one more day, then makes way for a new one", async () => {
+    const env = await posted();
+    next(1);
+    expect((await postDailyQuestion(env.client)).status).toBe("still_open");
+    expect((await getOpenQuestion())?.id).toBe(env.question.id);
+    // An answer today is about the open question: it must not be cut short.
+    await submit(env, env.question.id, newId(), "Məncə Git daha rahatdır").run();
+    expect((await postDailyQuestion(env.client)).status).toBe("still_open");
+    next(2);
+    expect((await postDailyQuestion(env.client)).status).toBe("posted");
+  });
+
+  it("does not hold back the next one when it was answered, or when an admin asks", async () => {
+    const env = await posted();
+    next(1);
+    expect((await postDailyQuestion(env.client, { replace: true })).status).toBe("posted");
+    await submit(env, (await db.dailyQuestion.findFirstOrThrow({ orderBy: { date: "desc" } })).id, newId(), "Məncə Rust daha rahatdır").run();
+    next(2);
+    expect((await postDailyQuestion(env.client)).status).toBe("posted");
   });
 });
 

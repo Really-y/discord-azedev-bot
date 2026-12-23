@@ -35,7 +35,7 @@ const ANSWER_MAX = 400;
 
 const INTRO_FIELDS = [
   { id: "doing", required: true },
-  { id: "learning", required: true },
+  { id: "learning", required: false },
   { id: "fun", required: false },
 ] as const;
 

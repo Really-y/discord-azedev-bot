@@ -9,6 +9,7 @@ import { ordinalSuffix } from "../i18n/ordinal.js";
 import { tProgress } from "../i18n/progress.js";
 import { tQuest } from "../i18n/quests.js";
 import type { Lang } from "../i18n/translate.js";
+import { ROLE_THRESHOLDS } from "../utils/constants.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
 
@@ -24,15 +25,12 @@ export function progressLines(events: ProgressEvent[], lang: Lang): string[] {
           }),
         ];
       case "streak": {
-        const line = event.milestone
-          ? tProgress(lang, "streak_milestone", {
-              days: event.days,
-              points: event.points,
-            })
-          : tProgress(lang, `streak_${event.outcome}`, { days: event.days });
-        return event.freezeEarned
-          ? [line, tProgress(lang, "freeze_earned")]
-          : [line];
+        const key = event.milestone
+          ? "streak_milestone"
+          : (`streak_${event.outcome}` as const);
+        return [
+          tProgress(lang, key, { weeks: event.weeks, points: event.points }),
+        ];
       }
       case "quest":
         return [
@@ -55,16 +53,26 @@ export function progressLines(events: ProgressEvent[], lang: Lang): string[] {
   });
 }
 
+/** Achievements that say something about helping others. */
+const PUBLIC_ACHIEVEMENTS: readonly string[] = [
+  "helping_hand",
+  "mentor",
+  "greeter",
+  "host",
+] satisfies AchievementKey[];
+
+const ROLE_LEVELS: readonly number[] = Object.values(ROLE_THRESHOLDS);
+
 /**
- * Events big enough to interrupt a public channel. Everyday progress stays
- * silent there: frequent bot messages push real conversation off the screen.
+ * Events that matter to others: a new role, or help given. Everything else is
+ * visible in /profile. In a small server, announcing every step would make the
+ * bot the loudest member.
  */
 export function publicEvents(events: ProgressEvent[]): ProgressEvent[] {
   return events.filter(
     (event) =>
-      event.type === "level_up" ||
-      (event.type === "streak" && event.milestone !== null) ||
-      (event.type === "achievement" && event.key !== "first_words"),
+      (event.type === "level_up" && ROLE_LEVELS.includes(event.level)) ||
+      (event.type === "achievement" && PUBLIC_ACHIEVEMENTS.includes(event.key)),
   );
 }
 

@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from "discord.js";
+import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import { renderLeaderboard } from "../components/leaderboard.js";
 import type {
   LeaderboardCategory,
@@ -40,6 +40,9 @@ export const leaderboardCommand: SlashCommand = {
       page: 0,
       viewerId: interaction.user.id,
     };
-    await interaction.reply(await renderLeaderboard(view, await getLang()));
+    await interaction.reply({
+      ...(await renderLeaderboard(view, await getLang())),
+      flags: MessageFlags.Ephemeral,
+    });
   },
 };

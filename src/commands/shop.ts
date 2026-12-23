@@ -149,11 +149,14 @@ export const shopCommand: SlashCommand = {
 
   async autocomplete(interaction) {
     const typed = interaction.options.getFocused().toLowerCase();
-    const choices = (await listShop()).flatMap((entry) =>
-      entry.kind === "role" && entry.name.toLowerCase().includes(typed)
-        ? [{ name: `${entry.name} · ${entry.price} AzC`, value: entry.key }]
-        : [],
+    const matching = (await listShop()).filter((entry) =>
+      entry.name.toLowerCase().includes(typed),
     );
-    await interaction.respond(choices);
+    await interaction.respond(
+      matching.map(({ name, price, key }) => ({
+        name: `${name} · ${price} AzC`,
+        value: key,
+      })),
+    );
   },
 };

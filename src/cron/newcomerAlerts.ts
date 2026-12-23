@@ -61,6 +61,10 @@ async function alertGreeters(
       return;
     }
   }
+  // Nobody would be notified, and a public "nobody replied" helps no one.
+  if (channel && "guild" in channel) {
+    if (!channel.guild.roles.cache.get(roleId)?.members.size) return;
+  }
   // Claimed even when the channel is unusable, so it is not retried all day.
   if (!(await claimAlert(newcomer.userId)) || !channel?.isSendable()) return;
   await channel.send({

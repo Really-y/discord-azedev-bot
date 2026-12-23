@@ -18,7 +18,6 @@ export type InsightsResult =
       access: "ok";
       report: InsightsReport;
       motivation: MotivationType | null;
-      streakFreezes: number;
     };
 
 export async function giveInsightsConsent(
@@ -64,7 +63,6 @@ export async function loadInsights(discordId: string): Promise<InsightsResult> {
     motivation: isMotivationType(user.motivationType)
       ? user.motivationType
       : null,
-    streakFreezes: user.streakFreezes,
   };
 }
 

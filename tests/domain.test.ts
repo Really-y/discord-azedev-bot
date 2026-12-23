@@ -1,51 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { advanceStreak, needsActionToday, visibleStreak } from "../src/domain/streak.js";
+import { advanceStreak, countsThisWeek, nextMilestone, visibleStreak } from "../src/domain/streak.js";
 import type { StreakState } from "../src/domain/streak.js";
 import { QUESTS, QUEST_SLOTS, pickQuest, pickQuests, questFit } from "../src/domain/quests.js";
-import { isMeaningful } from "../src/domain/messageQuality.js";
+import { isMeaningful, looksLikeQuestion } from "../src/domain/messageQuality.js";
 import { isOwnAction } from "../src/domain/metrics.js";
 import { addDays } from "../src/utils/time.js";
 
+// 2026-07-06 is a Monday.
 const state = (over: Partial<StreakState> = {}): StreakState => ({
   currentStreak: 5,
   longestStreak: 9,
-  lastStreakDay: "2026-07-10",
-  streakFreezes: 1,
+  lastStreakWeek: "2026-07-06",
   ...over,
 });
 
 describe("streak", () => {
-  it("starts, extends once per day, and ignores clock skew", () => {
-    const first = advanceStreak(state({ currentStreak: 0, longestStreak: 0, lastStreakDay: null }), "2026-07-10");
-    expect(first).toMatchObject({ outcome: "started", state: { currentStreak: 1, longestStreak: 1 } });
-    expect(advanceStreak(state(), "2026-07-10").outcome).toBe("unchanged");
-    expect(advanceStreak(state(), "2026-07-09").outcome).toBe("unchanged");
-    expect(advanceStreak(state(), "2026-07-11")).toMatchObject({ outcome: "extended", state: { currentStreak: 6 } });
+  it("starts, extends once per week, and ignores clock skew", () => {
+    const first = advanceStreak(state({ currentStreak: 0, longestStreak: 0, lastStreakWeek: null }), "2026-07-12");
+    expect(first).toMatchObject({
+      outcome: "started", state: { currentStreak: 1, longestStreak: 1, lastStreakWeek: "2026-07-06" },
+    });
+    for (const day of ["2026-07-06", "2026-07-12", "2026-07-03"]) {
+      expect(advanceStreak(state(), day).outcome).toBe("unchanged");
+    }
+    expect(advanceStreak(state(), "2026-07-13")).toMatchObject({ outcome: "extended", state: { currentStreak: 6 } });
   });
 
-  it("spends a freeze for each missed day, or restarts when there are too few", () => {
-    const saved = advanceStreak(state(), "2026-07-12");
-    expect(saved).toMatchObject({ outcome: "saved", freezesUsed: 1, state: { currentStreak: 6, streakFreezes: 0 } });
-    const restarted = advanceStreak(state(), "2026-07-13");
-    expect(restarted).toMatchObject({
-      outcome: "restarted",
-      freezesUsed: 0,
-      state: { currentStreak: 1, longestStreak: 9, streakFreezes: 1 },
+  it("forgives one missed week and keeps the record after two", () => {
+    expect(advanceStreak(state(), "2026-07-26")).toMatchObject({ outcome: "extended", state: { currentStreak: 6 } });
+    expect(advanceStreak(state(), "2026-07-27")).toMatchObject({
+      outcome: "restarted", state: { currentStreak: 1, longestStreak: 9 },
     });
   });
 
-  it("earns a freeze every seven days up to the maximum", () => {
-    const seventh = advanceStreak(state({ currentStreak: 6 }), "2026-07-11");
-    expect(seventh).toMatchObject({ freezeEarned: true, milestone: 7, state: { streakFreezes: 2 } });
-    const full = advanceStreak(state({ currentStreak: 13, streakFreezes: 2 }), "2026-07-11");
-    expect(full).toMatchObject({ freezeEarned: false, milestone: 14, state: { streakFreezes: 2 } });
+  it("reaches milestones, and has none after the last", () => {
+    expect(advanceStreak(state({ currentStreak: 7 }), "2026-07-13").milestone).toBe(8);
+    expect(advanceStreak(state(), "2026-07-13").milestone).toBeNull();
+    expect(nextMilestone(8)).toBe(12);
+    expect(nextMilestone(52)).toBeNull();
   });
 
   it("displays a streak only while it can still be continued", () => {
-    expect(visibleStreak(state(), "2026-07-12")).toBe(5);
-    expect(visibleStreak(state(), "2026-07-13")).toBe(0);
-    expect(needsActionToday(state(), "2026-07-11")).toBe(true);
-    expect(needsActionToday(state(), "2026-07-10")).toBe(false);
+    expect(visibleStreak(state(), "2026-07-26")).toBe(5);
+    expect(visibleStreak(state(), "2026-07-27")).toBe(0);
+    expect(countsThisWeek(state(), "2026-07-12")).toBe(true);
+    expect(countsThisWeek(state(), "2026-07-13")).toBe(false);
   });
 });
 
@@ -67,7 +66,7 @@ describe("quests", () => {
       }
     }
     expect(seen.size).toBe(QUESTS.length);
-    expect(seen.get("thank_1")!).toBeGreaterThan(seen.get("reach_3")! * 2);
+    expect(seen.get("reply_2")!).toBeGreaterThan(seen.get("reach_2")! * 2);
   });
 
   const everyDay = (fit: Parameters<typeof questFit>[0]) =>
@@ -86,7 +85,7 @@ describe("quests", () => {
   it("starts newcomers with small steps and does not repeat yesterday", () => {
     const first = everyDay({ ...busy, isNewcomer: true }).flat();
     expect(new Set(first.map((q) => q.key))).toEqual(
-      new Set(["say_hi", "react_3", "two_channels", "reply_2", "thank_1", "answer_daily"]),
+      new Set(["say_hi", "react_3", "two_channels", "reply_2", "reach_2", "answer_daily"]),
     );
     const next = everyDay({ ...busy, yesterday: ["say_hi", "reply_2", "voice_15"] }).flat().map((q) => q.key);
     expect(next).not.toContain("say_hi");
@@ -101,6 +100,12 @@ describe("message quality", () => {
   it.each(["", "k", "...", "aaaaaaaa", "ahahahah", "https://example.com/abc", "<@123456789012345678>", "😂😂😂😂"])(
     "rejects %j",
     (text) => expect(isMeaningful(text)).toBe(false),
+  );
+  it.each(["Prisma ilə SQLite kim işlədib?", "Bunu necə düzəldim?? kömək edin", "Hansı kitab yaxşıdır? (Rust üçün)"])(
+    "sees a question in %j", (text) => expect(looksLikeQuestion(text)).toBe(true),
+  );
+  it.each(["Necəsən?", "Nə?", "Bu gün hava yaxşıdır", "bax https://example.com/a?b=c burada var", "```a ? b : c d e```"])(
+    "sees none in %j", (text) => expect(looksLikeQuestion(text)).toBe(false),
   );
   it("does not treat being thanked as the member's own action", () => {
     expect(isOwnAction({ thanksReceived: 1 })).toBe(false);

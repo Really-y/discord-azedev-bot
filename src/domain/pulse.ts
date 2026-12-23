@@ -18,10 +18,13 @@ export type PulseDimension = (typeof PULSE_DIMENSIONS)[number];
 
 export const PULSE_SCORES = [1, 2, 3, 4, 5] as const;
 
-/** Monday 12:00 to Thursday 12:00, community time. */
+/**
+ * Tuesday 12:00 to Thursday 12:00, community time. Monday already has the new
+ * goal and the health report.
+ */
 const PULSE_HOUR = 12;
 const CLOSE_AFTER_DAYS = 3;
-/** After downtime a pulse may still open until Tuesday evening. */
+/** After downtime a pulse may still open until a day before it closes. */
 const LATE_OPEN_HOURS = { from: 9, to: 21 };
 
 /** Averages closer than this are reported as unchanged. */
@@ -37,11 +40,10 @@ export function nextDimension(last: string | null): PulseDimension {
 }
 
 export function canOpenPulse(day: string, hour: number): boolean {
-  if (hour >= LATE_OPEN_HOURS.to) return false;
   const weekday = daysBetween(weekStart(day), day);
   return (
-    (weekday === 0 && hour >= PULSE_HOUR) ||
-    (weekday === 1 && hour >= LATE_OPEN_HOURS.from)
+    (weekday === 1 && hour >= PULSE_HOUR && hour < LATE_OPEN_HOURS.to) ||
+    (weekday === 2 && hour >= LATE_OPEN_HOURS.from && hour < PULSE_HOUR)
   );
 }
 

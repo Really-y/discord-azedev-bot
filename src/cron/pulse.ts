@@ -14,7 +14,7 @@ import { logger } from "../utils/logger.js";
 import { dayKey, localHour } from "../utils/time.js";
 
 /**
- * Opens the pulse on Monday 12:00 and closes it on Thursday 12:00. It runs
+ * Opens the pulse on Tuesday 12:00 and closes it on Thursday 12:00. It runs
  * every hour and acts only when something is due, so a tick missed during
  * downtime is made up an hour later at most.
  */

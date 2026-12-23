@@ -27,10 +27,10 @@ let guild: any;
 let member: ReturnType<typeof fakeMember>;
 let counter = 0;
 
-async function newMember(points: number, freezes = 1) {
+async function newMember(points: number) {
   const id = `shopper${++counter}`;
   member = fakeMember(fakeUser(id, id));
-  await db.user.create({ data: { discordId: id, username: id, azcPoints: points, streakFreezes: freezes } });
+  await db.user.create({ data: { discordId: id, username: id, azcPoints: points } });
   return id;
 }
 const user = () => db.user.findUniqueOrThrow({ where: { discordId: member.id } });
@@ -62,36 +62,33 @@ beforeEach(async () => {
 });
 
 describe("buying", () => {
-  it("shows the balance after, then sells a freeze once per confirmation", async () => {
+  it("explains an empty shop, and that points are kept", async () => {
     const view = await run({ subcommand: "view" });
     expect(view.ephemeral).toBe(true);
-    expect(buttons(view)).toHaveLength(1);
-    const confirmation = await press("shop:buy:streak_freeze");
+    expect(view.components).toEqual([]);
+    expect(view.embeds[0].description).toContain("hələ rol yoxdur");
+  });
+
+  it("shows the balance after, then sells once per confirmation", async () => {
+    await addVip(60);
+    expect(buttons(await run({ subcommand: "view" }))).toHaveLength(1);
+    const confirmation = await press(`shop:buy:${await vipKey()}`);
     expect(confirmation.embeds[0].description).toContain("200 AzC → **140 AzC**");
     expect(await user()).toMatchObject({ azcPoints: 200 });
-
-    await db.user.update({ where: { discordId: member.id }, data: { streakFreezes: 0 } });
     const id = confirmId(confirmation);
     await Promise.all([press(id), press(id), press(id)]);
-    expect(await user()).toMatchObject({ azcPoints: 140, streakFreezes: 1 });
+    expect(await user()).toMatchObject({ azcPoints: 140 });
     expect(await db.purchase.count({ where: { user: { discordId: member.id } } })).toBe(1);
   });
 
-  it("never exceeds the freeze limit across separate confirmations", async () => {
-    const first = confirmId(await press("shop:buy:streak_freeze"));
-    const second = confirmId(await press("shop:buy:streak_freeze"));
-    await Promise.all([press(first), press(second)]);
-    expect(await user()).toMatchObject({ azcPoints: 140, streakFreezes: 2 });
-    expect(JSON.stringify(await press("shop:buy:streak_freeze"))).toContain("doludur");
-  });
-
   it("is not lost when activity is recorded at the same moment", async () => {
-    const id = confirmId(await press("shop:buy:streak_freeze"));
+    await addVip(60);
+    const id = confirmId(await press(`shop:buy:${await vipKey()}`));
     await Promise.all([
       press(id),
-      track({ discordId: member.id, username: "x", metrics: { messages: 1 } }),
+      track({ discordId: member.id, username: "x", points: { amount: 5, reason: "test" } }),
     ]);
-    expect((await user()).streakFreezes).toBe(2);
+    expect(await user()).toMatchObject({ azcPoints: 145 });
   });
 
   it("grants a role, and refuses a second one", async () => {
@@ -182,8 +179,8 @@ describe("managing items", () => {
     for (const lang of ["az", "en"]) {
       await setSetting(SETTING_KEYS.language, lang);
       const view = await run({ subcommand: "view" });
-      expect(view.components).toHaveLength(5);
-      expect(buttons(view)[1].disabled).toBe(true);
+      expect(view.components).toHaveLength(4);
+      expect(buttons(view)[0].disabled).toBe(true);
     }
     const respond = vi.fn();
     await shopCommand.autocomplete?.({ options: { getFocused: () => "R1" }, respond } as never);

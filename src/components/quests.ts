@@ -1,10 +1,16 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
-import type { User } from "discord.js";
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  time,
+  TimestampStyles,
+} from "discord.js";
+import type { BaseInteraction } from "discord.js";
 import { progressBar } from "../domain/bars.js";
 import { ALL_QUESTS_BONUS, QUEST_SLOTS } from "../domain/quests.js";
 import type { QuestKey } from "../domain/quests.js";
 import {
-  needsActionToday,
+  countsThisWeek,
   nextMilestone,
   visibleStreak,
 } from "../domain/streak.js";
@@ -20,27 +26,22 @@ import {
   rerollQuest,
 } from "../services/progress.js";
 import type { QuestView } from "../services/progress.js";
+import { findWaitingMessages } from "../services/openQuestions.js";
 import { getLang } from "../services/settings.js";
 import type { ComponentHandler } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
+import { messageUrl } from "../utils/text.js";
 import { dayKey, localHour } from "../utils/time.js";
 
-function streakLines(state: StreakState, today: string, lang: Lang): string {
-  const days = visibleStreak(state, today);
-  const next = nextMilestone(days);
-  const status = needsActionToday(state, today)
-    ? tQuestsUi(lang, "streak_open", { days })
-    : days > 0
-      ? tQuestsUi(lang, "streak_done", { days })
-      : tQuestsUi(lang, "streak_none");
-  const milestone =
-    days > 0 && next
-      ? ` ${tQuestsUi(lang, "streak_next", { days: next })}`
-      : "";
+function streakLine(state: StreakState, today: string, lang: Lang): string {
+  const weeks = visibleStreak(state, today);
+  if (weeks === 0) return tQuestsUi(lang, "streak_none");
+  const key = countsThisWeek(state, today) ? "streak_done" : "streak_open";
+  const next = nextMilestone(weeks);
   return [
-    status + milestone,
-    tQuestsUi(lang, "freezes", { freezes: state.streakFreezes }),
-  ].join("\n");
+    tQuestsUi(lang, key, { weeks }),
+    ...(next ? [tQuestsUi(lang, "streak_next", { weeks: next })] : []),
+  ].join(" ");
 }
 
 function questLine(
@@ -58,8 +59,28 @@ function questLine(
   });
 }
 
+/** Real messages nobody has answered, which matter more than any quest. */
+async function waitingLines(
+  interaction: BaseInteraction,
+  lang: Lang,
+): Promise<string[]> {
+  if (!interaction.inCachedGuild()) return [];
+  const waiting = await findWaitingMessages(interaction.member);
+  if (waiting.length === 0) return [];
+  const links = waiting.map(({ channelId, messageId, createdAt }) => {
+    const url = messageUrl(interaction.guildId, channelId, messageId);
+    return `${url} · ${time(createdAt, TimestampStyles.RelativeTime)}`;
+  });
+  return [[tQuestsUi(lang, "waiting"), ...links].join("\n")];
+}
+
 /** The member's quests for today, optionally with a remark on top. */
-export async function renderQuests(user: User, lang: Lang, remark?: string) {
+export async function renderQuests(
+  interaction: BaseInteraction,
+  lang: Lang,
+  remark?: string,
+) {
+  const { user } = interaction;
   if (await isOptedOut(user.id)) {
     const embed = infoEmbed(
       tProfile(lang, "paused_title"),
@@ -81,7 +102,8 @@ export async function renderQuests(user: User, lang: Lang, remark?: string) {
       ...(remark ? [`*${remark}*`] : []),
       ...quests.map((view) => questLine(view, lang)),
       tQuestsUi(lang, allDone ? "bonus_done" : "bonus", ALL_QUESTS_BONUS),
-      streakLines(member, today, lang),
+      ...(await waitingLines(interaction, lang)),
+      streakLine(member, today, lang),
     ].join("\n\n"),
   ).setFooter({
     text: tQuestsUi(lang, "renews", { hours: 24 - localHour() }),
@@ -121,7 +143,7 @@ export const questsComponents: ComponentHandler = {
         ? "stale"
         : REROLL_REMARKS[await rerollQuest(interaction.user.id, slot)];
     await interaction.update(
-      await renderQuests(interaction.user, lang, tQuestsUi(lang, remark)),
+      await renderQuests(interaction, lang, tQuestsUi(lang, remark)),
     );
   },
 };

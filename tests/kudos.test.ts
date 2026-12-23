@@ -152,9 +152,9 @@ describe("/thanks", () => {
   it("celebrates the receiver in the same embed unless they keep it private", async () => {
     for (const levelUpNotices of [true, false]) {
       const target = fakeUser();
-      await db.user.create({ data: { discordId: target.id, username: "t", xp: 95, levelUpNotices } });
+      await db.user.create({ data: { discordId: target.id, username: "t", xp: 1595, levelUpNotices } });
       const interaction = await slash(fakeUser(), target);
-      expect(interaction.last().embeds[0].description?.includes("2-ci səviyyə")).toBe(levelUpNotices);
+      expect(interaction.last().embeds[0].description?.includes("5-ci səviyyə")).toBe(levelUpNotices);
     }
   });
 });

@@ -33,16 +33,14 @@ export const DAILY_PASSIVE_XP_CAP = 150;
 
 export const VOICE_TICK_MINUTES = 5;
 
-/** Paid out when a streak reaches the given day. */
+/** Paid out when a streak reaches the given number of weeks. */
 export const STREAK_MILESTONE_POINTS: Readonly<Record<number, number>> = {
-  3: 5,
-  7: 15,
-  14: 30,
-  30: 75,
-  60: 150,
-  100: 300,
-  200: 600,
-  365: 1500,
+  2: 10,
+  4: 30,
+  8: 60,
+  12: 100,
+  26: 250,
+  52: 600,
 };
 
 /** Members count as newcomers for this long after joining. */

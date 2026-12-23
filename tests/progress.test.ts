@@ -73,18 +73,18 @@ describe("track", () => {
     expect(await track({ discordId: id, username: "a", xp: 1 })).toEqual([]);
   });
 
-  it("builds a streak across days and pays milestones once", async () => {
+  it("builds a streak across weeks and pays milestones once", async () => {
     const id = newId();
     let paid = 0;
-    for (let day = 0; day < 7; day++) {
+    for (let week = 0; week < 4; week++) {
       for (let i = 0; i < 2; i++) {
         const events = await track({ discordId: id, username: "a", metrics: { messages: 1 } });
         for (const e of events) if (e.type === "streak") paid += e.points;
       }
-      advance(DAY);
+      advance(7 * DAY);
     }
-    expect(await user(id)).toMatchObject({ currentStreak: 7, longestStreak: 7, streakFreezes: 2 });
-    expect(paid).toBe(5 + 15);
+    expect(await user(id)).toMatchObject({ currentStreak: 4, longestStreak: 4 });
+    expect(paid).toBe(10 + 30);
   });
 
   it("does not start a streak for being thanked", async () => {
@@ -163,7 +163,7 @@ describe("messages", () => {
       return processMessage(fakeMessage({ author, content, repliedUser, referenceContent }) as never);
     };
     await reply(BOT_USER, `<@${fakeId()}>`);
-    await reply(BOT_USER, `Xoş gəldin, <@${fakeId()}>`);
+    await reply(BOT_USER, `Təbriklər, <@${fakeId()}>`);
     await reply(BOT_USER, `<@${author.id}>`);
     await reply(fakeUser(newId(), "other-bot", true), `<@${fakeId()}>`);
     const day = await db.dailyActivity.findFirstOrThrow({ where: { user: { discordId: author.id } } });

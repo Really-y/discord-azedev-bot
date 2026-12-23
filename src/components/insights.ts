@@ -84,7 +84,6 @@ function reportEmbed(
   lang: Lang,
   report: ReadyReport,
   motivation: MotivationType | null,
-  streakFreezes: number,
 ): EmbedBuilder {
   const { scores, changes, signals } = report;
   const summary = [
@@ -123,10 +122,9 @@ function reportEmbed(
       : tInsights(lang, "step_balanced"),
   });
   if (report.veryActive) {
-    const key = streakFreezes > 0 ? "rest_with_freezes" : "rest_without_freezes";
     embed.addFields({
       name: tInsights(lang, "rest_title"),
-      value: tInsights(lang, key, { freezes: streakFreezes }),
+      value: tInsights(lang, "rest_body"),
     });
   }
   return embed;
@@ -146,7 +144,7 @@ export function insightsView(lang: Lang, result: InsightsResult): InsightsView {
     };
   }
 
-  const { report, motivation, streakFreezes } = result;
+  const { report, motivation } = result;
   const withdraw = button(
     "withdraw",
     tInsights(lang, "withdraw"),
@@ -174,7 +172,7 @@ export function insightsView(lang: Lang, result: InsightsResult): InsightsView {
     ButtonStyle.Primary,
   );
   return {
-    embeds: [reportEmbed(lang, report, motivation, streakFreezes)],
+    embeds: [reportEmbed(lang, report, motivation)],
     components: [row(reflect, withdraw)],
   };
 }

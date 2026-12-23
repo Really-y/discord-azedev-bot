@@ -11,7 +11,7 @@ export const questsCommand: SlashCommand = {
     ),
   async execute(interaction) {
     await interaction.reply({
-      ...(await renderQuests(interaction.user, await getLang())),
+      ...(await renderQuests(interaction, await getLang())),
       flags: MessageFlags.Ephemeral,
     });
   },

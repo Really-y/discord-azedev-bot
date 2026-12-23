@@ -6,7 +6,7 @@ import {
 } from "discord.js";
 import type { Client, EmbedBuilder } from "discord.js";
 import type { Prisma } from "@prisma/client";
-import { getTodaysQuestion } from "./dailyQuestion.js";
+import { getOpenQuestion } from "./dailyQuestion.js";
 import { db } from "./database.js";
 import { disableReminders } from "./memberData.js";
 import { getLang } from "./settings.js";
@@ -58,7 +58,7 @@ async function locate(
 async function findTopic(client: Client): Promise<ReminderTopic | null> {
   const today = dayKey();
   const [question, goal] = await Promise.all([
-    getTodaysQuestion(),
+    getOpenQuestion(),
     db.communityGoal.findFirst({
       where: {
         startDay: { lte: today },

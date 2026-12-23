@@ -1,4 +1,5 @@
 import { notifyComponents } from "../commands/notify.js";
+import { profileComponents } from "../commands/profile.js";
 import type { ComponentHandler } from "../types/index.js";
 import { coffeeComponents } from "./coffee.js";
 import { dailyComponents, legacyDailyPing } from "./daily.js";
@@ -29,6 +30,7 @@ const handlers: ComponentHandler[] = [
   pulseComponents,
   questsComponents,
   leaderboardComponents,
+  profileComponents,
   shopComponents,
   notifyComponents,
 ];

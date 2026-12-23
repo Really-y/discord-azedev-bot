@@ -8,7 +8,7 @@ const az = {
   modal_title: "Özünü təqdim et",
   doing_label: "Nə ilə məşğulsan?",
   doing_placeholder: "Məsələn: frontend yazıram, bir startapda işləyirəm",
-  learning_label: "Nə öyrənmək istəyirsən?",
+  learning_label: "Nə öyrənmək istəyirsən? (məcburi deyil)",
   learning_placeholder: "Məsələn: sistem dizaynı, ilk müştərini necə tapmaq",
   fun_label: "Maraqlı bir fakt (məcburi deyil)",
   fun_placeholder: "Məsələn: həftəsonları dağa çıxıram",
@@ -19,7 +19,7 @@ const az = {
   intro_nudge: "Ortaq bir cəhət gördün? Bu mesaja cavab yaz.",
   intro_done_title: "Təqdimatın paylaşıldı",
   intro_done_body:
-    "Cavab yazan olsa, söhbəti elə burada davam etdirə bilərsən.",
+    "Təqdimatın kanaldadır. Kimsə cavab yazanda sənə bildiriş gələcək.",
   intro_already_posted:
     "Sən artıq özünü təqdim etmisən. Yeni xəbərin varsa, birbaşa kanalda yaz.",
   intro_opted_out:
@@ -50,7 +50,7 @@ const en: Record<keyof typeof az, string> = {
   modal_title: "Introduce yourself",
   doing_label: "What do you do?",
   doing_placeholder: "For example: I write frontend, I work at a startup",
-  learning_label: "What do you want to learn?",
+  learning_label: "What do you want to learn? (optional)",
   learning_placeholder: "For example: system design, finding a first customer",
   fun_label: "A fun fact (optional)",
   fun_placeholder: "For example: I go hiking on weekends",
@@ -61,7 +61,7 @@ const en: Record<keyof typeof az, string> = {
   intro_nudge: "Something in common? Reply to this message.",
   intro_done_title: "Your introduction is posted",
   intro_done_body:
-    "When people reply, you can carry on the conversation right here.",
+    "It is in the channel now. You will be notified when someone replies.",
   intro_already_posted:
     "You've already introduced yourself. If you have news, just write in the channel.",
   intro_opted_out:

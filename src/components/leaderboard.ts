@@ -2,7 +2,6 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  MessageFlags,
 } from "discord.js";
 import {
   LEADERBOARD_CATEGORIES,
@@ -21,12 +20,13 @@ import { getLang } from "../services/settings.js";
 import type { ComponentHandler } from "../types/index.js";
 import { LEADERBOARD_PAGE_SIZE } from "../utils/constants.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
+import { shareInChannel } from "../utils/share.js";
 
 export interface LeaderboardView {
   period: LeaderboardPeriod;
   category: LeaderboardCategory;
   page: number;
-  /** Who asked for the board: they see their place and may turn pages. */
+  /** Who asked for the board: they see their place. */
   viewerId: string;
 }
 
@@ -69,29 +69,24 @@ function note({ period, category }: LeaderboardView, lang: Lang): string[] {
   ];
 }
 
-function pageButtons(
-  view: LeaderboardView,
+function buttons(
+  { period, category }: LeaderboardView,
   page: number,
   pages: number,
   lang: Lang,
-): ActionRowBuilder<ButtonBuilder>[] {
-  if (pages === 1) return [];
-  const button = (action: "previous" | "next", target: number) =>
+): ActionRowBuilder<ButtonBuilder> {
+  const button = (action: "previous" | "next" | "share", target: number) =>
     new ButtonBuilder()
-      .setCustomId(
-        ["lb", action, target, view.period, view.category, view.viewerId].join(
-          ":",
-        ),
-      )
+      .setCustomId(["lb", action, target, period, category].join(":"))
       .setLabel(tLeaderboard(lang, action))
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(target < 0 || target >= pages);
-  return [
-    new ActionRowBuilder<ButtonBuilder>().addComponents(
-      button("previous", page - 1),
-      button("next", page + 1),
-    ),
-  ];
+  const paging =
+    pages > 1 ? [button("previous", page - 1), button("next", page + 1)] : [];
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    ...paging,
+    button("share", page),
+  );
 }
 
 export async function renderLeaderboard(view: LeaderboardView, lang: Lang) {
@@ -110,8 +105,8 @@ export async function renderLeaderboard(view: LeaderboardView, lang: Lang) {
     const fresh = view.period === "week" && view.category !== "streak";
     lines.push(tLeaderboard(lang, fresh ? "empty_week" : "empty_all"));
   }
-  // The message is public. Someone who opted out reads the same as someone
-  // without a score, so it does not reveal their choice.
+  // The board can be shared. Someone who opted out reads the same as someone
+  // without a score, so sharing does not reveal their choice.
   lines.push("", viewerLine(board, view, lang));
 
   const footer = [
@@ -125,7 +120,7 @@ export async function renderLeaderboard(view: LeaderboardView, lang: Lang) {
 
   return {
     embeds: [embed],
-    components: pageButtons(view, page, pages, lang),
+    components: [buttons(view, page, pages, lang)],
     allowedMentions: { parse: [] },
   };
 }
@@ -134,22 +129,17 @@ export const leaderboardComponents: ComponentHandler = {
   prefix: "lb",
   async execute(interaction, args) {
     if (!interaction.isButton()) return;
-    const [, page, period, category, viewerId] = args;
+    const [action, page, period, category] = args;
     const lang = await getLang();
-    if (interaction.user.id !== viewerId) {
-      await interaction.reply({
-        content: tLeaderboard(lang, "not_yours"),
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
     const view: LeaderboardView = {
       period: LEADERBOARD_PERIODS.find((value) => value === period) ?? "week",
       category:
         LEADERBOARD_CATEGORIES.find((value) => value === category) ?? "points",
       page: Number.parseInt(page, 10) || 0,
-      viewerId,
+      viewerId: interaction.user.id,
     };
-    await interaction.update(await renderLeaderboard(view, lang));
+    const board = await renderLeaderboard(view, lang);
+    if (action === "share") await shareInChannel(interaction, board);
+    else await interaction.update(board);
   },
 };

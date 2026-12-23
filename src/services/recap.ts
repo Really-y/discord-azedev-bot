@@ -9,6 +9,7 @@ import {
 import type { RankedScore } from "../domain/leaderboard.js";
 import { isOwnAction } from "../domain/metrics.js";
 import { NEWCOMER_DAYS } from "../utils/constants.js";
+import { messageUrl } from "../utils/text.js";
 import {
   addDays,
   dayKey,
@@ -18,10 +19,13 @@ import {
 } from "../utils/time.js";
 
 const PODIUM_SIZE = 3;
+/** Fewer answers than this are not a discussion worth pointing to. */
+const MIN_ANSWERS = 3;
 
 export interface WeekRecap {
   active: number;
-  top: RankedScore[];
+  /** The daily question that most members answered. */
+  question: { text: string; url: string; answers: number } | null;
   helpers: RankedScore[];
   improved: string | null;
   newcomers: number;
@@ -52,19 +56,44 @@ async function countNewVoices(from: string, to: string): Promise<number> {
   }).length;
 }
 
+/** Worth going back to: the question of the week with the most answers. */
+async function favouriteQuestion(
+  guildId: string,
+  from: string,
+  to: string,
+): Promise<WeekRecap["question"]> {
+  const best = await db.dailyQuestion.findFirst({
+    where: {
+      date: { gte: dayKeyToDate(from), lte: dayKeyToDate(to) },
+      channelId: { not: null },
+      messageId: { not: null },
+    },
+    orderBy: [{ participations: { _count: "desc" } }, { date: "desc" }],
+    include: { _count: { select: { participations: true } } },
+  });
+  const answers = best?._count.participations ?? 0;
+  if (!best?.channelId || !best.messageId || answers < MIN_ANSWERS) return null;
+  return {
+    text: best.question,
+    url: messageUrl(guildId, best.channelId, best.messageId),
+    answers,
+  };
+}
+
 /** What the community did in the week that contains `today`, up to that day. */
-export async function getWeekRecap(today: string): Promise<WeekRecap> {
+export async function getWeekRecap(
+  guildId: string,
+  today: string,
+): Promise<WeekRecap> {
   const from = weekStart(today);
-  const [current, previous, newcomers, goal] = await Promise.all([
+  const [current, previous, newcomers, goal, question] = await Promise.all([
     memberTotals(from, today),
     memberTotals(addDays(from, -7), addDays(from, -1)),
     countNewVoices(from, today),
     getGoalStatus(today),
+    favouriteQuestion(guildId, from, today),
   ]);
 
-  const top = rankScores(
-    current.map(({ discordId, points }) => ({ discordId, score: points })),
-  ).slice(0, PODIUM_SIZE);
   const helpers = rankScores(
     current.map(({ discordId, counts }) => ({
       discordId,
@@ -74,12 +103,12 @@ export async function getWeekRecap(today: string): Promise<WeekRecap> {
 
   return {
     active: current.filter(({ counts }) => isOwnAction(counts)).length,
-    top,
+    question,
     helpers,
     improved: mostImproved(
       current.map(({ discordId, xp }) => ({ discordId, score: xp })),
       new Map(previous.map(({ discordId, xp }) => [discordId, xp])),
-      new Set([...top, ...helpers].map(({ discordId }) => discordId)),
+      new Set(helpers.map(({ discordId }) => discordId)),
     ),
     newcomers,
     thanks: current.reduce((sum, { counts }) => sum + counts.thanksGiven, 0),

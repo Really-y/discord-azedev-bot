@@ -57,7 +57,7 @@ const THREAD_NAME_LIMIT = 100;
 
 export type PostResult =
   | { status: "posted"; question: DailyQuestion }
-  | { status: "already_posted" | "has_answers" | "no_channel" }
+  | { status: "already_posted" | "still_open" | "has_answers" | "no_channel" }
   | { status: "failed"; channelId: string };
 
 export type ClaimResult = "claimed" | "already" | "closed" | "untracked";
@@ -194,6 +194,22 @@ export function postDailyQuestion(
 }
 
 /**
+ * True when nobody answered yesterday's question before today. It then stays
+ * open another day, because a row of unanswered questions makes a channel look
+ * empty. The day after that a new one is posted in any case.
+ */
+async function wasIgnoredYesterday(day: string): Promise<boolean> {
+  const yesterday = await db.dailyQuestion.findUnique({
+    where: { date: dayKeyToDate(addDays(day, -1)) },
+    select: { messageId: true, participations: { select: { createdAt: true } } },
+  });
+  if (!yesterday?.messageId) return false;
+  return yesterday.participations.every(
+    ({ createdAt }) => dayKey(createdAt) === day,
+  );
+}
+
+/**
  * The previous version stored no message ID, and its dates depended on the
  * host's timezone. This matters only on the day of the update.
  */
@@ -218,6 +234,9 @@ async function postLocked(
   });
   if (!replace && (existing?.messageId || (await postedByOldVersion(day)))) {
     return { status: "already_posted" };
+  }
+  if (!replace && (await wasIgnoredYesterday(day))) {
+    return { status: "still_open" };
   }
   if (existing && existing._count.participations > 0) {
     return { status: "has_answers" };
@@ -294,9 +313,14 @@ export async function catchUpDailyQuestion(client: Client): Promise<void> {
   }
 }
 
-export function getTodaysQuestion(): Promise<DailyQuestion | null> {
+/** The newest question that can still be answered. */
+export function getOpenQuestion(): Promise<DailyQuestion | null> {
   return db.dailyQuestion.findFirst({
-    where: { date: dayKeyToDate(dayKey()), messageId: { not: null } },
+    where: {
+      date: { gte: dayKeyToDate(addDays(dayKey(), -ANSWER_WINDOW_DAYS)) },
+      messageId: { not: null },
+    },
+    orderBy: { date: "desc" },
   });
 }
 
@@ -380,6 +404,22 @@ export function answerAuthor(content: string): string | null {
   return /^<@(\d+)>$/.exec(content)?.[1] ?? null;
 }
 
+/** True for the first reply to an answer posted in this channel or thread. */
+export async function claimAnswerReply(
+  discordId: string,
+  channelId: string,
+): Promise<boolean> {
+  const { count } = await db.dailyParticipation.updateMany({
+    where: {
+      user: { discordId },
+      question: { OR: [{ threadId: channelId }, { channelId }] },
+      repliedAt: null,
+    },
+    data: { repliedAt: new Date() },
+  });
+  return count > 0;
+}
+
 /**
  * Records a member's first answer to a question. The unique constraint decides,
  * so simultaneous answers cannot both be "claimed". The text is not stored.
@@ -401,7 +441,8 @@ export async function claimAnswer(
   });
   if (answered) return "already";
   try {
-    await db.dailyParticipation.create({ data: { ...answer, response: "" } });
+    await db.dailyParticipation.create({ data: { ...answer, response: "", createdAt: new Date() },
+    });
     return "claimed";
   } catch (error) {
     if (

@@ -36,10 +36,9 @@ export type ProgressEvent =
   | {
       type: "streak";
       outcome: Exclude<StreakOutcome, "unchanged">;
-      days: number;
+      weeks: number;
       milestone: number | null;
       points: number;
-      freezeEarned: boolean;
     }
   | { type: "quest"; key: string; points: number; xp: number }
   | { type: "all_quests"; points: number; xp: number }
@@ -144,21 +143,26 @@ async function trackLocked(input: TrackInput): Promise<ProgressEvent[]> {
         ? (STREAK_MILESTONE_POINTS[streak.milestone] ?? 0)
         : 0;
       if (bonus > 0) {
-        await awardPoints(discordId, bonus, `Streak: ${streak.milestone} days`);
+        await awardPoints(discordId, bonus, `Streak: ${streak.milestone} weeks`);
         points += bonus;
       }
       events.push({
         type: "streak",
         outcome: streak.outcome,
-        days: streak.state.currentStreak,
+        weeks: streak.state.currentStreak,
         milestone: streak.milestone,
         points: bonus,
-        freezeEarned: streak.freezeEarned,
       });
     }
     await db.user.update({
       where: { discordId },
-      data: { ...streakColumns(streak.state), lastActive: new Date(), reminderCount: 0 },
+      data: {
+        currentStreak: streak.state.currentStreak,
+        longestStreak: streak.state.longestStreak,
+        lastStreakWeek: streak.state.lastStreakWeek,
+        lastActive: new Date(),
+        reminderCount: 0,
+      },
     });
 
     const quests = await completeQuests(user, today, toCounts(activity));
@@ -195,20 +199,6 @@ async function trackLocked(input: TrackInput): Promise<ProgressEvent[]> {
   }
 
   return events;
-}
-
-function streakColumns(state: {
-  currentStreak: number;
-  longestStreak: number;
-  lastStreakDay: string | null;
-  streakFreezes: number;
-}) {
-  return {
-    currentStreak: state.currentStreak,
-    longestStreak: state.longestStreak,
-    lastStreakDay: state.lastStreakDay,
-    streakFreezes: state.streakFreezes,
-  };
 }
 
 type QuestMember = Pick<User, "id" | "discordId" | "motivationType" | "joinedAt">;

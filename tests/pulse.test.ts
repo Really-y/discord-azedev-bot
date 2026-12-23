@@ -14,7 +14,7 @@ import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { fakeChannel, fakeId, fakeInteraction } from "./helpers/discord.js";
 
 // Baku is UTC+4, so 12:00 there is 08:00 UTC. 2026-07-06 is a Monday.
-const MONDAY_NOON = "2026-07-06T08:00:00Z";
+const TUESDAY_NOON = "2026-07-07T08:00:00Z";
 const THURSDAY_NOON = "2026-07-09T08:00:00Z";
 const DAY = 86_400_000;
 
@@ -25,7 +25,7 @@ const client = () =>
 const at = (iso: string | number) => vi.setSystemTime(new Date(iso));
 
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date(MONDAY_NOON) });
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(TUESDAY_NOON) });
   await db.pulse.deleteMany();
   channel = fakeChannel();
   edits = [];
@@ -58,10 +58,10 @@ describe("pulse rules", () => {
     expect(nextDimension("retired")).toBe("belonging");
   });
 
-  it("opens from Monday noon and, late, only in daytime until Tuesday evening", () => {
+  it("opens from Tuesday noon and, late, only in daytime until Wednesday noon", () => {
     const open: [string, number, boolean][] = [
-      ["2026-07-06", 11, false], ["2026-07-06", 12, true], ["2026-07-06", 21, false],
-      ["2026-07-07", 3, false], ["2026-07-07", 9, true], ["2026-07-08", 12, false], ["2026-07-05", 12, false],
+      ["2026-07-07", 11, false], ["2026-07-07", 12, true], ["2026-07-07", 21, false],
+      ["2026-07-08", 3, false], ["2026-07-08", 9, true], ["2026-07-08", 12, false], ["2026-07-06", 12, false],
     ];
     for (const [day, hour, expected] of open) expect(canOpenPulse(day, hour)).toBe(expected);
   });
@@ -95,7 +95,7 @@ describe("weekly pulse", () => {
 
   it("posts one question a week, however often the job runs", async () => {
     const pulse = await openPulse();
-    at(Date.parse(MONDAY_NOON) + 60 * 60_000);
+    at(Date.parse(TUESDAY_NOON) + 60 * 60_000);
     await runPulse(client());
     expect(channel.sent).toHaveLength(1);
     expect(channel.sent[0].components[0]).toMatchObject({ components: { length: 5 } });
@@ -160,7 +160,7 @@ describe("weekly pulse", () => {
   it("recovers from downtime: closes the old pulse before opening the next", async () => {
     const old = await openPulse();
     for (const score of [3, 3, 3, 3, 3]) await vote(old.id, score);
-    at(Date.parse(MONDAY_NOON) + 8 * DAY); // Tuesday noon of the next week
+    at(Date.parse(TUESDAY_NOON) + 7 * DAY); // Tuesday noon of the next week
     await runPulse(client());
     const open = await db.pulse.findMany({ where: { closedAt: null } });
     expect(open.map((p) => p.dimension)).toEqual(["competence"]);
@@ -200,7 +200,7 @@ describe("weekly pulse", () => {
   it.each(["az", "en"])("renders every dimension (%s)", async (lang) => {
     await setSetting(SETTING_KEYS.language, lang);
     for (let week = 0; week < 6; week++) {
-      at(Date.parse(MONDAY_NOON) + week * 7 * DAY);
+      at(Date.parse(TUESDAY_NOON) + week * 7 * DAY);
       const { id } = await openPulse();
       for (const score of [1, 3, 4, 5, 5]) await vote(id, score);
       at(Date.parse(THURSDAY_NOON) + week * 7 * DAY);

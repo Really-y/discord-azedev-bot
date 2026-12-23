@@ -32,8 +32,8 @@ export const ACHIEVEMENTS = [
   { key: "coffee_lover", emoji: "🫖", points: 50, target: 5, value: (s) => s.coffeeChats },
   { key: "quest_10", emoji: "🎯", points: 20, target: 10, value: (s) => s.totals.questsCompleted },
   { key: "quest_100", emoji: "🏹", points: 100, target: 100, value: (s) => s.totals.questsCompleted },
-  { key: "week_streak", emoji: "🔥", points: 20, target: 7, value: (s) => s.longestStreak },
-  { key: "month_streak", emoji: "🌋", points: 80, target: 30, value: (s) => s.longestStreak },
+  { key: "month_streak", emoji: "🔥", points: 20, target: 4, value: (s) => s.longestStreak },
+  { key: "season_streak", emoji: "🌋", points: 80, target: 12, value: (s) => s.longestStreak },
   { key: "level_5", emoji: "⭐", points: 25, target: 5, value: (s) => s.level },
   { key: "level_10", emoji: "🌟", points: 60, target: 10, value: (s) => s.level },
 ] as const satisfies readonly AchievementDefinition[];

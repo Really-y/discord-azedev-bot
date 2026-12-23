@@ -13,9 +13,9 @@ const az = {
   coffee_off: "**Bağlıdır.** Cütlərə daxil edilmirsən.",
   celebrate_name: "🎉 Açıq təbriklər",
   celebrate_on:
-    "**Açıqdır.** Yeni səviyyə, nailiyyət və seriya mərhələlərin kanalda paylaşılır.",
+    "**Açıqdır.** Yeni rol qazananda və ya kömək etdiyinə görə nailiyyət alanda kanalda qısa təbrik yazılır.",
   celebrate_off:
-    "**Bağlıdır.** Yeni səviyyə, nailiyyət və seriya mərhələlərin kanalda paylaşılmır.",
+    "**Bağlıdır.** Uğurların haqqında kanalda heç nə yazılmır.",
   insights_name: "🧭 Fəaliyyət icmalı",
   insights_on: "**Razılıq vermisən.** İcmalı yalnız sən görürsən.",
   dm_enable: "Xatırlatmanı aç",
@@ -43,9 +43,9 @@ const en: Record<keyof typeof az, string> = {
   coffee_off: "**Off.** You are left out of the pairings.",
   celebrate_name: "🎉 Public celebrations",
   celebrate_on:
-    "**On.** Your new levels, achievements and streak milestones are shared in the channel.",
+    "**On.** A short note appears in the channel when you earn a role or an achievement for helping others.",
   celebrate_off:
-    "**Off.** Your new levels, achievements and streak milestones are not shared in the channel.",
+    "**Off.** Nothing is posted in the channel about your progress.",
   insights_name: "🧭 Activity summary",
   insights_on: "**You gave consent.** Only you can see the summary.",
   dm_enable: "Turn reminders on",

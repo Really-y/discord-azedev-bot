@@ -2,6 +2,7 @@ import type { Client } from "discord.js";
 import type { BotEvent } from "../types/index.js";
 import { readyEvent } from "./ready.js";
 import { messageCreateEvent } from "./messageCreate.js";
+import { messageBulkDeleteEvent, messageDeleteEvent } from "./messageDelete.js";
 import { interactionCreateEvent } from "./interactionCreate.js";
 import { messageReactionAddEvent } from "./messageReactionAdd.js";
 import { guildCreateEvent } from "./guildCreate.js";
@@ -13,6 +14,8 @@ import { logger } from "../utils/logger.js";
 const events: BotEvent[] = [
   readyEvent as BotEvent,
   messageCreateEvent as BotEvent,
+  messageDeleteEvent as BotEvent,
+  messageBulkDeleteEvent as BotEvent,
   interactionCreateEvent as BotEvent,
   messageReactionAddEvent as BotEvent,
   guildCreateEvent as BotEvent,

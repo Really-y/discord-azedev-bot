@@ -103,8 +103,7 @@ async function streaks(today: string): Promise<Score[]> {
       discordId: true,
       currentStreak: true,
       longestStreak: true,
-      lastStreakDay: true,
-      streakFreezes: true,
+      lastStreakWeek: true,
     },
   });
   return members.map((member) => ({

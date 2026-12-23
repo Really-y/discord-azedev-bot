@@ -38,10 +38,10 @@ beforeEach(async () => {
 });
 afterEach(() => vi.useRealTimers());
 
-/** Last week's goal was "thanksGiven", so this week's is "dailyAnswers" (15). */
+/** Last week's goal was "replies", so this week's is "dailyAnswers" (10). */
 const previousGoal = () =>
   db.communityGoal.create({
-    data: { week: "2026-W27", metric: "thanksGiven", target: 10, startDay: "2026-06-29", endDay: "2026-07-05" },
+    data: { week: "2026-W27", metric: "replies", target: 10, startDay: "2026-06-29", endDay: "2026-07-05" },
   });
 
 describe("goal rules", () => {
@@ -52,11 +52,12 @@ describe("goal rules", () => {
     expect(nextGoalMetric("newcomerReplies", true)).toBe("replies");
   });
 
-  it("sets targets a little above a normal week", () => {
-    expect(goalTarget("replies", [])).toBe(40);
-    expect(goalTarget("replies", [100, 100, 100, 5000])).toBe(120);
-    expect(goalTarget("replies", [400, 500])).toBe(550);
-    expect(goalTarget("newcomerReplies", [1])).toBe(5);
+  it("sets targets a little below a normal week", () => {
+    expect(goalTarget("replies", [])).toBe(20);
+    expect(goalTarget("replies", [100, 100, 100, 5000])).toBe(90);
+    expect(goalTarget("replies", [400, 500])).toBe(400);
+    expect(goalTarget("replies", [8])).toBe(7);
+    expect(goalTarget("newcomerReplies", [1])).toBe(3);
   });
 
   it("starts between Monday morning and Thursday", () => {
@@ -89,10 +90,10 @@ describe("weekly run", () => {
     expect(channel.sent).toHaveLength(1);
     expect(edit).not.toHaveBeenCalled();
     expect(await db.communityGoal.findUnique({ where: { week: "2026-W28" } })).toMatchObject({
-      metric: "dailyAnswers", target: 15, channelId: "community", completedAt: null,
+      metric: "dailyAnswers", target: 10, channelId: "community", completedAt: null,
     });
 
-    await answer("a", 14);
+    await answer("a", 9);
     await tick();
     expect(edit).toHaveBeenCalledTimes(1);
     await answer("b", 1);
@@ -115,7 +116,7 @@ describe("weekly run", () => {
     at("2026-07-07", "10:30");
     const { tick } = setup();
     await tick();
-    await answer("a", 15);
+    await answer("a", 10);
     await db.communityGoal.update({ where: { week: "2026-W28" }, data: { completedAt: new Date() } });
     await tick();
     expect(await goalRewards("a")).toBe(1);
@@ -127,7 +128,7 @@ describe("weekly run", () => {
     at("2026-07-08", "12:30");
     await tick();
     at("2026-07-12", "23:50");
-    await answer("a", 15);
+    await answer("a", 10);
     at("2026-07-13", "00:30");
     await tick();
     expect(await goalRewards("a")).toBe(1);
@@ -161,11 +162,11 @@ describe("weekly run", () => {
     await previousGoal();
     at("2026-07-06", "10:30");
     const { channel, tick } = setup();
-    await answer("a", 10);
+    await answer("a", 7);
     await answer("gone", 10);
     await db.user.update({ where: { discordId: "gone" }, data: { leftAt: new Date() } });
     await tick();
-    expect(channel.sent[0].embeds[0].description).toContain("**10/15**");
+    expect(channel.sent[0].embeds[0].description).toContain("**7/10**");
   });
 });
 

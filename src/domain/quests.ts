@@ -16,19 +16,20 @@ export type QuestSlot = 0 | 1 | 2;
 
 export const QUEST_SLOTS: readonly QuestSlot[] = [0, 1, 2];
 
+/**
+ * Mostly actions that reach another person. Large counts and paid thanks are
+ * left out on purpose: they reward volume, and a thank-you for points is empty.
+ */
 export const QUESTS = [
   { key: "say_hi", metric: "messages", target: 3, slot: 0, points: 3, xp: 10, fits: ["connector"] },
   { key: "react_3", metric: "reactionsGiven", target: 3, slot: 0, points: 3, xp: 10, fits: ["connector", "helper"] },
-  { key: "chat_8", metric: "messages", target: 8, slot: 0, points: 4, xp: 12, fits: ["achiever"] },
-  { key: "two_channels", metric: "channelsUsed", target: 2, slot: 0, points: 3, xp: 10, fits: ["explorer"] },
+  { key: "two_channels", metric: "channelsUsed", target: 2, slot: 0, points: 3, xp: 10, fits: ["explorer", "achiever"] },
   { key: "reply_2", metric: "replies", target: 2, slot: 1, points: 5, xp: 15, fits: ["helper", "connector"] },
-  { key: "reach_3", metric: "peopleReached", target: 3, slot: 1, points: 6, xp: 18, fits: ["connector"] },
-  { key: "thank_1", metric: "thanksGiven", target: 1, slot: 1, points: 5, xp: 15, fits: ["helper"] },
-  { key: "reply_5", metric: "replies", target: 5, slot: 1, points: 7, xp: 20, fits: ["achiever"] },
+  { key: "reach_2", metric: "peopleReached", target: 2, slot: 1, points: 5, xp: 15, fits: ["connector", "explorer"] },
   { key: "answer_daily", metric: "dailyAnswers", target: 1, slot: 2, points: 6, xp: 20, fits: ["explorer", "achiever"] },
   { key: "voice_15", metric: "voiceMinutes", target: 15, slot: 2, points: 8, xp: 25, fits: ["connector"] },
   { key: "welcome_1", metric: "newcomerReplies", target: 1, slot: 2, points: 8, xp: 25, fits: ["helper"] },
-  { key: "three_channels", metric: "channelsUsed", target: 3, slot: 2, points: 6, xp: 20, fits: ["explorer"] },
+  { key: "reach_4", metric: "peopleReached", target: 4, slot: 2, points: 7, xp: 20, fits: ["achiever", "connector"] },
 ] as const satisfies readonly QuestDefinition[];
 
 export type QuestKey = (typeof QUESTS)[number]["key"];
@@ -59,11 +60,8 @@ export interface QuestFit {
 
 /** Too much for someone who hardly knows anyone here yet. */
 const HARD_FOR_NEWCOMERS: readonly QuestKey[] = [
-  "chat_8",
-  "reach_3",
-  "reply_5",
+  "reach_4",
   "voice_15",
-  "three_channels",
   "welcome_1",
 ];
 

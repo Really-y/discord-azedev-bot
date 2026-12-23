@@ -170,14 +170,21 @@ export async function noteReplyTo(targetId: string): Promise<boolean> {
   return true;
 }
 
-function markReplied(
+/** True for exactly one caller: the one with the first reply. */
+async function markReplied(
   where: { user: { discordId: string } } | { userId: string },
   repliedAt: Date,
-) {
-  return db.newcomerWatch.updateMany({
+): Promise<boolean> {
+  const { count } = await db.newcomerWatch.updateMany({
     where: { ...where, repliedAt: null },
     data: { repliedAt },
   });
+  return count === 1;
+}
+
+/** Records any human reply to a member. True when it is the first one. */
+export function claimFirstReply(discordId: string): Promise<boolean> {
+  return markReplied({ user: { discordId } }, new Date());
 }
 
 /**

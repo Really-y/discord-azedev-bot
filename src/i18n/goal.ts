@@ -4,8 +4,6 @@ const az = {
   title: "🎯 Həftənin birgə hədəfi",
   replies:
     "Bu həftə birlikdə bir-birimizin mesajlarına **{target}** dəfə cavab yazaq (reply).",
-  thanksGiven:
-    "Bu həftə birlikdə bizə kömək edənlərə **{target}** dəfə təşəkkür edək (`/thanks`).",
   dailyAnswers: "Bu həftə günün suallarına birlikdə **{target}** cavab verək.",
   newcomerReplies:
     "Bu həftə yeni üzvlərin mesajlarına birlikdə **{target}** dəfə cavab yazaq.",
@@ -34,8 +32,6 @@ const en: Record<keyof typeof az, string> = {
   title: "🎯 This week's shared goal",
   replies:
     "Let's reply to each other's messages **{target}** times together this week.",
-  thanksGiven:
-    "Let's thank the people who help us **{target}** times together this week (`/thanks`).",
   dailyAnswers: "Let's give **{target}** answers to the daily questions together this week.",
   newcomerReplies:
     "Let's reply to new members **{target}** times together this week.",

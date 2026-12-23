@@ -3,32 +3,24 @@ import type { User } from "@prisma/client";
 import { db } from "./database.js";
 import { REFUND_PREFIX } from "./leaderboard.js";
 import { awardPoints, deductPoints, getBalance } from "./points.js";
-import { withMemberLock } from "./progress.js";
 import { roleProblem } from "./setup.js";
 import type { RoleProblem } from "./setup.js";
-import { MAX_FREEZES } from "../domain/streak.js";
 import { withLock } from "../utils/lock.js";
 import { logger } from "../utils/logger.js";
 
-export const FREEZE_KEY = "streak_freeze";
-export const FREEZE_PRICE = 60;
-/** Four rows of five buttons, next to the row for the freeze. */
+/** Five rows of five buttons would fit; a shorter list is easier to choose from. */
 export const MAX_SHOP_ROLES = 20;
 
-export type ShopEntry =
-  | { kind: "freeze"; key: typeof FREEZE_KEY; price: number }
-  | { kind: "role"; key: string; name: string; price: number; roleId: string };
-
-const FREEZE: ShopEntry = {
-  kind: "freeze",
-  key: FREEZE_KEY,
-  price: FREEZE_PRICE,
-};
+export interface ShopEntry {
+  key: string;
+  name: string;
+  price: number;
+  roleId: string;
+}
 
 export type Blocker =
   | "opted_out"
   | "already_owned"
-  | "max_freezes"
   | "role_unavailable"
   | "too_poor";
 
@@ -40,20 +32,16 @@ export type PurchaseStatus =
   | "duplicate"
   | Blocker;
 
-export type ShopMember = Pick<
-  User,
-  "azcPoints" | "streakFreezes" | "trackingOptOut"
->;
+export type ShopMember = Pick<User, "azcPoints" | "trackingOptOut">;
 
 export async function listShop(): Promise<ShopEntry[]> {
   const items = await db.shopItem.findMany({
     where: { active: true },
     orderBy: [{ price: "asc" }, { createdAt: "asc" }],
   });
-  const roles = items.flatMap(({ id, name, price, roleId }): ShopEntry[] =>
-    roleId ? [{ kind: "role", key: id, name, price, roleId }] : [],
+  return items.flatMap(({ id, name, price, roleId }) =>
+    roleId ? [{ key: id, name, price, roleId }] : [],
   );
-  return [FREEZE, ...roles];
 }
 
 export async function findEntry(key: string): Promise<ShopEntry | null> {
@@ -62,7 +50,7 @@ export async function findEntry(key: string): Promise<ShopEntry | null> {
 
 export async function getShopMember(discordId: string): Promise<ShopMember> {
   const user = await db.user.findUnique({ where: { discordId } });
-  return user ?? { azcPoints: 0, streakFreezes: 1, trackingOptOut: false };
+  return user ?? { azcPoints: 0, trackingOptOut: false };
 }
 
 /** The first reason this member cannot buy the entry, or null. */
@@ -73,38 +61,21 @@ export function purchaseBlocker(
   entry: ShopEntry,
 ): Blocker | null {
   if (user.trackingOptOut) return "opted_out";
-  if (entry.kind === "freeze") {
-    if (user.streakFreezes >= MAX_FREEZES) return "max_freezes";
-  } else {
-    if (member.roles.cache.has(entry.roleId)) return "already_owned";
-    const role = guild.roles.cache.get(entry.roleId);
-    if (!role || roleProblem(guild, role)) return "role_unavailable";
-  }
+  if (member.roles.cache.has(entry.roleId)) return "already_owned";
+  const role = guild.roles.cache.get(entry.roleId);
+  if (!role || roleProblem(guild, role)) return "role_unavailable";
   return user.azcPoints < entry.price ? "too_poor" : null;
 }
 
-async function grant(
-  member: GuildMember,
-  entry: ShopEntry,
-): Promise<"ok" | "max_freezes" | "failed"> {
-  if (entry.kind === "freeze") {
-    // `track` rewrites the freeze count from an earlier read, so wait for it.
-    const { count } = await withMemberLock(member.id, () =>
-      db.user.updateMany({
-        where: { discordId: member.id, streakFreezes: { lt: MAX_FREEZES } },
-        data: { streakFreezes: { increment: 1 } },
-      }),
-    );
-    return count === 1 ? "ok" : "max_freezes";
-  }
+async function grant(member: GuildMember, roleId: string): Promise<boolean> {
   try {
-    await member.roles.add(entry.roleId, "Azedev OS shop");
-    return "ok";
+    await member.roles.add(roleId, "Azedev OS shop");
+    return true;
   } catch (error) {
-    logger.error(`Could not grant shop role ${entry.roleId}`, {
+    logger.error(`Could not grant shop role ${roleId}`, {
       error: error instanceof Error ? error.message : String(error),
     });
-    return "failed";
+    return false;
   }
 }
 
@@ -136,25 +107,24 @@ export function purchase(input: {
     if (!entry) return "not_found";
     if (!user) return "too_poor";
     // The cached roles lack one bought a moment ago until Discord reports it.
-    const current = entry.kind === "role" ? await member.fetch(true) : member;
+    const current = await member.fetch(true);
     const blocker = purchaseBlocker(guild, current, user, entry);
     if (blocker) return blocker;
 
-    const label = entry.kind === "freeze" ? entry.key : entry.name;
-    if (!(await deductPoints(member.id, entry.price, `Shop: ${label}`))) {
+    const { name, price, roleId } = entry;
+    if (!(await deductPoints(member.id, price, `Shop: ${name}`))) {
       return "too_poor";
     }
-    const granted = await grant(member, entry);
-    if (granted !== "ok") {
-      await awardPoints(member.id, entry.price, `${REFUND_PREFIX}${label}`);
-      return granted;
+    if (!(await grant(member, roleId))) {
+      await awardPoints(member.id, price, `${REFUND_PREFIX}${name}`);
+      return "failed";
     }
     await db.purchase.create({
       data: {
         id: confirmationId,
         userId: user.id,
         itemKey: entry.key,
-        price: entry.price,
+        price,
       },
     });
     return "ok";

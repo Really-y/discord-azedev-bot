@@ -211,9 +211,8 @@ describe("/insights", () => {
     expect(await consentAt(userId)).toBeNull();
   });
 
-  it("is honest about whether a day off is covered by a freeze", async () => {
-    expect((await open(await seed(27, { streakFreezes: 2 }))).text()).toContain("2 qoruyucu var");
-    expect((await open(await seed(27, { streakFreezes: 0 }))).text()).toContain("Hazırda qoruyucun yoxdur");
+  it("suggests a break only to members who are here almost every day", async () => {
+    expect((await open(await seed(27))).text()).toContain("həftədə bir gün bəsdir");
     expect((await open(await seed(20))).text()).not.toContain("Ara vermək olar");
   });
 

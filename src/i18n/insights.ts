@@ -53,10 +53,8 @@ const az = {
   step_title: "Bir kiçik addım",
   quiz_hint: "`/quiz` suallarına cavab versən, bu təklif sənə daha uyğun olar.",
   rest_title: "Ara vermək olar",
-  rest_with_freezes:
-    "Demək olar ki, hər gün buradasan. Bir gün gəlməsən, seriyan qalır: səndə {freezes} qoruyucu var və avtomatik işə düşür.",
-  rest_without_freezes:
-    "Demək olar ki, hər gün buradasan. Hazırda qoruyucun yoxdur, amma ara versən də, səviyyən, AzC xalların və rekordun yerində qalır. Seriyanın hər 7 günündə bir qoruyucu qazanılır və buraxdığın günü avtomatik bağlayır.",
+  rest_body:
+    "Demək olar ki, hər gün buradasan. İstədiyin vaxt ara ver: seriya üçün həftədə bir gün bəsdir, səviyyən və xalların isə yerində qalır.",
 
   thin_title: "🔍 Hələ məlumat azdır",
   thin_body:
@@ -180,10 +178,8 @@ const en: Record<keyof typeof az, string> = {
   step_title: "One small step",
   quiz_hint: "Take `/quiz` and this suggestion will fit you better.",
   rest_title: "A break is fine",
-  rest_with_freezes:
-    "You are here almost every day. Skipping one costs nothing: you have {freezes} streak freeze(s), and they work automatically.",
-  rest_without_freezes:
-    "You are here almost every day. You have no streak freeze right now, but if you take a break, your level, AzC points and record all stay. Every 7 days of a streak earn a freeze, which covers a missed day automatically.",
+  rest_body:
+    "You are here almost every day. Take a break whenever you like: one day a week keeps your streak, and your level and points stay.",
 
   thin_title: "🔍 Not enough data yet",
   thin_body:

@@ -68,6 +68,21 @@ CREATE TABLE "CommunityGoal" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- AlterTable
+ALTER TABLE "DailyParticipation" ADD COLUMN "repliedAt" DATETIME;
+
+-- CreateTable
+CREATE TABLE "OpenQuestion" (
+    "messageId" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "channelId" TEXT NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "OpenQuestion_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateIndex
+CREATE INDEX "OpenQuestion_channelId_idx" ON "OpenQuestion"("channelId");
+
 -- CreateTable
 CREATE TABLE "NewcomerWatch" (
     "userId" TEXT NOT NULL PRIMARY KEY,
@@ -157,8 +172,7 @@ CREATE TABLE "new_User" (
     "firstMessageAt" DATETIME,
     "currentStreak" INTEGER NOT NULL DEFAULT 0,
     "longestStreak" INTEGER NOT NULL DEFAULT 0,
-    "lastStreakDay" TEXT,
-    "streakFreezes" INTEGER NOT NULL DEFAULT 1,
+    "lastStreakWeek" TEXT,
     "dmOptIn" BOOLEAN NOT NULL DEFAULT false,
     "coffeeOptOut" BOOLEAN NOT NULL DEFAULT false,
     "levelUpNotices" BOOLEAN NOT NULL DEFAULT true,

@@ -3,14 +3,10 @@ import { createTranslator } from "./translate.js";
 const az = {
   title: "🛍️ Mağaza",
   balance: "Balansın: **{balance} AzC**",
-  freeze: "🧊 Seriya qoruyucusu",
-  freeze_name: "Seriya qoruyucusu",
-  freeze_body:
-    "Bir gün yaza bilməsən, seriyanı saxlayır. Səndə: {freezes}/{max}. Seriyanın hər {days} günündə biri pulsuz verilir, ən çoxu {max} ədəd saxlanır.",
+  empty: "Mağazada hələ rol yoxdur. Yeni rol əlavə olunana qədər xalların yığılır.",
   line: "**{name}** · {price} AzC",
   role_body: "{role} rolu",
   blocked_already_owned: "Səndə artıq var",
-  blocked_max_freezes: "Qoruyucu ehtiyatın doludur",
   blocked_role_unavailable: "Hazırda almaq olmur",
   blocked_too_poor: "{missing} AzC çatmır",
   buy: "{name} · {price}",
@@ -24,8 +20,6 @@ const az = {
   refused_title: "Alış baş tutmadı",
   refused_not_found: "Bu məhsul artıq mağazada yoxdur.",
   refused_already_owned: "Bu rol səndə artıq var.",
-  refused_max_freezes:
-    "Qoruyucu ehtiyatın doludur. Biri istifadə olunanda yenisini ala bilərsən.",
   refused_role_unavailable:
     "Bot bu rolu hazırda verə bilmir. Adminə xəbər ver, xalların yerindədir.",
   refused_too_poor:
@@ -48,14 +42,10 @@ const az = {
 const en: Record<keyof typeof az, string> = {
   title: "🛍️ Shop",
   balance: "Your balance: **{balance} AzC**",
-  freeze: "🧊 Streak freeze",
-  freeze_name: "Streak freeze",
-  freeze_body:
-    "Protects your streak on a day you can't write. You have {freezes}/{max}. Every {days} days of streak give you one for free, up to {max} in stock.",
+  empty: "There are no roles in the shop yet. Your points stay until there are.",
   line: "**{name}** · {price} AzC",
   role_body: "The {role} role",
   blocked_already_owned: "You already have it",
-  blocked_max_freezes: "You're fully stocked on freezes",
   blocked_role_unavailable: "Not available right now",
   blocked_too_poor: "{missing} AzC to go",
   buy: "{name} · {price}",
@@ -69,8 +59,6 @@ const en: Record<keyof typeof az, string> = {
   refused_title: "Purchase not made",
   refused_not_found: "This item is no longer in the shop.",
   refused_already_owned: "You already have this role.",
-  refused_max_freezes:
-    "You're fully stocked on freezes. You can buy another once one is used.",
   refused_role_unavailable:
     "The bot can't give out this role right now. Please tell an admin; your points are untouched.",
   refused_too_poor:

@@ -10,6 +10,16 @@ export function plainText(content: string): string {
     .trim();
 }
 
+const MIN_QUESTION_WORDS = 3;
+
+/** Whether a message asks something that others could answer. */
+export function looksLikeQuestion(content: string): boolean {
+  const text = plainText(content.replace(/```[\s\S]*?```/g, " "));
+  if (!/\?(\s|$|[)"”!?.])/.test(text)) return false;
+  const words = text.split(" ").filter((word) => /\p{L}/u.test(word));
+  return words.length >= MIN_QUESTION_WORDS;
+}
+
 /**
  * Whether a message deserves XP. It filters only noise ("k", "...", "aaaaa"),
  * because judging anything finer would punish people who write briefly.

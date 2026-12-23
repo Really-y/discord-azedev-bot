@@ -1,5 +1,6 @@
 import { db } from "./database.js";
 import { THANKS_ENTRY } from "./kudos.js";
+import { forgetOldQuestions } from "./openQuestions.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -16,5 +17,6 @@ export async function cleanUp(): Promise<void> {
     },
     data: { description: THANKS_ENTRY },
   });
+  await forgetOldQuestions();
   await db.$executeRaw`VACUUM`;
 }

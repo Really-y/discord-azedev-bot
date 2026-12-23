@@ -4,7 +4,6 @@ import { weekdayIndex } from "../utils/time.js";
 /** Actions that involve other people, in the order the weeks rotate. */
 export const GOAL_METRICS = [
   "replies",
-  "thanksGiven",
   "dailyAnswers",
   "newcomerReplies",
 ] as const satisfies readonly ActivityMetric[];
@@ -13,15 +12,18 @@ export type GoalMetric = (typeof GOAL_METRICS)[number];
 
 export const GOAL_REWARD = { points: 10, xp: 30 } as const;
 
-/** Reachable by a handful of active members in a week. */
-const MINIMUM_TARGETS: Record<GoalMetric, number> = {
-  replies: 40,
-  thanksGiven: 10,
-  dailyAnswers: 15,
-  newcomerReplies: 5,
+/** For the first weeks, when nothing is known about the server yet. */
+const FIRST_TARGETS: Record<GoalMetric, number> = {
+  replies: 20,
+  dailyAnswers: 10,
+  newcomerReplies: 3,
 };
 
-const GROWTH = 1.15;
+/** Below this a goal is met by one or two people. */
+const LOWEST_TARGET = 3;
+
+/** Part of a normal week. Reaching it most weeks is what makes it shared. */
+const SHARE_OF_NORMAL = 0.9;
 const START_HOUR = 10;
 const LAST_START_WEEKDAY = 3;
 
@@ -54,22 +56,26 @@ function median(values: readonly number[]): number {
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function roundUpNicely(value: number): number {
-  const step = value <= 50 ? 5 : value <= 200 ? 10 : value <= 1000 ? 50 : 100;
-  return Math.ceil(value / step) * step;
+function roundDownNicely(value: number): number {
+  const step =
+    value < 10 ? 1 : value <= 50 ? 5 : value <= 200 ? 10 : value <= 1000 ? 50 : 100;
+  return Math.floor(value / step) * step;
 }
 
 /**
- * Slightly above a normal week. The median keeps one unusually busy or quiet
+ * Slightly below a normal week, so the goal is usually reached: a shared goal
+ * that fails every week only shows people that joining in changes nothing. The
+ * median keeps one unusually busy or quiet
  * week from making the goal impossible or pointless.
  */
 export function goalTarget(
   metric: GoalMetric,
   recentWeeks: readonly number[],
 ): number {
-  // Rounded first: 100 * 1.15 is 114.999… in floating point.
-  const stretched = Math.round(median(recentWeeks) * GROWTH * 100) / 100;
-  return Math.max(MINIMUM_TARGETS[metric], roundUpNicely(stretched));
+  if (recentWeeks.length === 0) return FIRST_TARGETS[metric];
+  // Rounded first, so that floating point cannot take a whole step away.
+  const target = Math.round(median(recentWeeks) * SHARE_OF_NORMAL * 100) / 100;
+  return Math.max(LOWEST_TARGET, roundDownNicely(target));
 }
 
 /** From Monday morning to Thursday: later there is too little week left. */

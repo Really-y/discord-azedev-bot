@@ -18,8 +18,8 @@ const azNames: Record<AchievementKey, string> = {
   coffee_lover: "Qəhvə həvəskarı",
   quest_10: "Hədəfə doğru",
   quest_100: "Nişançı",
-  week_streak: "Bir həftə ardıcıl",
-  month_streak: "Bir ay ardıcıl",
+  month_streak: "Dörd həftə ardıcıl",
+  season_streak: "On iki həftə ardıcıl",
   level_5: "5-ci səviyyə",
   level_10: "10-cu səviyyə",
 };
@@ -41,8 +41,8 @@ const enNames: Record<AchievementKey, string> = {
   coffee_lover: "Coffee Lover",
   quest_10: "On Target",
   quest_100: "Sharpshooter",
-  week_streak: "Seven in a Row",
-  month_streak: "Thirty in a Row",
+  month_streak: "Four Weeks in a Row",
+  season_streak: "Twelve Weeks in a Row",
   level_5: "Level 5",
   level_10: "Level 10",
 };
@@ -64,8 +64,8 @@ const azHints: Record<AchievementKey, string> = {
   coffee_lover: "5 Coffee Roulette görüşünü tamamla",
   quest_10: "10 tapşırıq tamamla",
   quest_100: "100 tapşırıq tamamla",
-  week_streak: "Seriyanı 7 günə çatdır",
-  month_streak: "Seriyanı 30 günə çatdır",
+  month_streak: "Seriyanı 4 həftəyə çatdır",
+  season_streak: "Seriyanı 12 həftəyə çatdır",
   level_5: "5-ci səviyyəyə çat",
   level_10: "10-cu səviyyəyə çat",
 };
@@ -87,8 +87,8 @@ const enHints: Record<AchievementKey, string> = {
   coffee_lover: "Complete 5 Coffee Roulette chats",
   quest_10: "Complete 10 quests",
   quest_100: "Complete 100 quests",
-  week_streak: "Reach a 7-day streak",
-  month_streak: "Reach a 30-day streak",
+  month_streak: "Reach a 4-week streak",
+  season_streak: "Reach a 12-week streak",
   level_5: "Reach level 5",
   level_10: "Reach level 10",
 };

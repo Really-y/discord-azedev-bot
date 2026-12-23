@@ -6,7 +6,7 @@ import {
 } from "discord.js";
 import type { ChatInputCommandInteraction, EmbedBuilder } from "discord.js";
 import {
-  getTodaysQuestion,
+  getOpenQuestion,
   postDailyQuestion,
   questionButtons,
   questionEmbed,
@@ -23,9 +23,10 @@ import {
   successEmbed,
   warningEmbed,
 } from "../utils/embedBuilder.js";
+import { messageUrl } from "../utils/text.js";
 
 async function view(interaction: ChatInputCommandInteraction): Promise<void> {
-  const [lang, question] = await Promise.all([getLang(), getTodaysQuestion()]);
+  const [lang, question] = await Promise.all([getLang(), getOpenQuestion()]);
   if (!question) {
     const { dailyQuestion } = await getChannelIds();
     await interaction.reply({
@@ -39,12 +40,17 @@ async function view(interaction: ChatInputCommandInteraction): Promise<void> {
     });
     return;
   }
-  const url = `https://discord.com/channels/${interaction.guildId}/${question.channelId}/${question.messageId}`;
   const buttons = questionButtons(question.id, lang, false).addComponents(
     new ButtonBuilder()
       .setLabel(tDaily(lang, "button_open"))
       .setStyle(ButtonStyle.Link)
-      .setURL(url),
+      .setURL(
+        messageUrl(
+          interaction.guildId ?? "",
+          question.channelId ?? "",
+          question.messageId ?? "",
+        ),
+      ),
   );
   await interaction.reply({
     embeds: [questionEmbed(question.question, lang, "how_view")],
@@ -95,6 +101,7 @@ function resultEmbed(result: PostResult, lang: Lang): EmbedBuilder {
         tDaily(lang, "trigger_no_channel_body"),
       );
     case "already_posted":
+    case "still_open":
     case "has_answers":
       return warningEmbed(
         tDaily(lang, "trigger_has_answers_title"),

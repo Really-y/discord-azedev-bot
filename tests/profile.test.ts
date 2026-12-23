@@ -151,7 +151,7 @@ describe("/quests", () => {
     const done = await run(questsCommand, "q3");
     expect(ids(done)).toEqual([]);
     expect(done.embeds[0].description).toContain("All of today's quests are done");
-    expect(done.embeds[0].description).toContain("Today already counts");
+    expect(done.embeds[0].description).toContain("This week already counts");
 
     await db.user.create({ data: { discordId: "q4", username: "", trackingOptOut: true } });
     await run(questsCommand, "q4");

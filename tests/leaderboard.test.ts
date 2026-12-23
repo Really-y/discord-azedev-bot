@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leaderboardCommand } from "../src/commands/leaderboard.js";
 import { leaderboardComponents } from "../src/components/leaderboard.js";
-import { runWeeklyRecap } from "../src/cron/weeklyRecap.js";
+import { recapEmbed, runWeeklyRecap } from "../src/cron/weeklyRecap.js";
 import {
   mostImproved,
   rankScores,
@@ -93,8 +93,8 @@ describe("boards", () => {
 
   it("scores helpers and current streaks", async () => {
     await member("h", { activity: { thanksReceived: 3, newcomerReplies: 2 } });
-    await member("s", { user: { currentStreak: 9, lastStreakDay: "2026-07-07" } });
-    await member("gone", { user: { currentStreak: 40, lastStreakDay: "2026-06-01" } });
+    await member("s", { user: { currentStreak: 9, lastStreakWeek: "2026-06-29" } });
+    await member("gone", { user: { currentStreak: 40, lastStreakWeek: "2026-06-01" } });
     expect((await getBoard("week", "helpers"))[0]).toMatchObject({ discordId: "h", score: 7 });
     expect(await getBoard("all", "streak")).toEqual([{ discordId: "s", score: 9, rank: 1 }]);
   });
@@ -115,7 +115,12 @@ describe("/leaderboard", () => {
     const reply = await run(command("me"));
     expect(reply.embeds[0].description).toContain("<@me>, sənin yerin: **#2** (5 AzC). Bir pillə yuxarı qalxmağa 7 AzC qalıb.");
     expect(reply.allowedMentions).toEqual({ parse: [] });
-    expect(reply.components).toEqual([]);
+    expect(reply.ephemeral).toBe(true);
+    const [share, ...others] = buttons(reply);
+    expect(others).toEqual([]);
+    const shared = await press("me", share.custom_id);
+    expect(shared).toMatchObject({ method: "followUp", ephemeral: false, allowedMentions: { parse: [] } });
+    expect(shared.embeds).toEqual(reply.embeds);
   });
 
   it("renders every board in both languages when empty", async () => {
@@ -130,7 +135,7 @@ describe("/leaderboard", () => {
     }
   });
 
-  it("pages for the requester only and survives odd page numbers", async () => {
+  it("pages and survives odd page numbers", async () => {
     for (let i = 1; i <= 12; i++) await member(`m${i}`, { activity: { pointsEarned: i } });
     const reply = await run(command("m1"));
     const [previous, next] = buttons(reply);
@@ -144,12 +149,10 @@ describe("/leaderboard", () => {
     expect(second.embeds[0].description).toContain("<@m2>");
     expect(buttons(second)[1].disabled).toBe(true);
 
-    const stranger = await press("m2", next.custom_id);
-    expect(stranger).toMatchObject({ method: "reply", ephemeral: true });
-    expect((await press("m1", "lb:next:99:week:points:m1")).embeds[0].description).toContain("<@m1>");
+    expect((await press("m1", "lb:next:99:week:points")).embeds[0].description).toContain("<@m1>");
   });
 
-  it("does not reveal publicly that the viewer opted out", async () => {
+  it("does not reveal in a shared board that the viewer opted out", async () => {
     await member("private", { user: { trackingOptOut: true } });
     const line = async (id: string) =>
       (await run(command(id))).embeds[0].description.replaceAll(id, "ID");
@@ -185,8 +188,8 @@ describe("weekly recap", () => {
     // Only thanked: not something they did.
     await member("quiet", { activity: { thanksReceived: 1 } });
 
-    expect(await getWeekRecap("2026-07-12")).toMatchObject({
-      active: 5, improved: "up", newcomers: 1, thanks: 2, answers: 3, goal: null,
+    expect(await getWeekRecap("1", "2026-07-12")).toMatchObject({
+      active: 5, improved: "up", newcomers: 1, thanks: 2, answers: 3, goal: null, question: null,
     });
     await runWeeklyRecap(client);
     await runWeeklyRecap(client);
@@ -194,7 +197,33 @@ describe("weekly recap", () => {
     expect(channel.sent[0].allowedMentions).toEqual({ parse: [] });
     expect(channel.sent[0].content).toBeUndefined();
     const text = JSON.stringify(channel.sent[0].embeds);
-    for (const part of ["🥇 <@a>", "🥇 <@c>", "<@up>", "**5 üzv**"]) expect(text).toContain(part);
+    for (const part of ["🥇 <@c>", "<@up>", "**5 üzv**"]) expect(text).toContain(part);
     expect(text).not.toMatch(/\{\w+\}/);
+  });
+
+  it("links the question that most members answered, and hides a goal out of reach", async () => {
+    for (const id of ["a", "b", "c", "d", "e"]) await member(id, { activity: { messages: 1 } });
+    const rows = await db.user.findMany();
+    for (const [day, answers] of [["2026-07-07", 4], ["2026-07-08", 3]] as const) {
+      await db.dailyQuestion.create({
+        data: {
+          question: `Sual ${day}?`, createdBy: "AI", date: new Date(`${day}T00:00:00Z`), channelId: "7", messageId: day,
+          participations: { create: rows.slice(0, answers).map(({ id }) => ({ userId: id, response: "" })) },
+        },
+      });
+    }
+    const goal = { week: "2026-W28", metric: "replies", target: 10, startDay: "2026-07-06", endDay: "2026-07-12" };
+    await db.communityGoal.create({ data: goal });
+    const recap = await getWeekRecap("1", "2026-07-12");
+    expect(recap.question).toEqual({
+      text: "Sual 2026-07-07?", url: "https://discord.com/channels/1/7/2026-07-07", answers: 4,
+    });
+    const shown = (total: number) =>
+      JSON.stringify(recapEmbed({ ...recap, goal: { total, target: 10, reached: total >= 10 } }, "az"));
+    expect(shown(6)).not.toContain("birgə hədəfi");
+    expect(shown(7)).toContain("7/10");
+    await db.dailyParticipation.deleteMany();
+    await db.dailyQuestion.deleteMany();
+    await db.communityGoal.deleteMany();
   });
 });

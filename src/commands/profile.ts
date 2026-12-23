@@ -1,4 +1,10 @@
-import { MessageFlags, SlashCommandBuilder } from "discord.js";
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+  SlashCommandBuilder,
+} from "discord.js";
 import type { ChatInputCommandInteraction, User } from "discord.js";
 import type { User as MemberRow } from "@prisma/client";
 import { ACHIEVEMENTS, closestAchievements } from "../domain/achievements.js";
@@ -17,8 +23,9 @@ import { levelFromXp, xpForNextLevel } from "../services/gamification.js";
 import { getBoard } from "../services/leaderboard.js";
 import { getAchievementStats } from "../services/progress.js";
 import { getLang } from "../services/settings.js";
-import type { SlashCommand } from "../types/index.js";
+import type { ComponentHandler, SlashCommand } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
+import { shareInChannel } from "../utils/share.js";
 import { dayKey } from "../utils/time.js";
 
 /** XP inside the current level: a total like 5030/5200 would hide progress. */
@@ -53,7 +60,7 @@ function nearestGoalText(
     ...(milestone
       ? [
           {
-            label: tProfile(lang, "nearest_streak", { days: milestone }),
+            label: tProfile(lang, "nearest_streak", { weeks: milestone }),
             current: streak,
             target: milestone,
           },
@@ -119,8 +126,7 @@ async function profileEmbed(
       {
         name: tProfile(lang, "streak"),
         value: tProfile(lang, "streak_value", {
-          days: visibleStreak(member, dayKey()),
-          freezes: member.streakFreezes,
+          weeks: visibleStreak(member, dayKey()),
         }),
       },
       {
@@ -199,6 +205,35 @@ export const profileCommand: SlashCommand = {
     const isOwn = target.id === interaction.user.id;
     await interaction.reply({
       embeds: [await profileEmbed(target, found.member, isOwn, lang)],
+      components: isOwn ? [shareRow(lang)] : [],
+      flags: MessageFlags.Ephemeral,
     });
+  },
+};
+
+function shareRow(lang: Lang): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId("profile:share")
+      .setLabel(tProfile(lang, "share"))
+      .setStyle(ButtonStyle.Secondary),
+  );
+}
+
+export const profileComponents: ComponentHandler = {
+  prefix: "profile",
+  async execute(interaction) {
+    if (!interaction.isButton()) return;
+    const { user } = interaction;
+    const lang = await getLang();
+    const found = await lookUpMember(user, user.id);
+    // The profile was erased after it was opened.
+    if (found.status !== "ok") {
+      await interaction.update({ components: [] });
+      return;
+    }
+    // As others would see it, without the personal next goal.
+    const embed = await profileEmbed(user, found.member, false, lang);
+    await shareInChannel(interaction, { embeds: [embed] });
   },
 };

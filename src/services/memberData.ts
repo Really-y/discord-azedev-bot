@@ -75,6 +75,7 @@ export async function exportMemberData(discordId: string) {
       quests: { orderBy: { day: "asc" } },
       achievements: true,
       newcomer: true,
+      openQuestions: true,
       purchases: true,
     },
   });

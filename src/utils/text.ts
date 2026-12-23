@@ -13,3 +13,11 @@ export function exposeLinks(text: string): string {
 export function plainText(text: string): string {
   return exposeLinks(escapeMarkdown(text));
 }
+
+export function messageUrl(
+  guildId: string,
+  channelId: string,
+  messageId: string,
+): string {
+  return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
+}

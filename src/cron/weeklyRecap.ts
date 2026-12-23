@@ -14,16 +14,17 @@ import { brandEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
 import { dayKey } from "../utils/time.js";
 
+const GOAL_IN_SIGHT = 0.7;
+
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 function podium(
   entries: RankedScore[],
-  category: "points" | "helpers",
   lang: Lang,
 ): string {
   return entries
     .map(({ discordId, rank, score }) => {
-      const value = tLeaderboard(lang, `score_${category}`, { score });
+      const value = tLeaderboard(lang, "score_helpers", { score });
       return `${MEDALS[rank - 1]} <@${discordId}> · ${value}`;
     })
     .join("\n");
@@ -36,6 +37,13 @@ function goalLine(goal: NonNullable<WeekRecap["goal"]>, lang: Lang): string {
     target,
     bar: progressBar(total, target),
   });
+}
+
+/** A goal that is out of reach is left out: there is nothing to act on. */
+function goalInSight(
+  goal: WeekRecap["goal"],
+): goal is NonNullable<WeekRecap["goal"]> {
+  return goal !== null && goal.total >= goal.target * GOAL_IN_SIGHT;
 }
 
 export function recapEmbed(recap: WeekRecap, lang: Lang): EmbedBuilder {
@@ -52,11 +60,11 @@ export function recapEmbed(recap: WeekRecap, lang: Lang): EmbedBuilder {
     { name: tLeaderboard(lang, "recap_together"), value: together.join("\n") },
     {
       name: tLeaderboard(lang, "recap_goal"),
-      value: recap.goal ? goalLine(recap.goal, lang) : "",
+      value: goalInSight(recap.goal) ? goalLine(recap.goal, lang) : "",
     },
     {
       name: tLeaderboard(lang, "recap_helpers"),
-      value: podium(recap.helpers, "helpers", lang),
+      value: podium(recap.helpers, lang),
     },
     {
       name: tLeaderboard(lang, "recap_improved"),
@@ -67,8 +75,10 @@ export function recapEmbed(recap: WeekRecap, lang: Lang): EmbedBuilder {
         : "",
     },
     {
-      name: tLeaderboard(lang, "recap_top"),
-      value: podium(recap.top, "points", lang),
+      name: tLeaderboard(lang, "recap_question"),
+      value: recap.question
+        ? tLeaderboard(lang, "recap_question_value", recap.question)
+        : "",
     },
   ];
   return brandEmbed(
@@ -87,12 +97,12 @@ async function postWeeklyRecap(client: Client): Promise<boolean> {
   const { leaderboard } = await getChannelIds();
   if (!leaderboard) return false;
   const channel = await fetchSendable(client, leaderboard);
-  if (!channel) {
+  if (!channel || channel.isDMBased()) {
     logger.warn("weeklyRecap: channel not found or not writable");
     return false;
   }
 
-  const recap = await getWeekRecap(dayKey());
+  const recap = await getWeekRecap(channel.guildId, dayKey());
   if (recap.active < MIN_GROUP_SIZE) {
     logger.info("weeklyRecap: too few active members, skipping");
     return false;
