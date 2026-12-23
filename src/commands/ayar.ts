@@ -7,7 +7,7 @@ import {
 import type { ChatInputCommandInteraction, EmbedBuilder } from "discord.js";
 import { tAdmin } from "../i18n/admin.js";
 import type { Lang } from "../i18n/translate.js";
-import { isBotAdmin } from "../services/permissions.js";
+import { isBotAdmin, mayOffer } from "../services/permissions.js";
 import {
   addAdminUserId,
   getAdminUserIds,
@@ -138,7 +138,9 @@ async function setRole(
   const setting = ROLE_SETTINGS.find((candidate) => candidate.type === type);
   if (!setting) throw new Error(`Unknown role type ${type}`);
 
-  const problem = roleProblem(interaction.guild, role);
+  const problem =
+    roleProblem(interaction.guild, role) ??
+    (mayOffer(interaction, role) ? null : "private");
   if (problem) {
     return warningEmbed(
       tAdmin(lang, "role_refused_title"),

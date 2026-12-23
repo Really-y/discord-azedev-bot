@@ -3,6 +3,7 @@ import { startCoffeeRoulette } from "./coffeeRoulette.js";
 import { startCommunityGoal } from "./communityGoal.js";
 import { startDailyQuestion } from "./dailyQuestion.js";
 import { startHealthReport } from "./healthReport.js";
+import { startHousekeeping } from "./housekeeping.js";
 import { startInactivityReminder } from "./inactivityReminder.js";
 import { startNewcomerAlerts } from "./newcomerAlerts.js";
 import { startPulse } from "./pulse.js";
@@ -19,4 +20,5 @@ export function startAllCronJobs(client: Client): void {
   startPulse(client);
   startWeeklyRecap(client);
   startHealthReport(client);
+  startHousekeeping();
 }

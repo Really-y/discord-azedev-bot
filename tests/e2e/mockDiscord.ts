@@ -49,6 +49,8 @@ const user = (id: string, username: string, bot = false) => ({
 export class MockDiscord {
   readonly problems: string[] = [];
   readonly messages: MockMessage[] = [];
+  /** The server that interactions claim to come from. */
+  interactionGuild = GUILD;
   readonly channels = new Map<string, any>();
   readonly roles = new Map<string, any>();
   readonly members = new Map<string, any>();
@@ -70,7 +72,7 @@ export class MockDiscord {
     this.addMember(BOT, "azedev-bot", { bot: true, roles: ["100000000000000003"] });
   }
 
-  private addRole(id: string, name: string, position: number, permissions: string) {
+  addRole(id: string, name: string, position: number, permissions: string) {
     const role = { id, name, position, permissions, color: 0, hoist: false, managed: false, mentionable: true, flags: 0 };
     this.roles.set(id, role);
     return role;
@@ -155,6 +157,17 @@ export class MockDiscord {
     return `ws://127.0.0.1:${(this.http.address() as AddressInfo).port}`;
   }
 
+  /** The bot is added to a second server that has one channel. */
+  joinServer(id: string, channel: any) {
+    this.channels.set(channel.id, channel);
+    this.dispatch("GUILD_CREATE", {
+      ...this.guild(), id, name: "Elsewhere", unavailable: false, member_count: 2, joined_at: new Date().toISOString(),
+      large: false, channels: [channel], roles: [{ ...this.roles.get(GUILD), id }], threads: [], voice_states: [],
+      presences: [], stage_instances: [], guild_scheduled_events: [], soundboard_sounds: [],
+      members: [this.members.get(BOT)],
+    });
+  }
+
   private guild() {
     return {
       id: GUILD, name: "Azedev", owner_id: "1", roles: [...this.roles.values()], emojis: [], stickers: [],
@@ -205,7 +218,7 @@ export class MockDiscord {
 
   speak(userId: string, channelId: string | null) {
     this.dispatch("VOICE_STATE_UPDATE", {
-      guild_id: GUILD, channel_id: channelId, user_id: userId, member: this.members.get(userId),
+      guild_id: this.interactionGuild, channel_id: channelId, user_id: userId, member: this.members.get(userId),
       session_id: `voice-${userId}`, deaf: false, mute: false, self_deaf: false, self_mute: false,
       self_video: false, suppress: false, request_to_speak_timestamp: null,
     });
@@ -229,7 +242,7 @@ export class MockDiscord {
     this.interactions.set(token, pending);
     const permissions = admin ? "8" : ((1n << 10n) | (1n << 11n)).toString();
     this.dispatch("INTERACTION_CREATE", {
-      id, token, application_id: BOT, version: 1, guild_id: GUILD, channel_id: channelId,
+      id, token, application_id: BOT, version: 1, guild_id: this.interactionGuild, channel_id: channelId,
       channel: this.channels.get(channelId), locale: "en-US", guild_locale: "en-US", app_permissions: "0",
       entitlements: [], authorizing_integration_owners: {}, context: 0, attachment_size_limit: 1e7,
       member: { ...this.members.get(userId), permissions }, ...payload,

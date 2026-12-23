@@ -4,7 +4,7 @@ import { renderShop } from "../components/shop.js";
 import { tAdmin } from "../i18n/admin.js";
 import { tShop } from "../i18n/shop.js";
 import type { Lang } from "../i18n/translate.js";
-import { isBotAdmin } from "../services/permissions.js";
+import { isBotAdmin, mayOffer } from "../services/permissions.js";
 import { getLang } from "../services/settings.js";
 import {
   addShopRole,
@@ -23,7 +23,7 @@ import {
 const MAX_NAME_LENGTH = 50;
 const MAX_PRICE = 1_000_000;
 
-function addProblemText(problem: AddItemProblem, lang: Lang): string {
+function addProblemText(problem: AddItemProblem | "private", lang: Lang): string {
   switch (problem) {
     case "name":
       return tShop(lang, "add_name");
@@ -43,12 +43,14 @@ async function addItem(
   const name = interaction.options.getString("name", true).trim();
   const price = interaction.options.getInteger("price", true);
   const role = interaction.options.getRole("role", true);
-  const problem = await addShopRole({
-    guild: interaction.guild,
-    name,
-    price,
-    roleId: role.id,
-  });
+  const problem = mayOffer(interaction, role)
+    ? await addShopRole({
+        guild: interaction.guild,
+        name,
+        price,
+        roleId: role.id,
+      })
+    : "private";
   return problem
     ? warningEmbed(
         tShop(lang, "not_added_title"),

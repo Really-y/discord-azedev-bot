@@ -60,6 +60,7 @@ Node.js 20.12 və ya daha yeni lazımdır.
    ```
 
    Bu linkdəki icazələr: kanalları görmək, mesaj, embed, fayl və mövzu (thread) göndərmək, mesaj tarixçəsini oxumaq, rolları qeyd etmək, kanal və rolları idarə etmək. Administrator icazəsi lazım deyil.
+   Bot bir icma üçündür. **Bot** bölməsində **Public Bot** seçimini söndür və `DISCORD_GUILD_ID` yaz: bot başqa serverlərdə heç nə etmir.
 3. Kodu hazırla və işə sal:
 
    ```bash
@@ -87,6 +88,7 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 - Coffee Roulette `@everyone` işlətmir və xalı yalnız hər iki üzv görüşü təsdiqləyəndən sonra verir.
 - Mesaja görə XP gündə 150 ilə məhdudlaşır, yəni çox yazmaq üstünlük vermir.
 - `/daily` indi `/daily view` və `/daily trigger` əmrlərinə bölünüb.
+- “Active Member”, “Veteran” və “Elite” rollarını indi hər üzv qeyd (ping) edə bilir. Server ayarlarında bu üç rolda **Allow anyone to @mention this role** seçimini söndür. “Greeter” rolunda açıq qalsın.
 - Yeni kanallar (`welcome`, `community`, `admin-report`) yalnız `/ayar setup` yazandan sonra yaranır.
 
 ## Məxfilik
@@ -95,7 +97,8 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 - Kimin kimə yazdığı saxlanmır, yalnız günlük saylar saxlanır.
 - Fərdi icmalı yalnız üzvün özü görür. Adminə 5 nəfərdən kiçik qruplar göstərilmir.
 - Həftəlik sorğu bağlananda səsləri üzvlərlə əlaqələndirən açar silinir.
-- `/mydata delete` hər şeyi silir və bot həmin üzvü bir daha qeyd etmir.
+- `/mydata delete` hər şeyi silir və bot həmin üzvü bir daha qeyd etmir. Silinənlərin izi hər gecə 04:20-də baza faylından da təmizlənir. Öz ehtiyat nüsxələrini (backup) köhnələndə özün sil.
+- Kimin kimə təşəkkür etdiyi bir gündən sonra bazadan silinir.
 
 ## İnkişaf etdirənlər üçün
 

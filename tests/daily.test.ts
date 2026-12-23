@@ -1,3 +1,4 @@
+import { PermissionsBitField } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dailyCommand } from "../src/commands/daily.js";
 import { dailyComponents, legacyDailyPing } from "../src/components/daily.js";
@@ -19,7 +20,7 @@ import { processMessage } from "../src/services/messageActivity.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { DAILY_PARTICIPATION_POINTS } from "../src/utils/constants.js";
 import { addDays, dayKeyToDate } from "../src/utils/time.js";
-import { fakeChannel, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
+import { fakeChannel, fakeGuild, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
 
 vi.mock("../src/services/ai.js", () => ({ generateDailyQuestion: vi.fn() }));
 const ai = vi.mocked(generateDailyQuestion);
@@ -283,7 +284,7 @@ describe("answering", () => {
     const { interaction, run } = submit(env, env.question.id, tooLate, "Çox gec cavab");
     await run();
     expect(await balance(tooLate)).toHaveLength(0);
-    expect(interaction.last().embeds[0].description).toContain("xal yazılmır");
+    expect(interaction.last().embeds[0].description).toContain("Bu sual bağlanıb");
     expect(await claimDailyAnswer({ discordId: tooLate, username: "a", channelId: env.thread.id, referenceId: null })).toBe(false);
   });
 
@@ -295,6 +296,24 @@ describe("answering", () => {
     expect(env.thread.sent).toHaveLength(1);
     expect(await db.dailyParticipation.count()).toBe(0);
     expect((await db.user.findUniqueOrThrow({ where: { discordId: id } })).username).toBe("");
+  });
+
+  it("posts for a member only what they could write themselves", async () => {
+    const env = await posted();
+    const id = newId();
+    const answer = "Bax: [discord.com](https://evil.example) [b](https://evil.example)";
+    for (let i = 0; i < 5; i++) await submit(env, env.question.id, id, answer).run();
+    expect(env.thread.sent).toHaveLength(3);
+    expect(env.thread.sent[0].embeds[0].description).not.toContain("](");
+
+    const muted = submit(env, env.question.id, newId(), "Uzun bir cavab");
+    muted.interaction.memberPermissions = new PermissionsBitField(0n);
+    await muted.run();
+    expect(muted.interaction.last().embeds[0].description).toContain("Uzun bir cavab");
+    const date = dayKeyToDate(addDays("2026-07-08", -30));
+    const old = await db.dailyQuestion.create({ data: { question: "?", createdBy: "x", date, threadId: env.thread.id } });
+    await submit(env, old.id, newId(), "Uzun bir cavab").run();
+    expect(env.thread.sent).toHaveLength(3);
   });
 
   it("explains blank answers and replaced questions", async () => {
@@ -373,13 +392,30 @@ describe("/daily", () => {
 });
 
 describe("ping role button", () => {
+  const guildWith = (permissions = 0n) => {
+    const guild: any = fakeGuild();
+    guild.members.me = {
+      permissions: new PermissionsBitField(PermissionsBitField.All),
+      roles: { highest: { comparePositionTo: () => 1 } },
+    };
+    guild.roles.fetch = async (id: string) => ({ id, managed: false, permissions: new PermissionsBitField(permissions) });
+    return guild;
+  };
+
+  it("does not hand out a role that has become a staff role", async () => {
+    await setSetting(SETTING_KEYS.pingRoleId, "555");
+    const press = fakeInteraction({ customId: "daily:ping", guild: guildWith(PermissionsBitField.Flags.ManageMessages) });
+    await dailyComponents.execute(press as never, ["ping"]);
+    expect(press.member.roles.add).not.toHaveBeenCalled();
+  });
+
   it("toggles the role, including from the legacy button", async () => {
     await setSetting(SETTING_KEYS.pingRoleId, "555");
-    const first = fakeInteraction({ customId: "daily:ping" });
+    const first = fakeInteraction({ customId: "daily:ping", guild: guildWith() });
     await dailyComponents.execute(first as never, ["ping"]);
     await first.member.fetch();
     expect(first.member.roles.cache.has("555")).toBe(true);
-    const second = fakeInteraction({ customId: "daily_ping_toggle", member: first.member });
+    const second = fakeInteraction({ customId: "daily_ping_toggle", guild: guildWith(), member: first.member });
     await legacyDailyPing.execute(second as never, []);
     expect(first.member.roles.cache.has("555")).toBe(false);
   });
@@ -389,7 +425,7 @@ describe("ping role button", () => {
     await dailyComponents.execute(none as never, ["ping"]);
     expect(none.last().embeds[0].title).toContain("Bildiriş rolu yoxdur");
     await setSetting(SETTING_KEYS.pingRoleId, "555");
-    const denied = fakeInteraction({ customId: "daily:ping" });
+    const denied = fakeInteraction({ customId: "daily:ping", guild: guildWith() });
     denied.member.roles.add.mockRejectedValueOnce(new Error("Missing Permissions"));
     await dailyComponents.execute(denied as never, ["ping"]);
     expect(denied.last().embeds[0].title).toContain("Rol dəyişmədi");

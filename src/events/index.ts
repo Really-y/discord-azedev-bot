@@ -4,9 +4,10 @@ import { readyEvent } from "./ready.js";
 import { messageCreateEvent } from "./messageCreate.js";
 import { interactionCreateEvent } from "./interactionCreate.js";
 import { messageReactionAddEvent } from "./messageReactionAdd.js";
+import { guildCreateEvent } from "./guildCreate.js";
 import { guildMemberAddEvent } from "./guildMemberAdd.js";
 import { guildMemberRemoveEvent } from "./guildMemberRemove.js";
-import { isHomeGuild } from "../utils/homeGuild.js";
+import { isHomeGuild } from "../services/homeGuild.js";
 import { logger } from "../utils/logger.js";
 
 const events: BotEvent[] = [
@@ -14,6 +15,7 @@ const events: BotEvent[] = [
   messageCreateEvent as BotEvent,
   interactionCreateEvent as BotEvent,
   messageReactionAddEvent as BotEvent,
+  guildCreateEvent as BotEvent,
   guildMemberAddEvent as BotEvent,
   guildMemberRemoveEvent as BotEvent,
 ];

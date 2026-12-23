@@ -1,5 +1,5 @@
 import type { Client, Guild } from "discord.js";
-import { isHomeGuild } from "../utils/homeGuild.js";
+import { isHomeGuild } from "../services/homeGuild.js";
 import { scheduleJob } from "./schedule.js";
 import { applyLevelRoles } from "../services/celebrations.js";
 import { track } from "../services/progress.js";

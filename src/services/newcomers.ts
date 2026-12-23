@@ -7,7 +7,7 @@ const DAY_MS = 86_400_000;
 const WELCOMES_PER_MINUTE = 5;
 
 /** Ledger type of the zero-amount entry that marks a posted introduction. */
-const INTRO_ENTRY = "INTRO";
+export const INTRO_ENTRY = "INTRO";
 
 /** Since when members are here, so replies do not query the database for every message. */
 const joinTimes = new Map<string, number>();

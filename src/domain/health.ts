@@ -293,12 +293,15 @@ function lifecycleFigures(
     ]),
   ) as Record<LifecycleStage, Figure>;
 
-  const cooling = count("cooling");
-  const settled =
-    count("core") + count("regular") + count("occasional") + cooling;
+  const settled = (["core", "regular", "occasional", "cooling"] as const).map(
+    count,
+  );
   let coolingShare: Figure = "early";
   if (!early) {
-    coolingShare = cooling < MIN_GROUP_SIZE ? "few" : cooling / settled;
+    // With a hidden group in the total, the share would give its size away.
+    coolingShare = settled.some((size) => size < MIN_GROUP_SIZE)
+      ? "few"
+      : count("cooling") / settled.reduce((a, b) => a + b, 0);
   }
   return { lifecycle, coolingShare };
 }

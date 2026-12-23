@@ -5,11 +5,12 @@ import { startAllCronJobs } from "../cron/index.js";
 import { runCommunityGoal } from "../cron/communityGoal.js";
 import { catchUpDailyQuestion } from "../services/dailyQuestion.js";
 import { db } from "../services/database.js";
+import { isHomeGuild, resolveHomeGuild } from "../services/homeGuild.js";
+import { cleanUp } from "../services/housekeeping.js";
 import { syncMembership } from "../services/newcomers.js";
 import { getLang } from "../services/settings.js";
 import { ensureSetup } from "../services/setup.js";
 import { BOT_STATUS_TEXT } from "../utils/constants.js";
-import { isHomeGuild, tracksMembership } from "../utils/homeGuild.js";
 import { logger } from "../utils/logger.js";
 
 export const readyEvent = {
@@ -21,13 +22,14 @@ export const readyEvent = {
     await db.$connect();
     logger.info("Database connected");
 
+    await resolveHomeGuild(client);
+    await catchUp("clean-up", cleanUp);
+
     // Known commands keep working even when this fails.
     await catchUp("command registration", () => registerCommands(client));
 
     for (const guild of client.guilds.cache.values()) {
-      if (!isHomeGuild(guild.id)) continue;
-      await catchUp("server setup", () => autoSetupGuild(guild));
-      await catchUp("membership", () => refreshMembership(client, guild));
+      if (isHomeGuild(guild.id)) await prepareGuild(guild);
     }
 
     startAllCronJobs(client);
@@ -56,9 +58,11 @@ async function catchUp(name: string, run: () => Promise<void>): Promise<void> {
   }
 }
 
-async function refreshMembership(client: Client, guild: Guild): Promise<void> {
-  if (!tracksMembership(guild.id, client.guilds.cache.size)) return;
-  await syncMembership(await guild.members.fetch());
+export async function prepareGuild(guild: Guild): Promise<void> {
+  await catchUp("server setup", () => autoSetupGuild(guild));
+  await catchUp("membership", async () =>
+    syncMembership(await guild.members.fetch()),
+  );
 }
 
 /** Creates only the original channels and roles; the rest waits for /ayar setup. */

@@ -111,7 +111,7 @@ export function fakeInteraction(input: FakeInteractionOptions = {}) {
     channelId: "1",
     member: input.member ?? fakeMember(user),
     message: { id: fakeId(), edit: vi.fn(async () => ({})) },
-    memberPermissions: new PermissionsBitField(input.admin ? PermissionsBitField.All : 0n),
+    memberPermissions: new PermissionsBitField(input.admin ? PermissionsBitField.All : PermissionsBitField.Flags.SendMessages),
     client: { users: { fetch: vi.fn(async (id: string) => fakeUser(id)) }, channels: { fetch: vi.fn(async () => null) } },
     options: {
       getSubcommand: () => opts.subcommand ?? null,
@@ -250,7 +250,7 @@ export function fakeGuild(members: ReturnType<typeof fakeMember>[] = []) {
       }),
     },
     channels: { cache: new Map(), fetch: vi.fn(async () => null) },
-    roles: { cache: new Map() },
+    roles: { cache: new Map(), fetch: vi.fn(async (): Promise<unknown> => null) },
   };
 }
 

@@ -11,6 +11,11 @@ const PULSE_FRESH_DAYS = 14;
 /** A first message this fresh may still get its reply, so it is not judged yet. */
 const REPLY_GRACE_MS = 24 * 60 * 60 * 1000;
 
+interface Snapshot {
+  day: string;
+  health: CommunityHealth;
+}
+
 /** Rows where the member did something, not only received thanks. */
 const OWN_ACTION = {
   OR: ACTIVITY_METRICS.filter((metric) => isOwnAction({ [metric]: 1 })).map(
@@ -23,8 +28,33 @@ export interface CommunityHealth {
   pulse: ClosedPulse | null;
 }
 
-/** Null until there is at least one complete day of activity. */
+const SNAPSHOT_KEY = "HEALTH_SNAPSHOT";
+
+/**
+ * The report for today, worked out once a day. Every figure ends yesterday, so
+ * a second calculation could only differ by who has left since, and comparing
+ * the two would tell an admin which group that person was in.
+ */
 export async function loadCommunityHealth(): Promise<CommunityHealth | null> {
+  const day = dayKey();
+  const saved = await db.setting.findUnique({ where: { key: SNAPSHOT_KEY } });
+  if (saved) {
+    const snapshot = JSON.parse(saved.value) as Snapshot;
+    if (snapshot.day === day) return snapshot.health;
+  }
+  const health = await computeCommunityHealth();
+  if (!health) return null;
+  const value = JSON.stringify({ day, health } satisfies Snapshot);
+  await db.setting.upsert({
+    where: { key: SNAPSHOT_KEY },
+    update: { value },
+    create: { key: SNAPSHOT_KEY, value },
+  });
+  return health;
+}
+
+/** Null until there is at least one complete day of activity. */
+export async function computeCommunityHealth(): Promise<CommunityHealth | null> {
   const today = dayKey();
   const first = await db.dailyActivity.aggregate({ _min: { day: true } });
   const dataStart = first._min.day;

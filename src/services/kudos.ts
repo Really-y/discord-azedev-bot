@@ -4,12 +4,16 @@ import type { ProgressEvent } from "./progress.js";
 import {
   checkLimits,
   checkRecipient,
+  REWARDED_THANKS_PER_DAY,
   thanksFingerprint,
 } from "../domain/kudos.js";
 import type { ThanksRefusal } from "../domain/kudos.js";
 import { THANKS_POINTS, XP_VALUES } from "../utils/constants.js";
 import { withLock } from "../utils/lock.js";
 import { dayKey } from "../utils/time.js";
+
+/** Ledger text for thanks. The day's fingerprint follows it until the clean-up. */
+export const THANKS_ENTRY = "Thanks received";
 
 export interface ThanksInput {
   giver: { id: string; username: string };
@@ -57,9 +61,9 @@ export async function giveThanks(input: ThanksInput): Promise<ThanksResult> {
       giver.id,
       receiver.id,
     );
-    const description = `Thanks received #${fingerprint}`;
+    const description = `${THANKS_ENTRY} #${fingerprint}`;
     const memory = memoryFor(giver.id, day);
-    const [activity, previous] = await Promise.all([
+    const [activity, previous, received] = await Promise.all([
       db.dailyActivity.findFirst({
         where: { day, user: { discordId: giver.id } },
         select: { thanksGiven: true },
@@ -67,6 +71,10 @@ export async function giveThanks(input: ThanksInput): Promise<ThanksResult> {
       db.transaction.findFirst({
         where: { user: { discordId: receiver.id }, description },
         select: { id: true },
+      }),
+      db.dailyActivity.findFirst({
+        where: { day, user: { discordId: receiver.id } },
+        select: { thanksReceived: true },
       }),
     ]);
     const refusal = checkLimits({
@@ -84,12 +92,17 @@ export async function giveThanks(input: ThanksInput): Promise<ThanksResult> {
       metrics: { thanksGiven: 1 },
       xp: XP_VALUES.thanksGiven,
     });
+    // Further thanks still count and are still posted. The limit only makes
+    // second accounts useless as a source of points.
+    const rewarded = (received?.thanksReceived ?? 0) < REWARDED_THANKS_PER_DAY;
     const receiverEvents = await track({
       discordId: receiver.id,
       username: receiver.username,
       metrics: { thanksReceived: 1 },
-      xp: XP_VALUES.thanksReceived,
-      points: { amount: THANKS_POINTS, reason: description },
+      xp: rewarded ? XP_VALUES.thanksReceived : 0,
+      points: rewarded
+        ? { amount: THANKS_POINTS, reason: description }
+        : undefined,
     });
     return { status: "ok", giverEvents, receiverEvents };
   });

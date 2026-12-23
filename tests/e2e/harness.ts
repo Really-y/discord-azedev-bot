@@ -22,7 +22,7 @@ export class Harness {
     this.db = new PrismaClient({ datasourceUrl: this.databaseUrl });
   }
 
-  async prepare() {
+  async prepare(overrides: NodeJS.ProcessEnv = {}) {
     this.env = {
       ...process.env,
       DISCORD_TOKEN: `${Buffer.from(BOT).toString("base64")}.mock.token`,
@@ -32,6 +32,7 @@ export class Harness {
       GEMINI_API_KEY: "mock",
       GROQ_API_KEY: "mock",
       MOCK_DISCORD_API: await this.discord.start(),
+      ...overrides,
     };
     execFileSync("npx", ["prisma", "migrate", "deploy"], { env: this.env, stdio: "pipe" });
   }

@@ -58,6 +58,20 @@ export async function markPulsePosted(
   await db.pulse.update({ where: { id: pulseId }, data: { messageId } });
 }
 
+function voterKeyFor(secret: string, discordId: string): string {
+  return createHmac("sha256", secret).update(discordId).digest("hex");
+}
+
+/** Removes the member's vote from an open pulse. Closed ones are anonymous. */
+export async function withdrawVote(discordId: string): Promise<void> {
+  const open = await db.pulse.findMany({ where: { secret: { not: null } } });
+  for (const { id: pulseId, secret } of open) {
+    if (!secret) continue;
+    const voterKey = voterKeyFor(secret, discordId);
+    await db.pulseResponse.deleteMany({ where: { pulseId, voterKey } });
+  }
+}
+
 /**
  * Stores or changes a vote. The member's ID is never stored: only a hash that
  * cannot be recomputed once the pulse closes and its secret is erased.
@@ -70,9 +84,7 @@ export async function votePulse(
   return pulseLock(pulseId, async () => {
     const pulse = await db.pulse.findUnique({ where: { id: pulseId } });
     if (!pulse?.secret || pulse.closedAt) return "closed";
-    const voterKey = createHmac("sha256", pulse.secret)
-      .update(discordId)
-      .digest("hex");
+    const voterKey = voterKeyFor(pulse.secret, discordId);
     await db.pulseResponse.upsert({
       where: { pulseId_voterKey: { pulseId, voterKey } },
       update: { score },

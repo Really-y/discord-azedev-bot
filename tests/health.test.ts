@@ -5,7 +5,7 @@ import { buildHealth, heatStrip, lifecycleStage, recommend } from "../src/domain
 import type { ActiveDay, HealthInput, HealthMember, HealthReport } from "../src/domain/health.js";
 import { emptyCounts } from "../src/domain/metrics.js";
 import { db } from "../src/services/database.js";
-import { loadCommunityHealth } from "../src/services/health.js";
+import { computeCommunityHealth, loadCommunityHealth } from "../src/services/health.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { addDays, dayKeyToDate } from "../src/utils/time.js";
 import { fakeChannel, fakeInteraction, serialise } from "./helpers/discord.js";
@@ -264,7 +264,7 @@ describe("/health", () => {
           responses: { create: [1, 2, 3, 3, 3].map((score, i) => ({ voterKey: `v${i}`, score })) },
         },
       });
-      const pulse = (await loadCommunityHealth())?.pulse;
+      const pulse = (await computeCommunityHealth())?.pulse;
       expect(pulse?.dimension).toBe(daysAgo > 14 ? undefined : "safety");
     }
     const health = await loadCommunityHealth();

@@ -1,0 +1,180 @@
+import { readFileSync } from "node:fs";
+import { PermissionFlagsBits, PermissionsBitField } from "discord.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ayarCommand } from "../src/commands/ayar.js";
+import { shopCommand } from "../src/commands/shop.js";
+import { db } from "../src/services/database.js";
+import { syncRoles } from "../src/services/gamification.js";
+import { loadCommunityHealth } from "../src/services/health.js";
+import { homeGuildId, isHomeGuild, resolveHomeGuild } from "../src/services/homeGuild.js";
+import { cleanUp } from "../src/services/housekeeping.js";
+import { giveThanks } from "../src/services/kudos.js";
+import { deleteMemberData, resumeTracking } from "../src/services/memberData.js";
+import { claimIntro } from "../src/services/newcomers.js";
+import { preparePulse, votePulse } from "../src/services/pulse.js";
+import { SETTING_KEYS, getPingRoleId, setSetting } from "../src/services/settings.js";
+import { addDays, dayKeyToDate } from "../src/utils/time.js";
+import { exposeLinks, plainText } from "../src/utils/text.js";
+import { emptyCounts } from "../src/domain/metrics.js";
+import { fakeGuild, fakeId, fakeInteraction, fakeMember, fakeUser } from "./helpers/discord.js";
+
+const DAY = 86_400_000;
+const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
+const rawDatabase = () => readFileSync((process.env.DATABASE_URL as string).slice("file:".length), "latin1");
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-08T08:00:00Z") });
+  await db.setting.deleteMany();
+  await setSetting(SETTING_KEYS.language, "az");
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("erasing", () => {
+  it("leaves no trace of deleted members in the database file", async () => {
+    const ids = Array.from({ length: 40 }, fakeId);
+    await db.user.createMany({ data: ids.map((discordId, i) => ({ discordId, username: `secretname${i}x` })) });
+    for (const id of ids.slice(0, 20)) await deleteMemberData(id);
+    await cleanUp();
+    const raw = rawDatabase();
+    for (let i = 0; i < 40; i++) expect(raw.includes(`secretname${i}x`)).toBe(i >= 20);
+  });
+
+  it("forgets who thanked whom after a day", async () => {
+    const [giver, receiver] = [fakeUser(), fakeUser()];
+    await giveThanks({ giver, receiver: { ...receiver, isMember: true } });
+    const entry = () => db.transaction.findFirstOrThrow({ where: { user: { discordId: receiver.id } } });
+    await cleanUp();
+    expect((await entry()).description).toMatch(/^Thanks received #\w{16}$/);
+    // The database sets this column with its own, real clock.
+    await db.transaction.updateMany({ data: { createdAt: new Date(Date.now() - DAY - 60_000) } });
+    await cleanUp();
+    expect((await entry()).description).toBe("Thanks received");
+  });
+
+  it("takes back the vote in an open poll", async () => {
+    const pulse = await preparePulse("c");
+    const [leaves, stays] = [fakeId(), fakeId()];
+    for (const id of [leaves, stays]) await votePulse(pulse!.id, id, 4);
+    await deleteMemberData(leaves);
+    expect(await db.pulseResponse.count()).toBe(1);
+  });
+
+  it("does not give a second introduction", async () => {
+    const id = fakeId();
+    expect((await claimIntro(id, "a")).status).toBe("claimed");
+    await deleteMemberData(id);
+    expect(await resumeTracking(id, "a")).toBe(true);
+    expect(await resumeTracking(id, "a")).toBe(false);
+    expect((await claimIntro(id, "a")).status).toBe("already_posted");
+  });
+});
+
+it("pays for three thanks a day and still counts the rest", async () => {
+  const receiver = { ...fakeUser(), isMember: true };
+  for (let i = 0; i < 6; i++) {
+    expect((await giveThanks({ giver: fakeUser(), receiver })).status).toBe("ok");
+  }
+  const row = await db.user.findUniqueOrThrow({ where: { discordId: receiver.id }, include: { activity: true, transactions: true } });
+  expect(row.activity[0].thanksReceived).toBe(6);
+  expect(row.transactions.filter(({ description }) => description?.startsWith("Thanks"))).toHaveLength(3);
+});
+
+it("does not let /health show which group a leaving member was in", async () => {
+  const today = "2026-07-08";
+  for (let i = 0; i < 12; i++) {
+    const days = Array.from({ length: 6 }, (_, d) => addDays(today, -1 - d * 4));
+    await db.user.create({
+      data: {
+        discordId: `r${i}`, username: "r", lastActive: dayKeyToDate(days[0]),
+        activity: { create: days.map((day) => ({ ...emptyCounts(), messages: 1, day })) },
+      },
+    });
+  }
+  const before = await loadCommunityHealth();
+  expect(before?.report.lifecycle).toMatchObject({ regular: 12, cooling: "few" });
+  // The hidden group must not follow from the share either.
+  expect(before?.report.coolingShare).toBe("few");
+  await db.user.update({ where: { discordId: "r0" }, data: { leftAt: new Date() } });
+  expect(await loadCommunityHealth()).toEqual(before);
+  advance(DAY);
+  expect((await loadCommunityHealth())?.report.lifecycle.regular).toBe(11);
+});
+
+describe("roles", () => {
+  const everything = new PermissionsBitField(PermissionsBitField.All);
+  /** A role without server permissions that has `allow` in one channel. */
+  function guildWith(allow: bigint, isPrivate: boolean) {
+    const guild: any = fakeGuild();
+    const role: any = { id: fakeId(), name: "Lounge", managed: false, permissions: new PermissionsBitField(0n) };
+    guild.roles.everyone = { id: guild.id };
+    guild.roles.cache.set(role.id, role);
+    guild.roles.fetch = async (id: string) => guild.roles.cache.get(id) ?? null;
+    guild.members.me = { permissions: everything, roles: { highest: { comparePositionTo: () => 1 } } };
+    guild.channels.cache.set("room", {
+      permissionsFor: () => new PermissionsBitField(isPrivate ? 0n : PermissionsBitField.All),
+      permissionOverwrites: { cache: new Map([[role.id, { allow: new PermissionsBitField(allow) }]]) },
+    });
+    return { guild, role };
+  }
+  const choose = async ({ guild, role }: ReturnType<typeof guildWith>, admin: boolean) => {
+    const interaction = fakeInteraction({ guild, admin, userId: "helper", options: { subcommand: "role", type: "ping_role", role } });
+    await ayarCommand.execute(interaction as never);
+    return (await getPingRoleId()) === role.id;
+  };
+
+  beforeEach(() => setSetting(SETTING_KEYS.adminUserIds, "helper"));
+
+  it("refuses powers that come from channel permissions, for every admin", async () => {
+    const staff = guildWith(PermissionFlagsBits.ManageMessages, false);
+    expect(await choose(staff, false)).toBe(false);
+    expect(await choose(staff, true)).toBe(false);
+    expect(await choose(guildWith(PermissionFlagsBits.ViewChannel, false), false)).toBe(true);
+  });
+
+  it("lets only those who manage roles offer access to private channels", async () => {
+    const lounge = guildWith(PermissionFlagsBits.ViewChannel, true);
+    expect(await choose(lounge, false)).toBe(false);
+    const sell = fakeInteraction({ guild: lounge.guild, userId: "helper", options: { subcommand: "add", name: "x", price: 1, role: lounge.role } });
+    await shopCommand.execute(sell as never);
+    expect(await db.shopItem.count()).toBe(0);
+    expect(sell.text()).toContain("gizli kanalları açır");
+    expect(await choose(lounge, true)).toBe(true);
+  });
+
+  it("checks a level role again before giving it", async () => {
+    for (const [allow, times] of [[0n, 1], [PermissionFlagsBits.ManageMessages, 0]] as const) {
+      const { guild, role } = guildWith(allow, false);
+      const member = fakeMember();
+      guild.members.fetch = async () => Object.assign(member, { guild });
+      await setSetting(SETTING_KEYS.veteranRoleId, role.id);
+      await syncRoles(guild, member.id, 10);
+      expect(member.roles.add).toHaveBeenCalledTimes(times);
+    }
+  });
+});
+
+describe("home server", () => {
+  const client = (...ids: string[]) => {
+    const cache = new Map(ids.map((id) => [id, { id }]));
+    return { guilds: { cache: Object.assign(cache, { first: () => cache.values().next().value }) } } as never;
+  };
+
+  it("remembers the first server and ignores later ones", async () => {
+    await resolveHomeGuild(client("a", "b"));
+    expect(homeGuildId()).toBeNull();
+    expect(isHomeGuild("a")).toBe(false);
+    await resolveHomeGuild(client("a"));
+    await resolveHomeGuild(client("b", "a"));
+    expect([isHomeGuild("a"), isHomeGuild("b")]).toEqual([true, false]);
+  });
+});
+
+it("shows where every link leads", () => {
+  for (const text of ["[a](https://b) [c](https://d)", "[a](<https://b>)", "[[a]](https://b)"]) {
+    expect(exposeLinks(text)).not.toContain("](");
+    expect(plainText(text)).not.toContain("](");
+  }
+  expect(exposeLinks("`list[0]` və https://azedev.com")).toBe("`list[0]` və https://azedev.com");
+});

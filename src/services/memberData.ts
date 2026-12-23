@@ -1,7 +1,8 @@
 import { db } from "./database.js";
-import { forgetNewcomer } from "./newcomers.js";
+import { forgetNewcomer, INTRO_ENTRY } from "./newcomers.js";
 import { ensureUser } from "./points.js";
 import { withMemberLock } from "./progress.js";
+import { withdrawVote } from "./pulse.js";
 
 export interface Preferences {
   trackingOptOut: boolean;
@@ -127,6 +128,7 @@ export function deleteMemberData(discordId: string): Promise<boolean> {
     } else {
       await tombstone;
     }
+    await withdrawVote(discordId);
     forgetNewcomer(discordId);
     return true;
   });
@@ -138,15 +140,25 @@ export function resumeTracking(
   username: string,
 ): Promise<boolean> {
   return withMemberLock(discordId, async () => {
-    const resumed = await db.user.updateMany({
-      where: { discordId, trackingOptOut: true },
+    const user = await db.user.findUnique({ where: { discordId } });
+    if (!user?.trackingOptOut) return false;
+    // They are not new here: their next message must not be announced, and
+    // deleting and resuming must not allow another introduction.
+    await db.user.update({
+      where: { discordId },
       data: {
         username,
         trackingOptOut: false,
-        // They are not new here, so their next message must not be announced.
         firstMessageAt: new Date(),
+        transactions: {
+          create: {
+            amount: 0,
+            type: INTRO_ENTRY,
+            description: "Recording resumed",
+          },
+        },
       },
     });
-    return resumed.count === 1;
+    return true;
   });
 }

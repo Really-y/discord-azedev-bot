@@ -1,5 +1,6 @@
 import { db } from "./database.js";
 import { getRoleIds } from "./settings.js";
+import { roleProblem } from "./setup.js";
 import { logger } from "../utils/logger.js";
 import { ROLE_THRESHOLDS } from "../utils/constants.js";
 import type { Guild, GuildMember } from "discord.js";
@@ -64,6 +65,13 @@ async function assignRole(
   level: number,
 ): Promise<void> {
   if (member.roles.cache.has(roleId)) return;
+  const role = await member.guild.roles.fetch(roleId).catch(() => null);
+  // The role may have been given staff permissions since it was chosen.
+  const problem = role ? roleProblem(member.guild, role) : "missing";
+  if (problem) {
+    logger.warn(`Level role ${roleId} was not assigned: ${problem}`);
+    return;
+  }
 
   try {
     await member.roles.add(roleId);

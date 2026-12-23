@@ -4,6 +4,7 @@ import type {
   Guild,
   GuildBasedChannel,
   OverwriteResolvable,
+  PermissionsBitField,
   Role,
   SendableChannels,
 } from "discord.js";
@@ -136,7 +137,12 @@ const STAFF_PERMISSIONS = [
  */
 export function roleProblem(guild: Guild, role: Role): RoleProblem | null {
   if (role.managed || role.id === guild.id) return "managed";
-  if (STAFF_PERMISSIONS.some((flag) => role.permissions.has(flag))) {
+  const givesPower = (permissions: Readonly<PermissionsBitField>) =>
+    STAFF_PERMISSIONS.some((flag) => permissions.has(flag));
+  if (
+    givesPower(role.permissions) ||
+    channelGrants(guild, role).some(({ allow }) => givesPower(allow))
+  ) {
     return "dangerous";
   }
   const me = guild.members.me;
@@ -144,6 +150,26 @@ export function roleProblem(guild: Guild, role: Role): RoleProblem | null {
     return "no_permission";
   }
   return me.roles.highest.comparePositionTo(role) > 0 ? null : "too_high";
+}
+
+function channelGrants(guild: Guild, role: Role) {
+  return [...guild.channels.cache.values()].flatMap((channel) => {
+    if (!("permissionOverwrites" in channel)) return [];
+    const overwrite = channel.permissionOverwrites.cache.get(role.id);
+    return overwrite ? [{ channel, allow: overwrite.allow }] : [];
+  });
+}
+
+/**
+ * Whether the role lets members into private channels. That can be a perk or a
+ * staff room, so only someone who manages roles in Discord may decide it.
+ */
+export function opensPrivateChannels(guild: Guild, role: Role): boolean {
+  return channelGrants(guild, role).some(
+    ({ channel, allow }) =>
+      allow.has(PermissionFlagsBits.ViewChannel) &&
+      !isPublicChannel(guild, channel),
+  );
 }
 
 export async function fetchSendable(
@@ -291,7 +317,7 @@ async function setupRole(guild: Guild, spec: RoleSpec): Promise<SetupResult> {
         name: spec.name,
         color: spec.color,
         permissions: [],
-        mentionable: true,
+        mentionable: spec.type === "greeter",
         reason: "Azedev OS setup",
       }),
   });

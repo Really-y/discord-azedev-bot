@@ -54,6 +54,8 @@ const az = {
     "Bu rol botun rolundan yuxarıdadır. Server tənzimləmələrində botun rolunu ondan yuxarı qaldır.",
   role_problem_dangerous:
     "Bu rolun idarəetmə icazələri var. Bot belə rolları avtomatik paylamır.",
+  role_problem_private:
+    "Bu rol gizli kanalları açır. Onu yalnız serverdə **Manage Roles** icazəsi olan admin seçə bilər.",
 
   language_set_title: "Dil dəyişdi",
   language_set: "Bot bundan sonra Azərbaycan dilində yazacaq.",
@@ -178,6 +180,8 @@ const en: Record<keyof typeof az, string> = {
     "This role is above the bot's role. Move the bot's role higher in the server settings.",
   role_problem_dangerous:
     "This role has moderation or management permissions. The bot doesn't hand those out automatically.",
+  role_problem_private:
+    "This role opens private channels. Only an admin with the **Manage Roles** permission in this server can choose it.",
 
   language_set_title: "Language changed",
   language_set: "The bot will write in English from now on.",

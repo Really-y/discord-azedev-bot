@@ -6,7 +6,6 @@ import {
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
-  escapeMarkdown,
 } from "discord.js";
 import type {
   ButtonInteraction,
@@ -29,6 +28,7 @@ import type { ComponentHandler } from "../types/index.js";
 import { XP_VALUES } from "../utils/constants.js";
 import { brandEmbed, infoEmbed, successEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
+import { plainText } from "../utils/text.js";
 
 /** Escaping can double the length, and a field holds 1024 characters. */
 const ANSWER_MAX = 400;
@@ -107,7 +107,7 @@ function introEmbed(
   const { user } = interaction;
   const embed = brandEmbed(
     tOnboarding(lang, "intro_title", {
-      name: escapeMarkdown(user.displayName),
+      name: plainText(user.displayName),
     }),
     `<@${user.id}>`,
   )
@@ -118,7 +118,7 @@ function introEmbed(
     if (!answer) continue;
     embed.addFields({
       name: tOnboarding(lang, `intro_${id}`),
-      value: escapeMarkdown(answer, { maskedLink: true }),
+      value: plainText(answer),
     });
   }
   return embed;

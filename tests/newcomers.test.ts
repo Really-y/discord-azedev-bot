@@ -22,10 +22,7 @@ const DAY = 86_400_000;
 const WELCOME = fakeId();
 const GREETERS = fakeId();
 const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
-const leave = (id: string, guildCount = 1) =>
-  guildMemberRemoveEvent.execute({
-    id, guild: { id: "1" }, client: { guilds: { cache: { size: guildCount } } },
-  } as never);
+const leave = (id: string) => guildMemberRemoveEvent.execute({ id } as never);
 const user = (discordId: string) => db.user.findUniqueOrThrow({ where: { discordId } });
 const watchOf = (discordId: string) => db.newcomerWatch.findFirst({ where: { user: { discordId } } });
 
@@ -67,9 +64,6 @@ describe("joining and leaving", () => {
     expect(welcome.sent[0].content).toContain(`<@${member.id}>`);
     expect(welcome.sent[0].allowedMentions).toEqual({ users: [member.id] });
 
-    // Leaving one of several servers does not mean leaving the community.
-    await leave(member.id, 2);
-    expect((await user(member.id)).leftAt).toBeNull();
     await leave(member.id);
     expect((await user(member.id)).leftAt).not.toBeNull();
     advance(DAY);
@@ -204,7 +198,7 @@ describe("introduction", () => {
     expect(channel.sent).toHaveLength(1);
     expect(channel.sent[0].allowedMentions).toEqual({ parse: [] });
     expect(channel.sent[0].embeds[0].fields).toHaveLength(2);
-    expect(channel.sent[0].embeds[0].fields![0].value).toContain("\\[x]");
+    expect(channel.sent[0].embeds[0].fields![0].value).toContain("[x]\u200b");
     expect(interaction.text()).toContain("artıq özünü təqdim");
     const button = fakeInteraction({ userId: member.id, customId: "welcome:intro" });
     await onboardingComponents.execute(button as never, ["intro"]);

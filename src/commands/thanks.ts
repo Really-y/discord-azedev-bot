@@ -1,4 +1,4 @@
-import { MessageFlags, SlashCommandBuilder, escapeMarkdown } from "discord.js";
+import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import type {
   ChatInputCommandInteraction,
   EmbedBuilder,
@@ -27,6 +27,7 @@ import type { ProgressEvent } from "../services/progress.js";
 import { getLang } from "../services/settings.js";
 import type { PrefixCommand, SlashCommand } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
+import { plainText } from "../utils/text.js";
 
 type Accepted = Extract<ThanksResult, { status: "ok" }>;
 
@@ -89,7 +90,7 @@ async function thanksEmbed(input: {
   ];
   if (category) lines.push(tKudos(lang, category));
   if (reason) {
-    lines.push(`> ${escapeMarkdown(reason, { maskedLink: true })}`);
+    lines.push(`> ${plainText(reason)}`);
   }
   // No reward line: it would be missing for members who opted out, which would
   // tell everyone about their choice. It also keeps the thanks about the help.

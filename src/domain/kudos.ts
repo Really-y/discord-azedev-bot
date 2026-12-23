@@ -1,6 +1,8 @@
 import { createHmac } from "node:crypto";
 
 export const THANKS_PER_DAY = 5;
+/** Thanks that pay the receiver each day. */
+export const REWARDED_THANKS_PER_DAY = 3;
 export const THANKS_REASON_MAX = 200;
 
 export const THANKS_CATEGORIES = [

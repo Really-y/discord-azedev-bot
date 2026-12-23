@@ -30,6 +30,7 @@ import { DAILY_PARTICIPATION_POINTS, XP_VALUES } from "../utils/constants.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { withLock } from "../utils/lock.js";
 import { logger } from "../utils/logger.js";
+import { exposeLinks } from "../utils/text.js";
 import {
   addDays,
   dayKey,
@@ -307,6 +308,32 @@ export function countAnswers(questionId: string): Promise<number> {
   return db.dailyParticipation.count({ where: { questionId } });
 }
 
+/** Whether answers to the question still count and are posted by the bot. */
+export function isOpen(question: Pick<DailyQuestion, "date">): boolean {
+  // `date` is UTC midnight of a day key, so its UTC date is that key.
+  const day = question.date.toISOString().slice(0, 10);
+  return daysBetween(day, dayKey()) <= ANSWER_WINDOW_DAYS;
+}
+
+/** Enough to correct or add something, too few to flood a thread. */
+const MAX_POSTS_PER_QUESTION = 3;
+const posts = new Map<string, number>();
+let postsDay = "";
+
+/** Counts a post by the bot for this member. False when they have used all. */
+export function reservePost(questionId: string, discordId: string): boolean {
+  const today = dayKey();
+  if (today !== postsDay) {
+    posts.clear();
+    postsDay = today;
+  }
+  const key = `${questionId}:${discordId}`;
+  const used = posts.get(key) ?? 0;
+  if (used >= MAX_POSTS_PER_QUESTION) return false;
+  posts.set(key, used + 1);
+  return true;
+}
+
 /**
  * Posts an answer written in the modal where everyone can discuss it. Returns
  * the channel it went to, or null when the bot cannot write anywhere.
@@ -320,7 +347,7 @@ export async function postAnswer(
   const lang = await getLang();
   const payload = {
     content: `<@${discordId}>`,
-    embeds: [infoEmbed(tDaily(lang, "answer_title"), text)],
+    embeds: [infoEmbed(tDaily(lang, "answer_title"), exposeLinks(text))],
     allowedMentions: { parse: [] },
   };
   for (const channelId of [question.threadId, question.channelId]) {
@@ -363,9 +390,7 @@ export async function claimAnswer(
   username: string,
 ): Promise<ClaimResult> {
   if (await isOptedOut(discordId)) return "untracked";
-  // `date` is UTC midnight of a day key, so its UTC date is that key.
-  const questionDay = question.date.toISOString().slice(0, 10);
-  if (daysBetween(questionDay, dayKey()) > ANSWER_WINDOW_DAYS) return "closed";
+  if (!isOpen(question)) return "closed";
 
   await ensureUser(discordId, username);
   const user = await db.user.findUniqueOrThrow({ where: { discordId } });

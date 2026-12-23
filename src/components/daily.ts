@@ -2,21 +2,26 @@ import {
   ActionRowBuilder,
   MessageFlags,
   ModalBuilder,
+  PermissionFlagsBits,
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
 import type { ButtonInteraction, ModalSubmitInteraction } from "discord.js";
+import type { DailyQuestion } from "@prisma/client";
 import { applyLevelRoles, progressLines } from "../services/celebrations.js";
 import {
   claimAnswer,
   countAnswers,
   getQuestion,
+  isOpen,
   postAnswer,
+  reservePost,
 } from "../services/dailyQuestion.js";
 import type { ClaimResult } from "../services/dailyQuestion.js";
 import { track } from "../services/progress.js";
 import type { ProgressEvent } from "../services/progress.js";
 import { getLang, getPingRoleId } from "../services/settings.js";
+import { roleProblem } from "../services/setup.js";
 import { tDaily } from "../i18n/daily.js";
 import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
 import { DAILY_PARTICIPATION_POINTS, XP_VALUES } from "../utils/constants.js";
@@ -76,6 +81,20 @@ async function openAnswerModal(
   );
 }
 
+/** The bot must not write what the member could not write themselves. */
+function postRefusal(
+  interaction: ModalSubmitInteraction,
+  question: DailyQuestion,
+): "refused_old" | "refused_muted" | "refused_limit" | null {
+  if (!isOpen(question)) return "refused_old";
+  const canWrite = interaction.memberPermissions?.any([
+    PermissionFlagsBits.SendMessages,
+    PermissionFlagsBits.SendMessagesInThreads,
+  ]);
+  if (canWrite === false) return "refused_muted";
+  return reservePost(question.id, interaction.user.id) ? null : "refused_limit";
+}
+
 async function submitAnswer(
   interaction: ModalSubmitInteraction,
   questionId: string,
@@ -102,6 +121,19 @@ async function submitAnswer(
     await interaction.editReply({
       embeds: [
         warningEmbed(tDaily(lang, "gone_title"), tDaily(lang, "gone_body")),
+      ],
+    });
+    return;
+  }
+
+  const refusal = postRefusal(interaction, question);
+  if (refusal) {
+    await interaction.editReply({
+      embeds: [
+        warningEmbed(
+          tDaily(lang, "answer_failed_title"),
+          tDaily(lang, refusal, { answer: text }),
+        ),
       ],
     });
     return;
@@ -180,6 +212,10 @@ async function togglePing(interaction: ButtonInteraction): Promise<void> {
   const { roles } = interaction.member;
   const hadRole = roles.cache.has(roleId);
   try {
+    const role = await interaction.guild.roles.fetch(roleId);
+    if (!hadRole && (!role || roleProblem(interaction.guild, role))) {
+      throw new Error("The ping role is missing or not safe to hand out");
+    }
     await (hadRole ? roles.remove(roleId) : roles.add(roleId));
   } catch (error) {
     logger.warn("Could not change the ping role", {

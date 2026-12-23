@@ -44,8 +44,8 @@ Node.js ≥ 20.12, TypeScript (strict, NodeNext modules), discord.js 14, Prisma 
 with SQLite, node-cron, Gemini with Groq as the fallback, vitest.
 
 One process serves one community. Settings, points and statistics are not split
-by server; with `DISCORD_GUILD_ID` set, other servers are ignored. SQLite is
-enough for that, and it makes in-memory locks safe. Running two instances
+by server, so every other server is ignored (`services/homeGuild.ts`): its
+administrators would otherwise be admins here. SQLite is enough for that, and it makes in-memory locks safe. Running two instances
 against one database is **not** supported.
 
 ## 3. Layers
@@ -77,6 +77,10 @@ Custom IDs are `prefix:action:arg…`; `components/index.ts` finds the handler b
 prefix. There are no collectors, so buttons keep working after a restart. An ID
 can be sent by anyone who sees the message: a handler must check who pressed it
 and must not trust its arguments.
+
+Text from members goes through `utils/text.ts` before the bot posts it, and every
+message sets `allowedMentions`. A role is handed out only after `roleProblem`
+finds no staff permissions, neither server-wide nor in a channel.
 
 ## 4. How activity becomes progress
 
@@ -119,6 +123,7 @@ skips overlapping runs.
 | `newcomerAlerts` | every 5 min, 09–23 | `NewcomerWatch.alertedAt` |
 | `inactivityReminder` | daily 18:00 | `lastReminderAt`, at most two per absence |
 | `voiceActivity` | every 5 min | Needs at least two people who can hear each other |
+| `housekeeping` | daily 04:20 and at startup | Safe to repeat |
 
 At startup the bot registers commands, creates missing core channels and roles,
 updates who has left, and posts today's question and goal if they are missing.
@@ -148,7 +153,9 @@ Changing one means changing those texts too.
 | Who talked to whom stays in memory for the day and is never stored | `messageActivity.ts` |
 | Nothing is recorded about members with `trackingOptOut`, and nothing public shows that they opted out | every service |
 | Individual analysis: own data, after consent, ephemeral | `insights.ts`, `quiz.ts` |
-| Groups under five are hidden from admins | `domain/health.ts` |
+| Groups under five are hidden from admins, and the report is worked out once a day so that two reports cannot be compared | `domain/health.ts`, `services/health.ts` |
+| Who thanked whom is recognisable for one day only | `housekeeping.ts` |
+| Deleted rows are also erased from the database file | `housekeeping.ts` |
 | Pulse votes are keyed with a secret that is erased on closing | `pulse.ts` |
 | Direct messages only with `dmOptIn` | `reengagement.ts` |
 | Deletion leaves only the ID and the opt-out mark | `memberData.ts` |

@@ -33,6 +33,12 @@ const az = {
   answer_failed_title: "Cavab göndərilmədi",
   answer_failed_body:
     "Bot sualın kanalına yaza bilmir. Cavabını itirməmək üçün bu mətni kopyala və adminə xəbər ver:\n\n{answer}",
+  refused_old:
+    "Bu sual bağlanıb. Bugünkü suala `/daily view` ilə cavab verə bilərsən. Mətnin:\n\n{answer}",
+  refused_muted:
+    "Bu kanalda yazmaq icazən yoxdur, ona görə cavabı paylaşa bilmirəm. Mətnin:\n\n{answer}",
+  refused_limit:
+    "Bu suala düymə ilə artıq bir neçə cavab yazmısan. Davamını birbaşa mövzuda (thread) yaz. Mətnin:\n\n{answer}",
   none_title: "Hələ sual yoxdur",
   none_body:
     "Bugünkü sual hələ paylaşılmayıb. Yeni sual hər gün saat 10:00-da gəlir.",
@@ -95,6 +101,12 @@ const en: Record<keyof typeof az, string> = {
   answer_failed_title: "Your answer was not posted",
   answer_failed_body:
     "The bot cannot write in the question's channel. Copy your text so you do not lose it, and let an admin know:\n\n{answer}",
+  refused_old:
+    "This question is closed. Use `/daily view` to answer today's. Your text:\n\n{answer}",
+  refused_muted:
+    "You aren't allowed to write in this channel, so I can't post your answer. Your text:\n\n{answer}",
+  refused_limit:
+    "You've already posted several answers with the button. Continue directly in the thread. Your text:\n\n{answer}",
   none_title: "No question yet",
   none_body:
     "Today's question has not been posted yet. A new one arrives every day at 10:00.",

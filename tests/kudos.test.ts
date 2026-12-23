@@ -70,7 +70,7 @@ describe("/thanks", () => {
     expect(sent.ephemeral).toBe(false);
     expect(sent.allowedMentions).toEqual({ users: [target.id] });
     expect(sent.embeds[0].description).toContain("Docker");
-    expect(sent.embeds[0].description).toContain("\\[izah]");
+    expect(sent.embeds[0].description).toContain("[izah]\u200b(");
     expect(sent.embeds[0].description).toContain(tKudos("az", "taught"));
 
     expect(await user(target.id)).toMatchObject({ azcPoints: THANKS_POINTS, xp: XP_VALUES.thanksReceived });

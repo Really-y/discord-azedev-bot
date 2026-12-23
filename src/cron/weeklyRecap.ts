@@ -2,6 +2,7 @@ import type { Client, EmbedBuilder } from "discord.js";
 import { onceAWeek } from "./onceAWeek.js";
 import { scheduleJob } from "./schedule.js";
 import { progressBar } from "../domain/bars.js";
+import { MIN_GROUP_SIZE } from "../domain/health.js";
 import type { RankedScore } from "../domain/leaderboard.js";
 import { tLeaderboard } from "../i18n/leaderboard.js";
 import type { Lang } from "../i18n/translate.js";
@@ -13,7 +14,6 @@ import { brandEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
 import { dayKey } from "../utils/time.js";
 
-const MIN_ACTIVE_MEMBERS = 3;
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 function podium(
@@ -93,7 +93,7 @@ async function postWeeklyRecap(client: Client): Promise<boolean> {
   }
 
   const recap = await getWeekRecap(dayKey());
-  if (recap.active < MIN_ACTIVE_MEMBERS) {
+  if (recap.active < MIN_GROUP_SIZE) {
     logger.info("weeklyRecap: too few active members, skipping");
     return false;
   }
