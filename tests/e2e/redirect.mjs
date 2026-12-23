@@ -1,18 +1,24 @@
 // Preloaded into the bot process: points discord.js at the local mock server.
 import { createRequire } from "node:module";
+import { Socket } from "node:net";
 
 const require = createRequire(import.meta.url);
 const requireInDiscord = createRequire(require.resolve("discord.js"));
 requireInDiscord("@discordjs/rest").DefaultRestOptions.api = process.env.MOCK_DISCORD_API;
 
 // Nothing may leave the machine during a test: AI calls fail at once and the
-// bot has to use its built-in fallbacks.
-const realFetch = globalThis.fetch;
-globalThis.fetch = (input, init) => {
-  const { hostname } = new URL(input instanceof Request ? input.url : input);
-  return hostname === "127.0.0.1"
-    ? realFetch(input, init)
-    : Promise.reject(new Error(`Blocked request to ${hostname}`));
+// bot has to use its built-in fallbacks. Blocked at the socket, because not
+// every library uses the global `fetch`.
+const { connect } = Socket.prototype;
+Socket.prototype.connect = function (...args) {
+  const [options] = Array.isArray(args[0]) ? args[0] : args;
+  const host = typeof options === "object" ? (options.host ?? options.path) : args[1];
+  if (host && !["127.0.0.1", "localhost"].includes(host)) {
+    console.error(`[e2e] Blocked connection to ${host}`);
+    process.nextTick(() => this.destroy(new Error(`Blocked connection to ${host}`)));
+    return this;
+  }
+  return connect.apply(this, args);
 };
 
 // Lets a test move the bot's clock and run a scheduled job without waiting.
