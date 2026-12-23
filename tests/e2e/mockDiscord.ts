@@ -67,7 +67,7 @@ export class MockDiscord {
       (1n << 4n) | (1n << 28n) | (1n << 10n) | (1n << 11n) | (1n << 14n) | (1n << 15n) |
       (1n << 16n) | (1n << 17n) | (1n << 34n) | (1n << 35n) | (1n << 36n) | (1n << 38n)
     ).toString();
-    this.addRole(GUILD, "@everyone", 0, ((1n << 10n) | (1n << 11n)).toString());
+    this.addRole(GUILD, "@everyone", 0, ((1n << 10n) | (1n << 11n) | (1n << 16n)).toString());
     this.addRole("100000000000000003", "Azedev OS", 50, botPermissions);
     this.addMember(BOT, "azedev-bot", { bot: true, roles: ["100000000000000003"] });
   }

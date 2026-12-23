@@ -75,6 +75,8 @@ it("passes an unanswered question on to a member who offered to help", async () 
   const question = discord.say(second, quiet.id, "Docker konteyneri niyə dərhal bağlanır?") as MockMessage;
   await harness.until("question", () => db.waitingMessage.findFirst({ where: { topics: { contains: "devops" } } }));
   await db.waitingMessage.updateMany({ data: { createdAt: at(1, "14:03") } });
+  expect(text((await discord.command(first, general.id, "quests")).body)).toContain(question.id);
+  expect(text((await discord.command(second, general.id, "quests")).body)).not.toContain(question.id);
   for (const time of ["16:03", "16:04"]) {
     await harness.run(at(1, time), "services/helpers.js", "askAboutWaitingQuestions");
   }
