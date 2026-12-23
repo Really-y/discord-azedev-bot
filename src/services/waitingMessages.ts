@@ -112,7 +112,16 @@ export async function closeWaiting(
       },
     });
   }
+  const named = [...message.mentions.users.values()]
+    .map(({ id }) => id)
+    .filter((id) => id !== author.id && id !== target?.discordId);
   if (target) {
+    // Whatever a newcomer is told in reply, they are no longer unanswered.
+    const watch = await db.newcomerWatch.findFirst({
+      where: { user: { discordId: target.discordId } },
+      select: { messageId: true },
+    });
+    if (watch) closed.push({ messageId: watch.messageId });
     const isCallForHelp = target.via === "question" || target.via === "alert";
     closed.push({
       channelId,
@@ -121,20 +130,24 @@ export async function closeWaiting(
       ...(!isCallForHelp && { OR: recent }),
     });
   }
-  const named = [...message.mentions.users.values()]
-    .map(({ id }) => id)
-    .filter((id) => id !== author.id && id !== target?.discordId);
   if (named.length > 0) {
     closed.push({ channelId, user: { discordId: { in: named } } });
   }
   if (!repliedMessage) {
-    closed.push({ messageId: { in: await noteGreeting(message) } });
+    // A greeting by name is for that newcomer only.
+    if (named.length === 0) {
+      closed.push({ messageId: { in: await noteGreeting(message) } });
+    }
     // Two people asking one after the other are not answering each other.
     if (!endsWithQuestion(content)) closed.push({ ...others, OR: recent });
   }
-  // "Thanks, checking" in reply to someone: the question has its answer.
-  if (saysSolved(content) || (repliedMessage && saysThanks(content))) {
-    closed.push({ channelId, user: { discordId: author.id } });
+  const own = { channelId, user: { discordId: author.id } };
+  if (saysSolved(content)) {
+    closed.push(own);
+  } else if (target && target.via !== "welcome" && saysThanks(content)) {
+    // "Thanks, checking" in reply to someone: the question has its answer.
+    // Days later the thanks are for something else.
+    closed.push({ ...own, createdAt: { gte: new Date(Date.now() - DAY_MS) } });
   }
   const { count } = await db.waitingMessage.deleteMany({
     where: { OR: closed },

@@ -141,7 +141,7 @@ describe("asking for help", () => {
     await addWaiting(newcomer.id, { channelId: channel.id, messageId, topics: ["startup"] });
     advance(HOUR);
     await run();
-    expect(channel.sent[0].content).toContain(`<@${id}>, yeni üzvümüz <@${newcomer.id}> ilə ortaq mövzunuz var`);
+    expect(channel.sent[0].content).toContain(`<@${id}>, <@${newcomer.id}> özünü təqdim edib və ortaq mövzunuz var`);
     expect(channel.sent[0].allowedMentions).toEqual({ users: [id], repliedUser: false });
   });
 

@@ -186,7 +186,8 @@ export async function noteReplyTo(targetId: string): Promise<boolean> {
 }
 
 async function markReplied(
-  where: { user: { discordId: string } } | { userId: string },
+  where:
+    { user: { discordId: string }; channelId?: string } | { userId: string },
   repliedAt: Date,
 ): Promise<void> {
   await db.newcomerWatch.updateMany({
@@ -196,8 +197,11 @@ async function markReplied(
 }
 
 /** Records any human reply to a member who is being watched. */
-export async function recordReply(discordId: string): Promise<void> {
-  await markReplied({ user: { discordId } }, new Date());
+export async function recordReply(
+  discordId: string,
+  channelId?: string,
+): Promise<void> {
+  await markReplied({ user: { discordId }, channelId }, new Date());
 }
 
 export type IntroStatus = "available" | "already_posted" | "opted_out";

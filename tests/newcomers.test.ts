@@ -333,6 +333,34 @@ describe("greeter alerts", () => {
     expect(channel.sent).toHaveLength(1);
   });
 
+  it("is not called off by a mention elsewhere, nor by a greeting for someone else", async () => {
+    const [first, second] = [fakeUser(), fakeUser()];
+    for (const { id } of [first, second]) {
+      const messageId = fakeId();
+      await firstMessage(id, new Date(), { channelId: channel.id, messageId });
+      await addWaiting(id, { channelId: channel.id, messageId });
+    }
+    await processMessage(fakeMessage({ content: "Ona kimsə salam yazıb?", mentions: [first] }) as never);
+    expect((await watchOf(first.id))!.repliedAt).toBeNull();
+    advance(35 * MINUTE);
+    await runNewcomerAlerts(client);
+    const greeting = fakeMessage({ channel, content: "Xoş gəldin! Nə qurursan?", mentions: [first] });
+    greeting.member.roles.cache.add(GREETERS);
+    await processMessage(greeting as never);
+    expect((await watchOf(first.id))!.repliedAt).not.toBeNull();
+    expect((await watchOf(second.id))!.repliedAt).toBeNull();
+  });
+
+  it("is over once the newcomer gets any reply, also for the helpers", async () => {
+    const newcomer = fakeUser();
+    const messageId = fakeId();
+    await firstMessage(newcomer.id, new Date(), { channelId: channel.id, messageId });
+    await addWaiting(newcomer.id, { channelId: channel.id, messageId });
+    advance(45 * MINUTE);
+    await processMessage(fakeMessage({ channel, repliedUser: newcomer, content: "Xoş gəldin aramıza" }) as never);
+    expect(await db.waitingMessage.count({ where: { messageId } })).toBe(0);
+  });
+
   it("waits for the morning and gives up after a day", async () => {
     vi.setSystemTime(new Date("2026-07-08T18:50:00Z")); // 22:50 in Baku
     const id = fakeId();

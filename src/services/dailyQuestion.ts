@@ -405,9 +405,17 @@ export async function postAnswer(
   return null;
 }
 
-/** Whose answer this message is, null for anything else in the thread. */
-function answerAuthor(message: Message): string | null {
-  if (message.reference) return null;
+/**
+ * Whose answer this message is, null for anything else. In the thread an answer
+ * replies to nothing; in the channel it replies to the question.
+ */
+function answerAuthor(
+  message: Message,
+  question: DailyQuestion,
+): string | null {
+  const isInThread = message.channelId === question.threadId;
+  const repliedTo = message.reference?.messageId ?? null;
+  if (repliedTo !== (isInThread ? null : question.messageId)) return null;
   if (!message.author.bot) {
     return isMeaningful(message.content) ? message.author.id : null;
   }
@@ -421,6 +429,7 @@ function answerAuthor(message: Message): string | null {
  */
 export async function findFellowAnswer(
   client: Client,
+  question: DailyQuestion,
   channelId: string,
   discordId: string,
 ): Promise<{ discordId: string; url: string } | null> {
@@ -433,7 +442,7 @@ export async function findFellowAnswer(
     messages.map(({ reference }) => reference?.messageId),
   );
   const answers = [...messages.values()].flatMap((message) => {
-    const author = answerAuthor(message);
+    const author = answerAuthor(message, question);
     return author && author !== discordId ? [{ author, message }] : [];
   });
   const isAlone = ({ message }: (typeof answers)[number]) =>
@@ -442,7 +451,11 @@ export async function findFellowAnswer(
     ...answers.filter(isAlone),
     ...answers.filter((answer) => !isAlone(answer)),
   ]) {
-    if (!(await isOptedOut(author))) {
+    const user = await db.user.findUnique({
+      where: { discordId: author },
+      select: { trackingOptOut: true, leftAt: true },
+    });
+    if (!user?.trackingOptOut && !user?.leftAt) {
       return { discordId: author, url: message.url };
     }
   }

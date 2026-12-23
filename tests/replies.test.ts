@@ -191,6 +191,15 @@ describe("messages waiting for an answer", () => {
     expect(await open()).toBe(0);
   });
 
+  it("stay open when the author thanks someone days later", async () => {
+    const channel = fakeChannel();
+    const author = fakeUser();
+    await write({ author, channel, content: QUESTION });
+    advance(30 * HOUR);
+    await write({ author, channel, repliedUser: fakeUser(), content: "Təbrikə görə çox sağ ol" });
+    expect(await open()).toBe(1);
+  });
+
   it("stay open when someone replies to another post that stands for the author", async () => {
     const channel = fakeChannel();
     const author = fakeUser();

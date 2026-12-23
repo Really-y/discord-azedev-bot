@@ -310,7 +310,7 @@ describe("answering", () => {
     const [quiet, talked, hidden] = [fakeUser(), fakeUser(), fakeUser()];
     await db.user.create({ data: { discordId: hidden.id, username: "", trackingOptOut: true } });
     const post = (author: { id: string; bot?: boolean }, content: string, referenceId?: string) => {
-      const message: any = fakeMessage({ author: author as never, content, referenceId });
+      const message: any = fakeMessage({ author: author as never, content, referenceId, channel: env.thread });
       message.url = `url-${message.id}`;
       return message;
     };
@@ -324,8 +324,25 @@ describe("answering", () => {
     expect(await reply()).toContain(`<@${quiet.id}> də cavab yazıb: [bax](${old.url})`);
     messages.pop();
     expect(await reply()).toContain(`<@${talked.id}> də cavab yazıb: [bax](${popular.url})`);
+    // Someone who left is not named.
+    await db.user.create({ data: { discordId: talked.id, username: "", leftAt: new Date() } });
+    expect(await reply()).not.toContain("də cavab yazıb");
     env.thread!.messages.fetch = vi.fn(async () => { throw new Error("Missing Access"); });
     expect(await reply()).not.toMatch(/də cavab yazıb|İlk cavab səninkidir/);
+  });
+
+  it("takes only replies to the question for answers when there is no thread", async () => {
+    const env = await posted({ threads: false });
+    const [author, chatter] = [fakeUser(), fakeUser()];
+    const chat: any = fakeMessage({ author: chatter as never, channel: env.channel, content: "Server kimsədə işləmir?" });
+    const answer: any = fakeMessage({
+      author: author as never, channel: env.channel, content: "Məncə belə daha yaxşıdır", referenceId: env.question.messageId!,
+    });
+    answer.url = "url-answer";
+    env.channel.messages.fetch = vi.fn(async () => new Collection([chat, answer].map((message) => [message.id, message])));
+    const { interaction, run } = submit(env, env.question.id, fakeId(), "Mənim cavabım budur");
+    await run();
+    expect(interaction.text()).toContain(`<@${author.id}> də cavab yazıb: [bax](url-answer)`);
   });
 
   it("keeps the first answer available when posting fails", async () => {

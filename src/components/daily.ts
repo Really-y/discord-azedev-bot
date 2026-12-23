@@ -188,7 +188,7 @@ async function submitAnswer(
 
   const [count, fellow] = await Promise.all([
     countAnswers(question.id),
-    findFellowAnswer(interaction.client, channelId, discordId),
+    findFellowAnswer(interaction.client, question, channelId, discordId),
   ]);
   const lines = [
     tDaily(lang, "answered_where", { channel: `<#${channelId}>` }),

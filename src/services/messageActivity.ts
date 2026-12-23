@@ -81,7 +81,8 @@ export async function processMessage(
   const target = await replyTarget(message);
   if (target) await passOnReply(message, target);
   for (const { id } of message.mentions.users.values()) {
-    if (id !== discordId) await recordReply(id);
+    // Naming someone elsewhere is not a greeting: they may not even see it.
+    if (id !== discordId) await recordReply(id, channelId);
   }
   const isAnswer = await closeWaiting(message, target);
 
