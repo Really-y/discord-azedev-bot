@@ -49,26 +49,93 @@ export function hashSeed(text: string): number {
   return hash >>> 0;
 }
 
+/** Quests that a member should not get today. */
+export interface QuestFit {
+  /** Cannot be completed. Used only when a slot has nothing else. */
+  impossible: readonly string[];
+  /** Possible, but a poor choice while there is a better one. */
+  unwanted: readonly string[];
+}
+
+/** Too much for someone who hardly knows anyone here yet. */
+const HARD_FOR_NEWCOMERS: readonly QuestKey[] = [
+  "chat_8",
+  "reach_3",
+  "reply_5",
+  "voice_15",
+  "three_channels",
+  "welcome_1",
+];
+
 /**
- * Picks the quest for a slot. The same member, day and slot always give the
- * same quest. Quests matching the member's stated motivation are three times as
- * likely, never guaranteed, so everyone still sees variety.
+ * A quest nobody can complete, or one far above a member's level, discourages
+ * instead of inviting, so newcomers start with small steps.
+ */
+export function questFit(context: {
+  hasDailyQuestion: boolean;
+  /** Someone other than the member is new and has already written. */
+  hasNewcomers: boolean;
+  /** People have met in voice channels lately. */
+  voiceInUse: boolean;
+  isNewcomer: boolean;
+  yesterday: readonly string[];
+}): QuestFit {
+  const impossible: QuestKey[] = [];
+  if (!context.hasDailyQuestion) impossible.push("answer_daily");
+  if (!context.hasNewcomers) impossible.push("welcome_1");
+  // Voice time needs company, which is unlikely where nobody uses it.
+  if (!context.voiceInUse) impossible.push("voice_15");
+  return {
+    impossible,
+    unwanted: context.isNewcomer ? HARD_FOR_NEWCOMERS : context.yesterday,
+  };
+}
+
+const ANY_QUEST: QuestFit = { impossible: [], unwanted: [] };
+
+/**
+ * Picks the quest for a slot. The same input always gives the same quest.
+ * Quests matching the member's stated motivation are three times as likely,
+ * never guaranteed, so everyone still sees variety. `excluded` quests are only
+ * returned when nothing else in the slot can be done.
  */
 export function pickQuest(
   seed: string,
   slot: QuestSlot,
   motivation: MotivationType | null,
+  { impossible, unwanted }: QuestFit = ANY_QUEST,
   excluded: readonly string[] = [],
 ): QuestDefinition {
   const inSlot: QuestDefinition[] = QUESTS.filter((q) => q.slot === slot);
-  const allowed = inSlot.filter((q) => !excluded.includes(q.key));
-  const candidates = allowed.length > 0 ? allowed : inSlot;
+  // Strongest first. A rule applies only while it leaves something to choose.
+  let candidates = inSlot;
+  for (const rule of [impossible, excluded, unwanted]) {
+    const left = candidates.filter((q) => !rule.includes(q.key));
+    if (left.length > 0) candidates = left;
+  }
   const weighted = candidates.flatMap((quest) =>
     motivation && quest.fits.includes(motivation)
       ? [quest, quest, quest]
       : [quest],
   );
   return weighted[hashSeed(`${seed}:${slot}`) % weighted.length];
+}
+
+/** The day's quests for `slots`, measuring different things where possible. */
+export function pickQuests(
+  seed: string,
+  slots: readonly QuestSlot[],
+  motivation: MotivationType | null,
+  fit: QuestFit = ANY_QUEST,
+): QuestDefinition[] {
+  const picked: QuestDefinition[] = [];
+  for (const slot of slots) {
+    const overlapping = QUESTS.filter((quest) =>
+      picked.some((other) => other.metric === quest.metric),
+    ).map((quest) => quest.key);
+    picked.push(pickQuest(seed, slot, motivation, fit, overlapping));
+  }
+  return picked;
 }
 
 export function questProgress(

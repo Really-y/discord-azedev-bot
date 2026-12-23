@@ -1,10 +1,13 @@
+import type { User } from "@prisma/client";
 import { db } from "./database.js";
 import { awardXp } from "./gamification.js";
 import { awardPoints, ensureUser } from "./points.js";
+import { loadQuestFit } from "./questFit.js";
 import {
   ALL_QUESTS_BONUS,
   QUEST_SLOTS,
   pickQuest,
+  pickQuests,
   questByKey,
   questProgress,
 } from "../domain/quests.js";
@@ -158,13 +161,7 @@ async function trackLocked(input: TrackInput): Promise<ProgressEvent[]> {
       data: { ...streakColumns(streak.state), lastActive: new Date(), reminderCount: 0 },
     });
 
-    const quests = await completeQuests(
-      user.id,
-      discordId,
-      today,
-      toCounts(activity),
-      user.motivationType,
-    );
+    const quests = await completeQuests(user, today, toCounts(activity));
     events.push(...quests.events);
     xp += quests.xp;
     points += quests.points;
@@ -214,12 +211,10 @@ function streakColumns(state: {
   };
 }
 
-async function ensureQuests(
-  userId: string,
-  discordId: string,
-  day: string,
-  motivationType: string | null,
-) {
+type QuestMember = Pick<User, "id" | "discordId" | "motivationType" | "joinedAt">;
+
+async function ensureQuests(user: QuestMember, day: string) {
+  const { id: userId, discordId, motivationType } = user;
   const existing = await db.userQuest.findMany({
     where: { userId, day },
     orderBy: { slot: "asc" },
@@ -231,12 +226,12 @@ async function ensureQuests(
 
   const motivation = isMotivationType(motivationType) ? motivationType : null;
   await db.userQuest.createMany({
-    data: missing.map((slot) => ({
-      userId,
-      day,
-      slot,
-      questKey: pickQuest(`${discordId}:${day}`, slot, motivation).key,
-    })),
+    data: pickQuests(
+      `${discordId}:${day}`,
+      missing,
+      motivation,
+      await loadQuestFit(user, day),
+    ).map(({ slot, key }) => ({ userId, day, slot, questKey: key })),
   });
   return db.userQuest.findMany({
     where: { userId, day },
@@ -245,16 +240,15 @@ async function ensureQuests(
 }
 
 async function completeQuests(
-  userId: string,
-  discordId: string,
+  user: QuestMember,
   day: string,
   counts: MetricCounts,
-  motivationType: string | null,
 ): Promise<{ events: ProgressEvent[]; xp: number; points: number }> {
+  const { id: userId, discordId } = user;
   const events: ProgressEvent[] = [];
   let xp = 0;
   let points = 0;
-  const rows = await ensureQuests(userId, discordId, day, motivationType);
+  const rows = await ensureQuests(user, day);
   let completedNow = 0;
 
   for (const row of rows) {
@@ -351,7 +345,7 @@ export async function getTodayQuests(
     const user = await db.user.findUniqueOrThrow({ where: { discordId } });
     const day = dayKey();
     const [rows, activity] = await Promise.all([
-      ensureQuests(user.id, discordId, day, user.motivationType),
+      ensureQuests(user, day),
       db.dailyActivity.findUnique({
         where: { userId_day: { userId: user.id, day } },
       }),
@@ -406,11 +400,14 @@ export async function rerollQuest(
       where: { userId_day: { userId: user.id, day } },
     });
     const counts = toCounts(activity);
+    const fit = await loadQuestFit(user, day);
     const tried = [row.questKey];
-    let next = pickQuest(`${discordId}:${day}:reroll`, slot, null, tried);
+    const pick = () =>
+      pickQuest(`${discordId}:${day}:reroll`, slot, null, fit, tried);
+    let next = pick();
     while (questProgress(next, counts).done && !tried.includes(next.key)) {
       tried.push(next.key);
-      next = pickQuest(`${discordId}:${day}:reroll`, slot, null, tried);
+      next = pick();
     }
     if (tried.includes(next.key)) return "missing";
     await db.userQuest.update({

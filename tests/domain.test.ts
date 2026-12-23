@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { advanceStreak, needsActionToday, visibleStreak } from "../src/domain/streak.js";
 import type { StreakState } from "../src/domain/streak.js";
-import { QUESTS, QUEST_SLOTS, pickQuest } from "../src/domain/quests.js";
+import { QUESTS, QUEST_SLOTS, pickQuest, pickQuests, questFit } from "../src/domain/quests.js";
 import { isMeaningful } from "../src/domain/messageQuality.js";
 import { isOwnAction } from "../src/domain/metrics.js";
 import { addDays } from "../src/utils/time.js";
@@ -68,6 +68,29 @@ describe("quests", () => {
     }
     expect(seen.size).toBe(QUESTS.length);
     expect(seen.get("thank_1")!).toBeGreaterThan(seen.get("reach_3")! * 2);
+  });
+
+  const everyDay = (fit: Parameters<typeof questFit>[0]) =>
+    Array.from({ length: 300 }, (_, i) =>
+      pickQuests(`42:${addDays("2026-01-01", i)}`, QUEST_SLOTS, null, questFit(fit)));
+  const busy = { hasDailyQuestion: true, hasNewcomers: true, voiceInUse: true, isNewcomer: false, yesterday: [] };
+
+  it("never sets an impossible quest, nor two that measure the same thing", () => {
+    for (const quests of everyDay(busy)) expect(new Set(quests.map((q) => q.metric)).size).toBe(3);
+    for (const quests of everyDay({ ...busy, hasDailyQuestion: false, hasNewcomers: false, voiceInUse: false })) {
+      expect(quests.map((q) => q.slot)).toEqual(QUEST_SLOTS);
+      expect(["answer_daily", "welcome_1", "voice_15"]).not.toContain(quests[2].key);
+    }
+  });
+
+  it("starts newcomers with small steps and does not repeat yesterday", () => {
+    const first = everyDay({ ...busy, isNewcomer: true }).flat();
+    expect(new Set(first.map((q) => q.key))).toEqual(
+      new Set(["say_hi", "react_3", "two_channels", "reply_2", "thank_1", "answer_daily"]),
+    );
+    const next = everyDay({ ...busy, yesterday: ["say_hi", "reply_2", "voice_15"] }).flat().map((q) => q.key);
+    expect(next).not.toContain("say_hi");
+    expect(next).not.toContain("voice_15");
   });
 });
 
