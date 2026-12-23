@@ -86,6 +86,20 @@ describe("replies to what the bot posted for a member", () => {
     expect((await write({ repliedUser: fakeUser() })).replies).toEqual([]);
   });
 
+  it("can go back and forth, but not to someone who left", async () => {
+    const [author, helper] = [fakeUser(), fakeUser()];
+    await write({ author: helper });
+    const first = await write({ author: helper, repliedUser: BOT_USER, referenceId: await postFor(author, "intro") });
+    const notice = await db.memberPost.findFirstOrThrow({ where: { kind: "message", user: { discordId: helper.id } } });
+    expect(first.replies).toHaveLength(1);
+    const answer = await write({ author, repliedUser: BOT_USER, referenceId: notice.messageId });
+    expect(answer.replies[0].content).toBe(`<@${helper.id}>, <@${author.id}> sənə yazdı.`);
+
+    const referenceId = await postFor(author, "answer");
+    await db.user.update({ where: { discordId: author.id }, data: { leftAt: new Date() } });
+    expect((await write({ repliedUser: BOT_USER, referenceId })).replies).toEqual([]);
+  });
+
   it("are not mistaken for forwards", async () => {
     const newcomer = fakeUser();
     const channel = fakeChannel();

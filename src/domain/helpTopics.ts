@@ -1,4 +1,4 @@
-import { plainText } from "./messageQuality.js";
+import { plainText, withoutCode } from "./messageQuality.js";
 
 export const HELP_TOPICS = [
   "frontend",
@@ -30,97 +30,67 @@ export const TOPIC_EMOJI: Record<HelpTopic, string> = {
 /**
  * Words that point to a topic. `stems` also match longer words, because
  * Azerbaijani adds endings ("dizaynda"); `words` are too short for that.
- * Written without diacritics, like the text they are compared with.
+ * Written like the folded text they are compared with. When a word is common
+ * outside of a topic, it is left out: calling the wrong person costs more than
+ * calling nobody.
  */
-const SIGNS: Record<HelpTopic, { stems: string[]; words: string[] }> = {
+const SIGNS: Record<HelpTopic, { stems: string; words: string }> = {
   frontend: {
-    stems: [
-      "front-?end",
-      "javascript",
-      "typescript",
-      "react(?! native)",
-    ].concat(["angular", "svelte", "tailwind", "next\\.?js", "brauzer"]),
-    words: ["css", "html", "js", "ts", "vue", "vite", "dom"],
+    stems:
+      "front-?end|javascript|typescript|react(?! native|ion)|angular|svelte|tailwind|next\\.?js|flexbox|localstorage|redux|bootstrap|brauzer",
+    words: "css|html|(?<!\\.)js|(?<!\\.)ts|vue|vite|dom|div",
   },
   backend: {
-    stems: ["back-?end", "node\\.?js", "django", "laravel", "fastapi"].concat([
-      "graphql",
-      "golang",
-      "python",
-      "expressjs",
-      "nestjs",
-    ]),
-    words: ["api", "node", "java", "php", "rust", "flask", "asp\\.net", "c#"],
+    stems:
+      "back-?end|node\\.?js|express\\.?js|nestjs|django|laravel|fastapi|spring boot|graphql|golang|go(?=-d[ae]| ile )|python|discord\\.js|webhook|websocket|rabbitmq|kafka|(?:discord|telegram) bot|middleware|mi[ck]ros[ei]r?vi[cs]|design pattern|(?:sistem|system|api) (?:dizayn|design)",
+    words: "api|jwt|node|express|java|php|rust|flask|(?:asp)?\\.net|c#|c\\+\\+",
   },
   mobile: {
-    stems: ["android", "flutter", "kotlin", "react native", "mobil"],
-    words: ["ios", "swift"],
+    stems:
+      "android|flutter|kotlin|react native|mobil tetbiq|telefon ucun tetbiq|mobile app|app store|google play|push notification",
+    words: "ios|swift|apk",
   },
   data: {
-    stems: [
-      "postgres",
-      "mysql",
-      "sqlite",
-      "mongo",
-      "prisma",
-      "database",
-    ].concat(["redis", "melumat baza", "verilenler baza", "pandas"]),
-    words: ["sql"],
+    stems:
+      "postgres|mysql|sqlite|mongo|prisma|redis|firebase|supabase|elasticsearch|database|pandas|power bi|(?<!musteri )baza(?=ya|ni|si|da|m)|баз[аеуы] данных",
+    words: "sql|excel",
   },
   devops: {
-    stems: [
-      "docker",
-      "kubernetes",
-      "nginx",
-      "linux",
-      "devops",
-      "deploy",
-    ].concat(["hosting", "terraform", "github", "ci/cd"]),
-    words: ["git", "aws", "azure", "vps", "k8s"],
+    stems:
+      "docker|kubernetes|nginx|linux|ubuntu|devops|deploy|деплой|задепло|hosting|terraform|github(?! profil)|vercel|hetzner|cloudflare|domen|merge conflict|ci/cd",
+    words: "git|aws|azure|vps|k8s|ssl|dns",
   },
   ai: {
-    stems: ["chatgpt", "openai", "gemini", "claude", "suni intellekt"].concat([
-      "machine learning",
-      "neyron",
-      "prompt",
-    ]),
-    words: ["ai", "ml", "llm", "rag", "gpt"],
+    stems:
+      "chatgpt|openai|gemini|claude|copilot|suni intellekt|machine learning|neyron|embedding|(?<!command )prompt",
+    words: "ai|ml|llm|rag|gpt|cursor",
   },
   design: {
-    // "Sistem dizaynı" is about servers.
-    stems: ["figma", "photoshop", "(?<!sistem |system )(?:dizayn|design)"],
-    words: ["ui", "ux", "logo"],
+    // Systems, databases and APIs are designed too, but not by designers.
+    stems:
+      "figma|photoshop|loqo|logo(?!ut)|srift|palitra|(?<!sistem |system |api |database |bazasinin )(?:dizayn|design)(?! pattern| an? (?:rest|api|database|schema|system))",
+    words: "ui|ux|font|fonts",
   },
   startup: {
-    stems: ["startap", "startup", "investor", "investisiya", "biznes"].concat([
-      "musteri",
-      "customer",
-    ]),
-    words: ["mvp", "pitch"],
+    stems:
+      "startap|startup|investor|investisiya|biznes (?:plan|model|ideya|qur|ac)|musteri|customer|co-?founder",
+    words: "mvp|pitch|voen",
   },
   marketing: {
-    stems: ["marketin[gq]", "reklam", "auditoriya", "satis"],
-    words: ["seo", "smm", "ads"],
+    stems: "marketin[gq]|reklam(?!siz)|auditoriya|tiktok|satis(?:i|lar)",
+    words: "seo|smm|ads",
   },
   career: {
-    stems: ["musahibe", "interview", "vakansiya", "karyera", "career"]
-      .concat([
-        "is axtar",
-        "is tap(?!s)",
-        "maas",
-        "salary",
-        "frilans",
-        "freelanc",
-      ])
-      .concat(["portfolio", "rezume", "internship"]),
-    words: ["cv", "staj"],
+    stems:
+      "musahibe|interview|собеседован|vakansiya|karyera|career|is axtar|is tap(?!s)|maas|salary|frilans|freelanc|portfolio|rezume|резюме|linkedin|internship|staj|cv(?!s)",
+    words: "junior",
   },
 };
 
 const PATTERNS = HELP_TOPICS.map((topic) => {
   const { stems, words } = SIGNS[topic];
-  const pattern = `(?<![a-z0-9])(?:${stems.join("|")}|(?:${words.join("|")})(?![a-z0-9]))`;
-  return { topic, pattern: new RegExp(pattern) };
+  const pattern = `(?<![\\p{L}\\p{N}])(?:${stems}|(?:${words})(?![\\p{L}\\p{N}]))`;
+  return { topic, pattern: new RegExp(pattern, "u") };
 });
 
 const FOLDED: Record<string, string> = {
@@ -143,7 +113,7 @@ function fold(text: string): string {
 
 /** What a question seems to be about. Empty when no known word appears. */
 export function topicsOf(content: string): HelpTopic[] {
-  const text = fold(plainText(content));
+  const text = fold(plainText(withoutCode(content)));
   return PATTERNS.filter(({ pattern }) => pattern.test(text)).map(
     ({ topic }) => topic,
   );

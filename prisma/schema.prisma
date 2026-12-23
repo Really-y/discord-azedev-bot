@@ -211,7 +211,8 @@ model NewcomerWatch {
   @@index([messageId])
 }
 
-/// Something the bot posted for a member: an introduction or a daily answer.
+/// Something the bot posted for a member, such as an introduction or a call for
+/// help with their question.
 /// Discord tells the bot about replies to it, so the member has to be looked up.
 model MemberPost {
   messageId String    @id

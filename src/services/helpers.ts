@@ -5,7 +5,9 @@ import {
   PermissionFlagsBits,
 } from "discord.js";
 import type { Client, GuildTextBasedChannel } from "discord.js";
+import type { Prisma } from "@prisma/client";
 import { db } from "./database.js";
+import { noteMemberPost } from "./memberPosts.js";
 import { getLang } from "./settings.js";
 import {
   chooseHelpers,
@@ -33,19 +35,19 @@ export function topicLabel(topic: HelpTopic, lang: Lang): string {
   return `${TOPIC_EMOJI[topic]} ${tHelpers(lang, `topic_${topic}`)}`;
 }
 
-interface Question {
-  messageId: string;
-  channelId: string;
-  userId: string;
-  topics: string | null;
-}
+type Question = Prisma.WaitingMessageGetPayload<{
+  include: { user: { select: { discordId: true } } };
+}>;
 
+/** Null when nobody can or should write there any more. */
 async function findChannel(
   client: Client,
   channelId: string,
 ): Promise<GuildTextBasedChannel | null> {
   const channel = await client.channels.fetch(channelId).catch(() => null);
-  return channel?.isTextBased() && !channel.isDMBased() ? channel : null;
+  if (!channel?.isTextBased() || channel.isDMBased()) return null;
+  if (channel.isThread() && (channel.archived || channel.locked)) return null;
+  return channel;
 }
 
 /** Members who offered help, were not asked today and can read the channel. */
@@ -95,9 +97,10 @@ async function askHelpers(client: Client, question: Question): Promise<void> {
   if (helpers.length === 0) return;
 
   const askedAt = new Date();
-  const { messageId } = question;
+  const { messageId, channelId, userId, user } = question;
+  // With the earlier parts of a question that was split over several messages.
   const claimed = await db.waitingMessage.updateMany({
-    where: { messageId, askedAt: null },
+    where: { channelId, userId, askedAt: null },
     data: { askedAt },
   });
   if (claimed.count === 0) return;
@@ -107,7 +110,7 @@ async function askHelpers(client: Client, question: Question): Promise<void> {
     .setCustomId("prefs:open")
     .setLabel(tHelpers(lang, "join"))
     .setStyle(ButtonStyle.Secondary);
-  await channel.send({
+  const { id } = await channel.send({
     content: tHelpers(lang, "ask", {
       helpers: helpers.map(({ discordId }) => `<@${discordId}>`).join(", "),
       topics: topics.map((topic) => topicLabel(topic, lang)).join(", "),
@@ -121,30 +124,43 @@ async function askHelpers(client: Client, question: Question): Promise<void> {
       repliedUser: false,
     },
   });
+  // Helpers may reply to this message instead of the question.
+  await noteMemberPost(user.discordId, id, "question");
   await db.user.updateMany({
     where: { id: { in: helpers.map(({ id }) => id) } },
     data: { helpAskedAt: askedAt },
   });
 }
 
-/** Passes unanswered questions on to members who offered to help. */
-export async function askAboutWaitingQuestions(client: Client): Promise<void> {
-  const hour = localHour();
-  if (hour < DAY_STARTS_AT || hour >= DAY_ENDS_AT) return;
+/** The latest question of each member in each channel, once it is due. */
+async function dueQuestions(): Promise<Question[]> {
   const now = Date.now();
   const questions = await db.waitingMessage.findMany({
     where: {
       topics: { not: null },
       askedAt: null,
-      createdAt: {
-        gte: new Date(now - MAX_WAIT_MS),
-        lte: new Date(now - MIN_WAIT_MS),
-      },
+      createdAt: { gte: new Date(now - MAX_WAIT_MS) },
       user: { trackingOptOut: false, leftAt: null },
     },
     orderBy: { createdAt: "asc" },
+    include: { user: { select: { discordId: true } } },
   });
-  for (const question of questions) {
+  const latest = new Map(
+    questions.map((question) => [
+      `${question.userId}:${question.channelId}`,
+      question,
+    ]),
+  );
+  return [...latest.values()].filter(
+    ({ createdAt }) => now - createdAt.getTime() >= MIN_WAIT_MS,
+  );
+}
+
+/** Passes unanswered questions on to members who offered to help. */
+export async function askAboutWaitingQuestions(client: Client): Promise<void> {
+  const hour = localHour();
+  if (hour < DAY_STARTS_AT || hour >= DAY_ENDS_AT) return;
+  for (const question of await dueQuestions()) {
     try {
       await askHelpers(client, question);
     } catch (error) {

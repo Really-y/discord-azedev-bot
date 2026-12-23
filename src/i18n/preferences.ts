@@ -14,7 +14,7 @@ const az = {
     "**Bağlıdır.** Qoşulsan, cümə günləri 15-20 dəqiqəlik söhbət üçün sənə təsadüfi həmsöhbət seçiləcək. Cütlər kanalda elan olunur.",
   celebrate_name: "🎉 Açıq təbriklər",
   celebrate_on:
-    "**Açıqdır.** Yeni rol qazananda və ya kömək etdiyinə görə nailiyyət qazananda kanalda qısa təbrik yazılır.",
+    "**Açıqdır.** Yeni rol qazananda və ya kömək etdiyinə görə nailiyyət qazananda kanalda qısa təbrik yazılır, həftənin yekununda da adın çəkilə bilər.",
   celebrate_off: "**Bağlıdır.** Uğurların haqqında kanalda heç nə yazılmır.",
   insights_name: "🧭 Fəaliyyət icmalı",
   insights_on: "**Razılıq vermisən.** İcmalı yalnız sən görürsən.",
@@ -51,7 +51,7 @@ const en: Record<keyof typeof az, string> = {
     "**Off.** If you join, you get a random partner for a 15-20 minute chat on Fridays. Pairs are announced in the channel.",
   celebrate_name: "🎉 Public celebrations",
   celebrate_on:
-    "**On.** A short note appears in the channel when you earn a role or an achievement for helping others.",
+    "**On.** A short note appears in the channel when you earn a role or an achievement for helping others, and the weekly recap may mention you.",
   celebrate_off:
     "**Off.** Nothing is posted in the channel about your progress.",
   insights_name: "🧭 Activity summary",

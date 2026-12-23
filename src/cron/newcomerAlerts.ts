@@ -7,6 +7,7 @@ import {
   findWaitingNewcomers,
   markAnswered,
 } from "../services/newcomers.js";
+import { noteMemberPost } from "../services/memberPosts.js";
 import type { WaitingNewcomer } from "../services/newcomers.js";
 import { getGreeterRoleId, getLang } from "../services/settings.js";
 import { logger } from "../utils/logger.js";
@@ -67,12 +68,14 @@ async function alertGreeters(
   }
   // Claimed even when the channel is unusable, so it is not retried all day.
   if (!(await claimAlert(newcomer.userId)) || !channel?.isSendable()) return;
-  await channel.send({
+  const { id } = await channel.send({
     content: tOnboarding(await getLang(), "alert", { role: roleId }),
     // Fails when the message was deleted, and then there is nothing to answer.
     reply: { messageReference: newcomer.messageId, failIfNotExists: true },
     allowedMentions: { roles: [roleId], repliedUser: false },
   });
+  // Greeters may reply to the alert instead of the newcomer.
+  await noteMemberPost(newcomer.discordId, id, "message");
 }
 
 export async function runNewcomerAlerts(client: Client): Promise<void> {

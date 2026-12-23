@@ -1,9 +1,15 @@
 import { ChannelType, PermissionFlagsBits } from "discord.js";
 import type { GuildMember, Message } from "discord.js";
+import type { Prisma } from "@prisma/client";
 import { db } from "./database.js";
+import { repliedMessageId } from "./replies.js";
 import { joinTopics } from "../domain/helpTopics.js";
 import type { HelpTopic } from "../domain/helpTopics.js";
-import { looksLikeQuestion } from "../domain/messageQuality.js";
+import {
+  endsWithQuestion,
+  looksLikeQuestion,
+  saysSolved,
+} from "../domain/messageQuality.js";
 import { NEWCOMER_DAYS } from "../utils/constants.js";
 
 const MINUTE_MS = 60_000;
@@ -58,24 +64,33 @@ export function asksEveryone(message: Message): boolean {
 /**
  * Takes messages off the list that this one answers. Any message by someone
  * else in the channel counts: people often answer without using "reply", and
- * pointing to an answered message is worse than missing one.
+ * pointing to an answered message is worse than missing one. `repliedMember` is
+ * set when the bot stood in between, as with its call for help. Returns whether
+ * there was anything to take off.
  */
 export async function closeWaiting(
   message: Message,
-  repliedTo: string | null,
-): Promise<void> {
-  const { channelId, author } = message;
-  await db.waitingMessage.deleteMany({
-    where: {
-      user: { discordId: { not: author.id } },
-      OR: [
-        // A thread has the ID of the message it was started from.
-        { messageId: { in: [channelId, ...(repliedTo ? [repliedTo] : [])] } },
-        // Two people asking one after the other are not answering each other.
-        ...(looksLikeQuestion(message.content) ? [] : [{ channelId }]),
-      ],
-    },
+  repliedMember: string | null,
+): Promise<boolean> {
+  const { channelId, author, content } = message;
+  const others = { user: { discordId: { not: author.id } } };
+  const messageIds = [channelId, repliedMessageId(message) ?? channelId];
+  const closed: Prisma.WaitingMessageWhereInput[] = [
+    // A thread has the ID of the message it was started from.
+    { ...others, messageId: { in: messageIds } },
+  ];
+  if (repliedMember && repliedMember !== author.id) {
+    closed.push({ channelId, user: { discordId: repliedMember } });
+  }
+  // Two people asking one after the other are not answering each other.
+  if (!endsWithQuestion(content)) closed.push({ ...others, channelId });
+  if (saysSolved(content)) {
+    closed.push({ channelId, user: { discordId: author.id } });
+  }
+  const { count } = await db.waitingMessage.deleteMany({
+    where: { OR: closed },
   });
+  return count > 0;
 }
 
 /** Forgets deleted messages, so that nobody is sent to them. */

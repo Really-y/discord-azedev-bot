@@ -10,14 +10,31 @@ export function plainText(content: string): string {
     .trim();
 }
 
+export function withoutCode(content: string): string {
+  return content.replace(/```[\s\S]*?(?:```|$)/g, " ");
+}
+
 const MIN_QUESTION_WORDS = 3;
 
 /** Whether a message asks something that others could answer. */
 export function looksLikeQuestion(content: string): boolean {
-  const text = plainText(content.replace(/```[\s\S]*?```/g, " "));
+  const text = plainText(withoutCode(content));
   if (!/\?(\s|$|[)"”!?.]|\p{Extended_Pictographic})/u.test(text)) return false;
   const words = text.split(" ").filter((word) => /\p{L}/u.test(word));
   return words.length >= MIN_QUESTION_WORDS;
+}
+
+/** "İndeks var? Yoxdursa, əlavə et" asks something too, but it is an answer. */
+export function endsWithQuestion(content: string): boolean {
+  return /\?[^\p{L}\p{N}]*$/u.test(plainText(withoutCode(content)));
+}
+
+const SOLVED =
+  /(?<!\p{L})(?:h[əe]ll oldu|h[əe]ll etdim|tapd[ıi]m|d[üu]z[əe]ldi|d[üu]z[əe]ltdim|al[ıi]nd[ıi]|solved|fixed)(?!\p{L})/iu;
+
+/** Whether someone says that their own question is settled. */
+export function saysSolved(content: string): boolean {
+  return !content.includes("?") && SOLVED.test(content);
 }
 
 /**

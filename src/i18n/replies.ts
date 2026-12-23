@@ -3,12 +3,16 @@ import { createTranslator } from "./translate.js";
 const az = {
   intro: "{user}, {replier} təqdimatına cavab yazdı.",
   answer: "{user}, {replier} günün sualına yazdığın fikrə cavab verdi.",
+  question: "{user}, {replier} sualına cavab yazdı.",
+  message: "{user}, {replier} sənə yazdı.",
   welcome: "{user}, {replier} sənə yazdı.",
 };
 
 const en: Record<keyof typeof az, string> = {
   intro: "{user}, {replier} replied to your introduction.",
   answer: "{user}, {replier} replied to your answer to the daily question.",
+  question: "{user}, {replier} replied to your question.",
+  message: "{user}, {replier} wrote to you.",
   welcome: "{user}, {replier} wrote to you.",
 };
 

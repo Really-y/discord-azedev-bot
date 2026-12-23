@@ -6,7 +6,7 @@ import { db } from "../src/services/database.js";
 import { askAboutWaitingQuestions } from "../src/services/helpers.js";
 import { processMessage } from "../src/services/messageActivity.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
-import { fakeChannel, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
+import { BOT_USER, fakeChannel, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
 
 const HOUR = 3_600_000;
 const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
@@ -14,6 +14,7 @@ const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
 beforeEach(async () => {
   // 12:00 in Baku
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-08T08:00:00Z") });
+  await db.waitingMessage.deleteMany();
   await db.transaction.deleteMany();
   await db.user.deleteMany();
   await setSetting(SETTING_KEYS.language, "az");
@@ -30,7 +31,13 @@ describe("topics", () => {
       ["musahibeye nece hazirlasim?", ["career"]],
       ["İOS üçün hansı alət yaxşıdır?", ["mobile"]],
       ["Logonun rəngi necədir, dizaynda kim kömək edər?", ["design"]],
-      ["Sistem dizaynını haradan öyrənim?", []],
+      ["Sistem dizaynını haradan öyrənim?", ["backend"]],
+      ["Verilənlər bazasının dizaynını necə başlayım?", ["data"]],
+      ["Is there a good way to handle reactions?", []],
+      ["Express.js-də middleware sırası vacibdir?", ["backend"]],
+      ["Bu niyə işləmir? ```import openai```", []],
+      ["Mobil internet niyə zəifdir bu gün?", []],
+      ["База данных падает, что делать?", ["data"]],
       ["Docker-də API niyə açılmır?", ["backend", "devops"]],
       ["İş tapşırığını nə vaxt verək?", []],
       ["Bu gün hava necədir, kim gəlir?", []],
@@ -130,6 +137,60 @@ describe("asking for help", () => {
     expect(channel.sent).toHaveLength(1);
   });
 
+  it("asks once about a question split over several messages", async () => {
+    const { channel, run, helper } = setup();
+    for (let i = 0; i < 4; i++) await helper("frontend");
+    const author = fakeUser();
+    const say = (content: string) => processMessage(fakeMessage({ author, channel, content }) as never);
+    await say("Salam, React bilən kim var?");
+    advance(20 * 60_000);
+    await say("useEffect React-də niyə iki dəfə işləyir?");
+    advance(45 * 60_000);
+    await run();
+    expect(channel.sent).toHaveLength(0);
+    advance(20 * 60_000);
+    await run();
+    advance(24 * HOUR);
+    await run();
+    expect(channel.sent).toHaveLength(1);
+  });
+
+  it("tells the author when a helper replies to the call instead of the question", async () => {
+    const { channel, run, helper, ask } = setup();
+    const id = await helper("data");
+    const { author } = await ask();
+    advance(HOUR);
+    await run();
+    const { messageId } = await db.memberPost.findFirstOrThrow({ where: { kind: "question", user: { discordId: author.id } } });
+    const reply = fakeMessage({ author: fakeUser(id), channel, content: "Hansı versiyadır?", repliedUser: BOT_USER, referenceId: messageId });
+    await processMessage(reply as never);
+    expect(reply.replies[0]).toMatchObject({ content: `<@${author.id}>, <@${id}> sualına cavab yazdı.` });
+    expect(await db.waitingMessage.count({ where: { user: { discordId: author.id } } })).toBe(0);
+    expect(await db.dailyActivity.count({ where: { user: { discordId: id }, replies: 1 } })).toBe(1);
+  });
+
+  it("drops questions that were settled without a reply", async () => {
+    const { channel, run, helper } = setup();
+    await helper("data");
+    const author = fakeUser();
+    const say = (content: string, by = fakeUser()) => processMessage(fakeMessage({ author: by, channel, content }) as never);
+    await say(QUESTION, author);
+    await say("İndeks əlavə etmisən? Yoxdursa, CREATE INDEX yaz");
+    expect(await db.waitingMessage.count()).toBe(0);
+    advance(10_000);
+    await say("Bəs Redis-i necə qurursunuz?", author);
+    advance(10_000);
+    await say("Tapdım, port səhv imiş", author);
+    expect(await db.waitingMessage.count()).toBe(0);
+    advance(10_000);
+    await say("SQL sorğusu niyə yavaşdır belə?", author);
+    channel.isThread = () => true;
+    Object.assign(channel, { archived: true });
+    advance(HOUR);
+    await run();
+    expect(channel.sent).toHaveLength(0);
+  });
+
   it("stays quiet at night, about answered questions and about unknown topics", async () => {
     const { channel, run, helper, ask } = setup();
     await helper("data");
@@ -162,7 +223,7 @@ describe("choosing topics", () => {
     expect(menu.options).toHaveLength(HELP_TOPICS.length);
     expect(menu.options.filter((o: any) => o.default).map((o: any) => o.value)).toEqual(["ai", "design"]);
     const saved = () => db.user.findUniqueOrThrow({ where: { discordId: userId } });
-    expect((await saved()).helpTopics).toBe("ai,design");
+    expect(await saved()).toMatchObject({ helpTopics: "ai,design", lastActive: new Date() });
     await choose([]);
     expect((await saved()).helpTopics).toBeNull();
   });

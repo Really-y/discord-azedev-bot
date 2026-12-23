@@ -1,7 +1,12 @@
 import { MessageReferenceType } from "discord.js";
 import type { Message } from "discord.js";
 import { db } from "./database.js";
-import { claimPostReply, findMemberPost } from "./memberPosts.js";
+import {
+  claimPostReply,
+  findMemberPost,
+  noteMemberPost,
+} from "./memberPosts.js";
+import type { PostKind } from "./memberPosts.js";
 import { recordReply } from "./newcomers.js";
 import { getLang } from "./settings.js";
 import { tReplies } from "../i18n/replies.js";
@@ -10,7 +15,7 @@ import { logger } from "../utils/logger.js";
 export interface ReplyTarget {
   discordId: string;
   /** "own" for a message the member sent themselves. */
-  via: "own" | "intro" | "answer" | "welcome";
+  via: "own" | "welcome" | PostKind;
 }
 
 /** Members told about a reply to their welcome message since the last start. */
@@ -66,14 +71,15 @@ async function needsNotice(
   originalId: string,
 ): Promise<boolean> {
   if (via === "own") return false;
-  if (via !== "welcome") return claimPostReply(originalId);
-  if (toldAboutWelcome.has(discordId)) return false;
-  toldAboutWelcome.add(discordId);
   const user = await db.user.findUnique({
     where: { discordId },
     select: { trackingOptOut: true, leftAt: true },
   });
-  return !user?.trackingOptOut && !user?.leftAt;
+  if (user?.trackingOptOut || user?.leftAt) return false;
+  if (via !== "welcome") return claimPostReply(originalId);
+  if (toldAboutWelcome.has(discordId)) return false;
+  toldAboutWelcome.add(discordId);
+  return true;
 }
 
 /**
@@ -90,13 +96,15 @@ export async function passOnReply(
   const originalId = repliedMessageId(message) ?? "";
   if (!(await needsNotice(target, originalId)) || target.via === "own") return;
   try {
-    await message.reply({
+    const notice = await message.reply({
       content: tReplies(await getLang(), target.via, {
         user: `<@${target.discordId}>`,
         replier: `<@${message.author.id}>`,
       }),
       allowedMentions: { users: [target.discordId], repliedUser: false },
     });
+    // The member may well answer by replying to the notice.
+    await noteMemberPost(message.author.id, notice.id, "message");
   } catch (error) {
     logger.warn("Could not pass on a reply", {
       error: error instanceof Error ? error.message : String(error),

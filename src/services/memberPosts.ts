@@ -1,7 +1,11 @@
 import { db } from "./database.js";
 
-/** What the bot posts in a member's name. */
-export type PostKind = "intro" | "answer";
+/**
+ * What a post by the bot stands for: an introduction or a daily answer that it
+ * posted for the member, its call for help with their question, or a pointer to
+ * something they wrote.
+ */
+export type PostKind = "intro" | "answer" | "question" | "message";
 
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 

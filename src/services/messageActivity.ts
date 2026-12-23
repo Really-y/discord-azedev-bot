@@ -71,8 +71,7 @@ export async function processMessage(
   // Even a "👋" from someone the bot keeps no record of is an answer.
   const target = await replyTarget(message);
   if (target) await passOnReply(message, target);
-  const repliedTo = repliedMessageId(message);
-  await closeWaiting(message, repliedTo);
+  const isAnswer = await closeWaiting(message, target?.discordId ?? null);
 
   if (await isOptedOut(discordId)) return [];
   if (!isMeaningful(message.content) && message.attachments.size === 0) {
@@ -94,7 +93,7 @@ export async function processMessage(
     messageId: message.id,
   });
 
-  const isQuestion = !repeated && asksEveryone(message);
+  const isQuestion = !isAnswer && !repeated && asksEveryone(message);
   if (isFirst || isQuestion) {
     await addWaiting(discordId, {
       channelId,
@@ -134,7 +133,7 @@ export async function processMessage(
     discordId,
     username,
     channelId,
-    referenceId: repliedTo,
+    referenceId: repliedMessageId(message),
   });
   if (answered) {
     metrics.dailyAnswers = 1;
