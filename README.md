@@ -51,7 +51,7 @@ Bunlar diaqnoz və ya şəxsiyyət testi deyil: bot yalnız fəaliyyət sayları
 
 ## Quraşdırma
 
-Node.js 20.12 və ya daha yeni lazımdır.
+Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
 
 1. [Discord Developer Portal](https://discord.com/developers/applications)-da tətbiq yarat. **Bot** bölməsində **Server Members Intent** və **Message Content Intent** seçimlərini aç.
 2. Botu serverə dəvət et (`CLIENT_ID` yerinə öz tətbiqinin ID-sini yaz):
@@ -65,23 +65,42 @@ Node.js 20.12 və ya daha yeni lazımdır.
 3. Kodu hazırla və işə sal:
 
    ```bash
-   npm ci
+   git clone https://github.com/Really-y/discord-azedev-bot && cd discord-azedev-bot
+   npm ci --include=dev
    cp .env.example .env      # DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_GUILD_ID yaz
    npx prisma migrate deploy
    npm run build
    npm start
    ```
+   Prisma-nın yeni versiya təklifinə məhəl qoyma.
 4. Discord-da `/ayar setup` yaz. Sonra server ayarlarında botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter) yuxarı çək.
 5. “Greeter” rolunu yeni üzvləri qarşılamaq istəyən 2-3 nəfərə ver.
+6. Bot daim işləməlidir. Server yenidən başlayanda və ya xəta olanda özü qalxsın deyə, `npm start` əvəzinə pm2 işlət:
+
+   ```bash
+   npm i -g pm2
+   pm2 start dist/index.js --name azedev --kill-timeout 15000
+   pm2 save
+   pm2 startup               # çıxan əmri kopyalayıb işə sal
+   ```
+
+   Loglar: `pm2 logs azedev`. `--kill-timeout` vacibdir: bot dayananda başladığı paylaşımı bitirir, yoxsa eyni paylaşım iki dəfə gedə bilər.
 
 ### Köhnə versiyadan keçid
 
+Əvvəlcə köhnə botu dayandır (`npm run dev` də daxil olmaqla). Eyni anda iki bot işləməsin.
+
 ```bash
 cp prisma/dev.db prisma/dev.backup.db   # DATABASE_URL-dəki faylı köçür
-git pull && npm ci
+git pull && npm ci --include=dev
 npx prisma migrate deploy
 npm run build && npm start
 ```
+
+- `P3005` xətası çıxsa, bir dəfə `npx prisma migrate resolve --applied 20260708144254_init` yaz, sonra `npx prisma migrate deploy` əmrini təkrarla.
+- `.env` faylını yeni `.env.example` ilə müqayisə et və çatışmayan sətirləri əlavə et.
+
+**Geri qayıtmaq lazım olsa:** botu dayandır, `prisma/dev.db-journal` faylı varsa, sil, sonra `cp prisma/dev.backup.db prisma/dev.db`, `git checkout 0809ceb` və `npm ci` yaz, botu əvvəlki əmrlə işə sal. Yenilənmədən sonra yığılan xallar itir.
 
 Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 

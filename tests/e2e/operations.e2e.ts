@@ -1,0 +1,62 @@
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { Harness } from "./harness.js";
+import { buttonsOf, pause, snowflake } from "./mockDiscord.js";
+import { addDays, dayKey } from "../../src/utils/time.js";
+
+/** What goes wrong on a real host: outages, restarts and a wrong database. */
+const harness = new Harness();
+const { discord } = harness;
+const MEMBER = snowflake(Date.now() - 1e9);
+const general = discord.addChannel("general");
+const tomorrow = new Date(`${addDays(dayKey(), 1)}T12:05:00+04:00`);
+
+beforeAll(async () => {
+  discord.addMember(MEMBER, "aysel");
+  await harness.prepare();
+});
+afterAll(() => harness.dispose());
+
+const exitCode = (bot: ReturnType<Harness["launch"]>) =>
+  new Promise((resolve) => bot.once("exit", resolve));
+
+it("refuses to start without the tables, and says what to do", async () => {
+  expect(await exitCode(harness.launch({ DATABASE_URL: "file:/tmp/azedev-no-such-folder/bot.db" }))).toBe(1);
+  expect(harness.output).toContain("npx prisma migrate deploy");
+  expect(harness.output).not.toContain("Logged in");
+});
+
+it("waits for Discord instead of giving up", async () => {
+  discord.down = true;
+  harness.launch();
+  await harness.until("a failed login", () => harness.output.includes("next try in"), 15_000);
+  discord.down = false;
+  await harness.until("startup", () => harness.output.includes("Startup complete"), 20_000);
+  const reply = await discord.command(MEMBER, general.id, "help");
+  expect(reply.ephemeral).toBe(true);
+});
+
+it("finishes a post before it stops, so that it is not repeated", async () => {
+  const daily = harness.channel("daily-question").id;
+  const job = ["services/dailyQuestion.js", "catchUpDailyQuestion"] as const;
+  const before = harness.posts(daily).length;
+  discord.delayMs = 700;
+  void harness.run(tomorrow, ...job).catch(() => undefined);
+  await harness.until("the post", () => harness.posts(daily).length > before);
+  await harness.stopBot();
+  discord.delayMs = 0;
+  expect(harness.output).toContain("Database disconnected");
+
+  await harness.startBot();
+  await harness.run(tomorrow, ...job);
+  expect(harness.posts(daily)).toHaveLength(before + 1);
+});
+
+it("answers buttons from an earlier version", async () => {
+  const old = { components: [{ components: [{ type: 2, custom_id: "lb_next" }] }] };
+  const reply = await discord.press(MEMBER, general.id, old, "lb_next");
+  expect(reply.ephemeral).toBe(true);
+  expect(JSON.stringify(reply.body)).toContain("Köhnə düymə");
+  await pause(50);
+  expect(buttonsOf(reply.body)).toEqual([]);
+  expect(discord.problems).toEqual([]);
+});

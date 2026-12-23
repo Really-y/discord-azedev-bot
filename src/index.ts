@@ -1,7 +1,8 @@
 import "./env.js";
 import { Client, GatewayIntentBits, Partials } from "discord.js";
 import { registerEvents } from "./events/index.js";
-import { db } from "./services/database.js";
+import { checkDatabase, db } from "./services/database.js";
+import { finishWork } from "./utils/inFlight.js";
 import { logger } from "./utils/logger.js";
 
 const REQUIRED_ENV_VARS = [
@@ -27,47 +28,64 @@ function validateEnv(): void {
   }
 }
 
-const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildMessageReactions,
-    GatewayIntentBits.GuildVoiceStates,
-    GatewayIntentBits.MessageContent,
-    GatewayIntentBits.DirectMessages,
-  ],
-  // GuildMember is needed to hear about uncached members leaving.
-  partials: [
-    Partials.Channel,
-    Partials.Message,
-    Partials.User,
-    Partials.Reaction,
-    Partials.GuildMember,
-  ],
-});
+function createClient(): Client {
+  const created = new Client({
+    intents: [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.GuildMembers,
+      GatewayIntentBits.GuildMessageReactions,
+      GatewayIntentBits.GuildVoiceStates,
+      GatewayIntentBits.MessageContent,
+      GatewayIntentBits.DirectMessages,
+    ],
+    // GuildMember is needed to hear about uncached members leaving.
+    partials: [
+      Partials.Channel,
+      Partials.Message,
+      Partials.User,
+      Partials.Reaction,
+      Partials.GuildMember,
+    ],
+  });
+  registerEvents(created);
+  return created;
+}
+
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+let client: Client | null = null;
+
+/** Shorter than the time that pm2 and others are told to wait (README). */
+const FINISH_WORK_MS = 10_000;
 
 const shutdown = async (signal: string): Promise<void> => {
   logger.info(`${signal} received. Shutting down...`);
-  // No new events first, so that nothing needs the database after it closes.
-  await client.destroy();
   try {
+    await finishWork(FINISH_WORK_MS);
+    await client?.destroy();
     await db.$disconnect();
     logger.info("Database disconnected");
   } catch (error) {
-    logger.error("Error disconnecting database", {
-      error: error instanceof Error ? error.message : String(error),
-    });
+    logger.error("Error while shutting down", { error: messageOf(error) });
   }
   process.exit(0);
 };
 
-process.on("SIGINT", () => void shutdown("SIGINT"));
-process.on("SIGTERM", () => void shutdown("SIGTERM"));
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  let received = false;
+  process.on(signal, () => {
+    // Pressing Ctrl+C again means now.
+    if (received) process.exit(1);
+    received = true;
+    void shutdown(signal);
+  });
+}
 
 process.on("unhandledRejection", (reason) => {
   logger.error("Unhandled promise rejection", {
-    reason: reason instanceof Error ? reason.message : String(reason),
+    reason: messageOf(reason),
     stack: reason instanceof Error ? reason.stack : undefined,
   });
 });
@@ -79,18 +97,55 @@ process.on("uncaughtException", (error) => {
   });
 });
 
+const FIRST_RETRY_MS = 5_000;
+const LONGEST_RETRY_MS = 5 * 60_000;
+
+/** Wrong settings, which waiting does not repair. */
+function isSettingsError(error: unknown): boolean {
+  const { status } = error as { status?: unknown };
+  return status === 401 || /token|intents?\b/i.test(messageOf(error));
+}
+
+/** Discord or the network may be down for a while, for example after a reboot. */
+async function logIn(token: string): Promise<void> {
+  for (
+    let wait = FIRST_RETRY_MS;
+    ;
+    wait = Math.min(wait * 2, LONGEST_RETRY_MS)
+  ) {
+    // A client that failed to connect is destroyed and cannot be used again.
+    client = createClient();
+    try {
+      await client.login(token);
+      return;
+    } catch (error) {
+      if (isSettingsError(error)) {
+        throw new Error(
+          `Discord refused the login: ${messageOf(error)}. Check DISCORD_TOKEN, and that Server Members Intent and Message Content Intent are on in the Developer Portal`,
+        );
+      }
+      logger.warn(`Discord is unreachable, next try in ${wait / 1000} s`, {
+        error: messageOf(error),
+      });
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+
 async function main(): Promise<void> {
   validateEnv();
-  registerEvents(client);
-
-  const token = process.env.DISCORD_TOKEN as string;
-  await client.login(token);
+  try {
+    await checkDatabase();
+  } catch (error) {
+    throw new Error(
+      `The database cannot be used. Run "npx prisma migrate deploy", and check DATABASE_URL and that the file can be written. ${messageOf(error).trim()}`,
+    );
+  }
+  logger.info("Database connected");
+  await logIn(process.env.DISCORD_TOKEN as string);
 }
 
 void main().catch((error) => {
-  logger.error("Fatal startup error", {
-    error: error instanceof Error ? error.message : String(error),
-    stack: error instanceof Error ? error.stack : undefined,
-  });
+  logger.error("Fatal startup error", { error: messageOf(error) });
   process.exit(1);
 });

@@ -40,7 +40,8 @@ process.on("message", async ({ id, at, file, fn }) => {
   offset = at - RealDate.now();
   try {
     const job = await import(new URL(`../../dist/${file}`, import.meta.url));
-    await job[fn](client);
+    const { untilDone } = await import(new URL("../../dist/utils/inFlight.js", import.meta.url));
+    await untilDone(() => job[fn](client));
     process.send({ id });
   } catch (error) {
     process.send({ id, error: error.stack });

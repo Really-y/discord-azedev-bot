@@ -56,6 +56,10 @@ export class MockDiscord {
   readonly members = new Map<string, any>();
   readonly events: any[] = [];
   commands: any[] = [];
+  /** Drops every connection, like a network outage. */
+  down = false;
+  /** How long answers take to arrive after they took effect. */
+  delayMs = 0;
   private readonly interactions = new Map<string, PendingInteraction>();
   private http!: Server;
   private sockets!: WebSocketServer;
@@ -102,8 +106,10 @@ export class MockDiscord {
 
   async start(): Promise<string> {
     this.http = createServer((request, response) => {
+      if (this.down) return void request.socket.destroy();
       void this.handle(request).then(
-        ({ status, body }) => {
+        async ({ status, body }) => {
+          if (this.delayMs) await pause(this.delayMs);
           if (body === undefined) return void response.writeHead(status).end();
           response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
         },

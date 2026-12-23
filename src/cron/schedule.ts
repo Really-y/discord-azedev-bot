@@ -1,5 +1,6 @@
 import cron from "node-cron";
 import { TIMEZONE } from "../utils/constants.js";
+import { untilDone } from "../utils/inFlight.js";
 import { logger } from "../utils/logger.js";
 
 /**
@@ -21,7 +22,7 @@ export function scheduleJob(
       }
       running = true;
       try {
-        await run();
+        await untilDone(run);
       } catch (error) {
         logger.error(`${name} failed`, {
           error: error instanceof Error ? error.message : String(error),

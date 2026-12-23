@@ -4,7 +4,6 @@ import { registerCommands } from "../commands/index.js";
 import { startAllCronJobs } from "../cron/index.js";
 import { runCommunityGoal } from "../cron/communityGoal.js";
 import { catchUpDailyQuestion } from "../services/dailyQuestion.js";
-import { db } from "../services/database.js";
 import { isHomeGuild, resolveHomeGuild } from "../services/homeGuild.js";
 import { cleanUp } from "../services/housekeeping.js";
 import { syncMembership } from "../services/newcomers.js";
@@ -18,9 +17,6 @@ export const readyEvent = {
   once: true,
   async execute(client: Client<true>): Promise<void> {
     logger.info(`Logged in as ${client.user.tag}`);
-
-    await db.$connect();
-    logger.info("Database connected");
 
     await resolveHomeGuild(client);
     await catchUp("clean-up", cleanUp);

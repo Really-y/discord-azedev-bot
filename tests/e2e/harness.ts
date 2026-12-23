@@ -37,15 +37,21 @@ export class Harness {
     execFileSync("npx", ["prisma", "migrate", "deploy"], { env: this.env, stdio: "pipe" });
   }
 
-  async startBot() {
+  /** Starts the process without waiting for it to be ready. */
+  launch(env: NodeJS.ProcessEnv = {}) {
     this.output = "";
     this.bot = spawn("node", ["--import", "./tests/e2e/redirect.mjs", "dist/index.js"], {
-      env: this.env,
+      env: { ...this.env, ...env },
       stdio: ["ignore", "pipe", "pipe", "ipc"],
     });
     const collect = (chunk: Buffer) => (this.output += chunk);
     this.bot.stdout!.on("data", collect);
     this.bot.stderr!.on("data", collect);
+    return this.bot;
+  }
+
+  async startBot() {
+    this.launch();
     await this.until("startup", () => this.output.includes("Startup complete"), 20_000);
   }
 

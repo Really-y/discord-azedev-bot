@@ -131,6 +131,11 @@ skips overlapping runs.
 | `voiceActivity` | every 5 min | Needs at least two people who can hear each other |
 | `housekeeping` | daily 04:20 and at startup | Safe to repeat |
 
+Before logging in, the bot checks that every table exists and can be written, and
+exits otherwise. It keeps trying while Discord is unreachable. On SIGTERM it
+starts nothing new and waits up to 10 seconds for running jobs and events
+(`utils/inFlight.ts`): a post cut off before it was noted would be sent twice.
+
 At startup the bot registers commands, creates missing core channels and roles,
 updates who has left, and posts today's question and goal if they are missing.
 

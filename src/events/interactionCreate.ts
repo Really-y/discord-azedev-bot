@@ -66,9 +66,15 @@ async function handleComponent(
   interaction: ComponentInteraction,
 ): Promise<void> {
   const match = findComponentHandler(interaction.customId);
-  // Not ours: a collector inside a command is listening for it.
   if (!match) {
-    logger.debug(`No component handler for ${interaction.customId}`);
+    // From an earlier version of the bot.
+    const lang = await getLang();
+    await interaction.reply({
+      embeds: [
+        warningEmbed(tCommon(lang, "stale_title"), tCommon(lang, "stale_body")),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
     return;
   }
   await match.handler.execute(interaction, match.args);
