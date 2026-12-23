@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { healthCommand, healthEmbeds } from "../src/commands/health.js";
+import type { HealthView } from "../src/commands/health.js";
 import { runHealthReport } from "../src/cron/healthReport.js";
-import { buildHealth, heatStrip, lifecycleStage, recommend } from "../src/domain/health.js";
-import type { ActiveDay, HealthInput, HealthMember, HealthReport } from "../src/domain/health.js";
+import { buildHealth, heatStrip, lifecycleStage, planWeek, recommend, strengths } from "../src/domain/health.js";
+import type { ActiveDay, GivenStep, HealthInput, HealthMember, HealthReport, RuleKey } from "../src/domain/health.js";
 import { emptyCounts } from "../src/domain/metrics.js";
 import { db } from "../src/services/database.js";
-import { computeCommunityHealth, loadCommunityHealth } from "../src/services/health.js";
+import { loadCommunityHealth } from "../src/services/health.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { addDays, dayKeyToDate } from "../src/utils/time.js";
 import { fakeChannel, fakeInteraction, serialise } from "./helpers/discord.js";
@@ -24,7 +25,7 @@ const ids = (count: number, prefix = "m") => Array.from({ length: count }, (_, i
 const build = (input: Partial<HealthInput>) =>
   buildHealth({
     today: TODAY, dataStart: ago(60), members: [], activity: [], firstReplies: [], hours: [],
-    pulseAverage: "few", ...input,
+    pulse: null, ...input,
   });
 
 describe("lifecycle stages", () => {
@@ -66,31 +67,38 @@ describe("community health figures", () => {
   it("hides groups smaller than five", () => {
     expect(build(group(4, [1])).weeklyActive).toBe("few");
     expect(build(group(4, [1])).stickiness).toBe("few");
+    expect(build(group(4, [1])).thanksPerActive).toBe("few");
     expect(build(group(5, [1])).weeklyActive).toBe(5);
     expect(build(group(4, [1])).lifecycle.occasional).toBe("few");
     expect(build({}).lifecycle.dormant).toBe("few");
   });
 
-  it("uses the last seven complete days and leaves today out", () => {
+  it("leaves today out and averages habits over four weeks", () => {
     expect(build(group(6, [0])).weeklyActive).toBe("few");
     expect(build(group(6, [7])).weeklyActive).toBe(6);
     expect(build(group(6, [8])).weeklyActive).toBe("few");
     expect(build(group(6, [1, 2, 3, 4, 5, 6, 7])).stickiness).toBe(1);
     expect(build(group(6, [3])).stickiness).toBeCloseTo(1 / 7);
+    expect(build(group(6, [3, 10, 11, 12])).stickiness).toBeCloseTo(2 / 7);
+    expect(build(group(6, [3, 29])).stickiness).toBeCloseTo(1 / 7);
   });
 
-  it("compares weeks only with 14 days of history and enough people", () => {
-    const members = ids(10).map((id) => member(id));
-    const activity = [...ids(6).map((id) => active(id, 2)), ...ids(10).map((id) => active(id, 9))];
-    expect(build({ members, activity }).weeklyChange).toBeCloseTo(-0.4);
-    expect(build({ members, activity, dataStart: ago(14) }).weeklyChange).toBeCloseTo(-0.4);
-    expect(build({ members, activity, dataStart: ago(13) }).weeklyChange).toBe("early");
-    expect(build({ members, activity: activity.slice(0, 10) }).weeklyChange).toBe("few");
+  it("takes the usual week from three or four earlier ones", () => {
+    const members = ids(16).map((id) => member(id));
+    // 6 people this week; 10, 12, 14 and 16 in the weeks before.
+    const activity = [6, 10, 12, 14, 16].flatMap((count, week) => ids(count).map((id) => active(id, 2 + week * 7)));
+    expect(build({ members, activity })).toMatchObject({ weeklyActive: 6, usualActive: 13 });
+    expect(build({ members, activity, dataStart: ago(28) }).usualActive).toBe(12);
+    expect(build({ members, activity, dataStart: ago(27) }).usualActive).toBe("early");
+    // A week without any row means that the bot was offline, not that nobody came.
+    const outage = activity.filter(({ day }) => day !== ago(9));
+    expect(build({ members, activity: outage }).usualActive).toBe(14);
+    expect(build({ members: members.slice(0, 4), activity }).usualActive).toBe("few");
   });
 
   it("does not show lifecycle groups or a short week too early", () => {
     const early = build({ ...group(6, [1]), dataStart: ago(6) });
-    expect(early).toMatchObject({ historyDays: 6, weeklyActive: 6, stickiness: "early", retention: "early", coolingShare: "early" });
+    expect(early).toMatchObject({ historyDays: 6, weeklyActive: 6, usualActive: "early", stickiness: "early", retention: "early", coolingShare: "early" });
     expect(new Set(Object.values(early.lifecycle))).toEqual(new Set(["early"]));
   });
 
@@ -102,7 +110,7 @@ describe("community health figures", () => {
   it("measures activation among recent joiners the bot saw join", () => {
     const joined = (id: string, daysAgo: number, hasWritten: boolean) => member(id, { joinedDay: ago(daysAgo), hasWritten });
     const members = [
-      ...ids(3, "w").map((id) => joined(id, 30, true)), ...ids(3, "s").map((id) => joined(id, 1, false)),
+      ...ids(5, "w").map((id) => joined(id, 30, true)), ...ids(5, "s").map((id) => joined(id, 1, false)),
       joined("today", 0, false), joined("old", 31, false),
     ];
     expect(build({ members }).activation).toBe(0.5);
@@ -110,19 +118,37 @@ describe("community health figures", () => {
   });
 
   it("measures retention on days 7 to 14 after joining, once those have passed", () => {
-    const members = ids(8).map((id) => member(id, { joinedDay: ago(15) }));
-    const returning = [active("m0", 8), active("m1", 1), active("m2", 9), active("m3", 14), active("m4", 15)];
-    expect(build({ members, activity: returning }).retention).toBe(2 / 8);
+    const members = ids(12).map((id) => member(id, { joinedDay: ago(15) }));
+    const returning = [
+      ...ids(5).map((id) => active(id, 8)), active("m5", 1), active("m6", 9), active("m7", 14), active("m8", 15),
+    ];
+    expect(build({ members, activity: returning }).retention).toBe(6 / 12);
     const tooNew = members.map((m) => ({ ...m, joinedDay: ago(14) }));
     expect(build({ members: tooNew, activity: returning }).retention).toBe("few");
   });
 
   it("reports the first-reply rate and a median that ignores missing replies", () => {
-    const report = build({ firstReplies: [10, 20, 30, 40, 600, null, null, null] });
-    expect(report.firstReplyRate).toBe(5 / 8);
+    const report = build({ firstReplies: [10, 20, 30, 40, 600, null, null, null, null, null] });
+    expect(report.firstReplyRate).toBe(5 / 10);
     expect(report.firstReplyMinutes).toBe(30);
     expect(build({ firstReplies: [10, 20, 30, 40, 50, 60] }).firstReplyMinutes).toBe(35);
-    expect(build({ firstReplies: [1, 2, 3, 4, null] })).toMatchObject({ firstReplyRate: 0.8, firstReplyMinutes: "few" });
+    expect(build({ firstReplies: [1, 2, 3, 4, null] })).toMatchObject({ firstReplyRate: "few", firstReplyMinutes: "few" });
+  });
+
+  it("gives only a limit when one side of a share is under five people", () => {
+    const rate = (answered: number, group: number) =>
+      build({ firstReplies: Array.from({ length: group }, (_, i) => (i < answered ? 5 : null)) }).firstReplyRate;
+    for (const group of [10, 13, 30]) {
+      const seen = Array.from({ length: group + 1 }, (_, answered) => JSON.stringify(rate(answered, group)));
+      // 0 to 4 people look the same, and so does everyone but 0 to 4.
+      expect(new Set(seen.slice(0, 5)).size).toBe(1);
+      expect(new Set(seen.slice(-5)).size).toBe(1);
+      expect(rate(4, group)).toEqual({ atMost: 4 / group });
+      expect(rate(group - 4, group)).toEqual({ atLeast: 1 - 4 / group });
+      expect(rate(5, group)).toBe(5 / group);
+    }
+    // With fewer than ten people even the side that is hidden would tell something.
+    for (let answered = 0; answered <= 9; answered++) expect(rate(answered, 9)).toBe("few");
   });
 
   it("never singles out fewer than five people as the most active", () => {
@@ -130,16 +156,19 @@ describe("community health figures", () => {
       members: ids(count).map((id) => member(id)),
       activity: ids(count).map((id, i) => active(id, 2, { messages: i < 5 ? 19 : 1 })),
     });
-    expect(build(people(24)).concentration).toBe("few");
-    expect(build(people(25))).toMatchObject({ concentrationPeople: 5, concentration: 95 / 115 });
+    expect(build(people(39)).concentration).toBe("few");
+    expect(build(people(40))).toMatchObject({ concentrationPeople: 5, concentration: 95 / 130 });
     expect(build(people(80)).concentrationPeople).toBe(8);
   });
 
-  it("averages thanks and daily answers over weekly active members", () => {
-    const { members, activity } = group(5, [1, 2], { thanksGiven: 1 });
-    activity[0].dailyAnswers = 1;
-    activity[1].dailyAnswers = 1;
-    expect(build({ members, activity })).toMatchObject({ thanksPerActive: 2, dailyParticipation: 0.2 });
+  it("averages thanks per week and counts who answered a daily question", () => {
+    const { members, activity } = group(12, [1, 2, 9], { thanksGiven: 1 });
+    // 12 members active in two of the four weeks, three thank-yous each.
+    expect(build({ members, activity }).thanksPerActive).toBe(36 / 24);
+    const answered = (people: number) =>
+      build({ members, activity: activity.map((row) => ({ ...row, dailyAnswers: Number(row.userId.slice(1)) < people ? 1 : 0 })) });
+    expect(answered(6).dailyParticipation).toBe(0.5);
+    expect(answered(1).dailyParticipation).toEqual(answered(4).dailyParticipation);
   });
 
   it("finds the best posting window, also across midnight", () => {
@@ -156,57 +185,256 @@ describe("community health figures", () => {
 });
 
 const healthy: HealthReport = {
-  ...build({}), historyDays: 60, weeklyActive: 50, weeklyChange: 0.02, stickiness: 0.4, coolingShare: 0.1,
-  activation: 0.6, firstReplyRate: 0.9, firstReplyMinutes: 20, retention: 0.5, concentration: 0.4,
-  concentrationPeople: 5, thanksPerActive: 0.5, dailyParticipation: 0.3, pulseAverage: 4,
+  ...build({}), historyDays: 60, weeklyActive: 50, usualActive: 49, stickiness: 0.3, coolingShare: 0.15,
+  activation: 0.5, firstReplyRate: 0.8, firstReplyMinutes: 60, retention: 0.4, concentration: 0.5,
+  concentrationPeople: 5, thanksPerActive: 0.4, dailyParticipation: 0.3, pulse: { dimension: "energy", average: 3.5, votes: 10 },
 };
-const problems: Partial<HealthReport>[] = [
-  { firstReplyRate: 0.79 }, { firstReplyMinutes: 61 }, { activation: 0.39 }, { retention: 0.29 },
-  { weeklyChange: -0.15 }, { pulseAverage: 2.9 }, { concentration: 0.6 }, { coolingShare: 0.2 },
-  { dailyParticipation: 0.19 }, { stickiness: 0.24 }, { thanksPerActive: 0.29 },
+const pulse = (average: number, votes: number, dimension = "safety") => ({ pulse: { dimension, average, votes } });
+/** One figure just over its threshold, per rule, most important first. */
+const problems: [RuleKey, Partial<HealthReport>, just: Partial<HealthReport>][] = [
+  ["weekly_drop", { weeklyActive: 34 }, { weeklyActive: 35 }],
+  ["first_reply_rate", { firstReplyRate: 0.75 }, { firstReplyRate: 0.76 }],
+  ["first_reply_time", { firstReplyMinutes: 120 }, { firstReplyMinutes: 119 }],
+  ["activation", { activation: 0.3 }, { activation: 0.31 }],
+  ["retention", { retention: 0.25 }, { retention: 0.26 }],
+  ["pulse_low", pulse(2.5, 10), pulse(2.6, 10)],
+  ["concentration", { concentration: 0.7 }, { concentration: 0.69 }],
+  ["cooling", { coolingShare: 0.25 }, { coolingShare: 0.24 }],
+  ["daily_question", { dailyParticipation: { atMost: 0.17 } }, { dailyParticipation: { atMost: 0.18 } }],
+  ["stickiness", { stickiness: 0.22 }, { stickiness: 0.23 }],
+  ["helping", { thanksPerActive: 0.15 }, { thanksPerActive: 0.16 }],
 ];
+const problem = (...keys: RuleKey[]): HealthReport =>
+  Object.assign({ ...healthy }, ...problems.filter(([key]) => keys.includes(key)).map(([, change]) => change));
+const keysOf = (report: HealthReport) => recommend(report).map(({ key }) => key);
 
-describe("recommendations", () => {
+describe("what needs attention", () => {
   it("stays quiet when nothing crosses a threshold or data is missing", () => {
     expect(recommend(healthy)).toEqual([]);
     expect(recommend(build({}))).toEqual([]);
-    expect(recommend({
-      ...healthy, firstReplyRate: 0.8, firstReplyMinutes: 60, activation: 0.4, retention: 0.3, weeklyChange: -0.14,
-      pulseAverage: 3, concentration: 0.59, coolingShare: 0.19, dailyParticipation: 0.2, stickiness: 0.25, thanksPerActive: 0.3,
-    })).toEqual([]);
   });
 
-  it("triggers each rule by its own metric and shows the three earliest leaks", () => {
-    const keys = problems.map((problem) => {
-      const found = recommend({ ...healthy, ...problem });
-      expect(found).toHaveLength(1);
-      expect(found[0].value).toBe(Object.values(problem)[0]);
-      return found[0].key;
-    });
-    expect(new Set(keys).size).toBe(problems.length);
-    const everything = Object.assign({ ...healthy }, ...problems);
-    expect(recommend(everything).map((r) => r.key)).toEqual(keys.slice(0, 3));
+  it("finds each problem by its own figure, most important first", () => {
+    for (const [key, change, almost] of problems) {
+      expect(keysOf({ ...healthy, ...change })).toEqual([key]);
+      expect(keysOf({ ...healthy, ...almost })).toEqual([]);
+    }
+    const all = problems.map(([key]) => key);
+    expect(keysOf(problem(...all))).toEqual(all);
   });
+
+  it("calls it a drop only when it is large in people and as a share", () => {
+    const drop = (usualActive: number, weeklyActive: number | "few") => keysOf({ ...healthy, usualActive, weeklyActive });
+    expect(drop(14, 10)).toEqual([]); // four people, but 29%
+    expect(drop(14, 9)).toEqual(["weekly_drop"]);
+    expect(drop(9, 6)).toEqual([]); // a third, but three people
+    expect(drop(40, 30)).toEqual([]);
+    expect(drop(40, 28)).toEqual(["weekly_drop"]);
+    // A hidden count is at most four people.
+    expect(drop(8, "few")).toEqual(["weekly_drop"]);
+    expect(drop(7, "few")).toEqual([]);
+    expect(keysOf({ ...healthy, usualActive: "early", weeklyActive: "few" })).toEqual([]);
+  });
+
+  it("needs a lower average when few people voted", () => {
+    expect(keysOf({ ...healthy, ...pulse(2.4, 5) })).toEqual([]);
+    expect(keysOf({ ...healthy, ...pulse(2.4, 30) })).toEqual(["pulse_low"]);
+  });
+
+  it("names what is going well", () => {
+    expect(strengths(healthy).map(({ key }) => key)).toEqual(["weekly_drop"]);
+    expect(strengths({ ...healthy, weeklyActive: 45, firstReplyRate: { atLeast: 0.86 }, firstReplyMinutes: 20 }).map(({ key }) => key))
+      .toEqual(["first_reply_rate", "first_reply_time"]);
+    expect(strengths(build({}))).toEqual([]);
+  });
+});
+
+describe("the step for the week", () => {
+  /** Posts the weekly report on the given Mondays and returns the plans. */
+  const mondays = (...weeks: [week: number, report: HealthReport][]) => {
+    let given: GivenStep[] = [];
+    return weeks.map(([week, report]) => {
+      const plan = planWeek(report, given, addDays(TODAY, week * 7));
+      given = plan.given;
+      return plan;
+    });
+  };
+  const steps = (plans: ReturnType<typeof mondays>) => plans.map(({ step }) => step && `${step.key} ${step.week}`);
+
+  it("shows one step and keeps the rest for later", () => {
+    const [plan] = mondays([0, problem("activation", "retention", "cooling", "helping")]);
+    expect(plan.step).toEqual({ key: "activation", value: 0.3, week: 1 });
+    expect(plan.later).toEqual(["retention", "cooling"]);
+    expect(plan.followUps).toEqual([]);
+    expect(mondays([0, healthy])[0]).toEqual({ step: null, later: [], followUps: [], given: [] });
+  });
+
+  it("stays for four weeks, then gives the next one its turn", () => {
+    const report = problem("activation", "cooling");
+    expect(steps(mondays(...[0, 1, 2, 3, 4, 5, 8].map((week) => [week, report] as [number, HealthReport]))))
+      .toEqual(["activation 1", "activation 2", "activation 3", "activation 4", "cooling 1", "cooling 2", "activation 1"]);
+    // An only problem starts over, with a new value to compare with.
+    const alone = mondays([0, problem("cooling")], [4, { ...healthy, coolingShare: 0.4 }]);
+    expect(steps(alone)).toEqual(["cooling 1", "cooling 1"]);
+    expect(alone[1].given).toEqual([{ key: "cooling", value: 0.4, day: addDays(TODAY, 28) }]);
+  });
+
+  it("keeps the step when an earlier leak appears, but lets a sudden drop interrupt it", () => {
+    const plans = mondays(
+      [0, problem("cooling")], [1, problem("activation", "cooling")], [2, problem("weekly_drop", "cooling")], [3, problem("cooling")],
+    );
+    expect(steps(plans)).toEqual(["cooling 1", "cooling 2", "weekly_drop 1", "cooling 4"]);
+    // The first value is still the one to compare with.
+    expect(plans[3].given.at(-1)).toEqual({ key: "cooling", value: 0.25, day: TODAY });
+  });
+
+  it("moves on when a step no longer applies and compares it once, after four weeks", () => {
+    const fixed = { ...problem("cooling"), activation: 0.55 };
+    const plans = mondays([0, problem("activation", "cooling")], [1, fixed], [2, fixed], [4, fixed], [5, fixed]);
+    expect(steps(plans)).toEqual(["activation 1", "cooling 1", "cooling 2", "cooling 4", "cooling 1"]);
+    expect(plans[1].followUps).toMatchObject([{ key: "activation", reading: "early", settled: true, compareFrom: addDays(TODAY, 28) }]);
+    expect(plans[2].followUps).toMatchObject([{ key: "cooling", reading: "early", settled: false }]);
+    expect(plans[3].followUps).toMatchObject([{ key: "activation", weeks: 4, then: 0.3, now: 0.55, reading: "better" }, { key: "cooling" }]);
+    expect(plans[4].followUps.map(({ key }) => key)).toEqual(["cooling"]);
+  });
+
+  const followUp = (key: RuleKey, then: GivenStep["value"], weeks: number, report: Partial<HealthReport>, question?: string) =>
+    planWeek({ ...healthy, ...report }, [{ key, value: then, day: ago(weeks * 7), question }], TODAY).followUps[0];
+
+  it("reads the change honestly", () => {
+    const active = (then: number, now: number, days = 7) =>
+      planWeek({ ...healthy, usualActive: 14, weeklyActive: now }, [{ key: "weekly_drop", value: then, day: ago(days) }], TODAY).followUps[0].reading;
+    expect(active(8, 12)).toBe("better");
+    expect(active(8, 11)).toBe("same");
+    expect(active(10, 6)).toBe("worse");
+    // In a larger community more people come and go by chance.
+    expect(active(40, 31)).toBe("same");
+    // The two weeks still share days.
+    expect(active(8, 14, 6)).toBe("early");
+    expect(followUp("activation", 0.2, 3, { activation: 0.9 }).reading).toBe("early");
+    expect(followUp("activation", 0.2, 4, { activation: 0.45 }).reading).toBe("better");
+    expect(followUp("activation", 0.2, 4, { activation: 0.4 }).reading).toBe("same");
+    // For these, less is better.
+    expect(followUp("first_reply_time", 200, 4, { firstReplyMinutes: 40 }).reading).toBe("better");
+    expect(followUp("concentration", 0.7, 4, { concentration: 0.85 }).reading).toBe("worse");
+  });
+
+  it("claims no change that a hidden group would make uncertain", () => {
+    expect(followUp("activation", { atMost: 0.2 }, 4, { activation: 0.45 }).reading).toBe("better");
+    expect(followUp("activation", { atMost: 0.2 }, 4, { activation: 0.4 }).reading).toBe("unclear");
+    expect(followUp("activation", 0.3, 4, { activation: { atMost: 0.2 } }).reading).toBe("unclear");
+    expect(followUp("activation", 0.3, 4, { activation: "few" })).toMatchObject({ now: "few", reading: "unclear", settled: false });
+    expect(planWeek({ ...healthy, weeklyActive: "few", usualActive: 6 }, [{ key: "weekly_drop", value: 9, day: ago(7) }], TODAY).followUps[0])
+      .toMatchObject({ now: { atMost: 4 }, reading: "worse" });
+  });
+
+  it("compares poll answers only when the same question returns", () => {
+    expect(mondays([0, problem("pulse_low")])[0].given).toMatchObject([{ key: "pulse_low", question: "safety" }]);
+    expect(followUp("pulse_low", 2.2, 1, pulse(4, 10, "belonging"), "safety")).toMatchObject({ reading: "early", settled: false });
+    expect(followUp("pulse_low", 2.2, 6, pulse(4, 10, "safety"), "safety")).toMatchObject({ reading: "better", settled: true });
+    expect(followUp("pulse_low", 2.2, 6, pulse(4, 10, "energy"), "safety").reading).toBe("other_question");
+    expect(followUp("pulse_low", 2.2, 6, { pulse: null }, "safety").reading).toBe("unclear");
+  });
+
+  it("copes with missed weeks and forgets steps after eight", () => {
+    const missed = (weeks: number) => planWeek(problem("cooling"), [{ key: "cooling", value: 0.6, day: ago(weeks * 7) }], TODAY);
+    expect(missed(3)).toMatchObject({ step: { week: 4 }, followUps: [{ weeks: 3, reading: "early" }] });
+    expect(missed(6)).toMatchObject({ step: { week: 1 }, followUps: [{ weeks: 6, reading: "better" }] });
+    expect(missed(9)).toMatchObject({ step: { week: 1 }, followUps: [] });
+    // A rule that no longer exists must not break the report.
+    expect(planWeek(healthy, [{ key: "gone" as RuleKey, value: 1, day: ago(7) }], TODAY).followUps).toEqual([]);
+  });
+});
+
+describe("the report as text", () => {
+  const view = (report: HealthReport, given: GivenStep[] = [], extra: Partial<HealthView> = {}): HealthView => ({
+    report, plan: planWeek(report, given, TODAY), hasWeeklyReport: true,
+    places: { welcome: "11", community: "22", daily: "33", greeters: "44" }, ...extra,
+  });
+  const render = (lang: "az" | "en", input: HealthView) => healthEmbeds(lang, input).map((embed) => embed.toJSON());
 
   it.each(["az", "en"] as const)("renders every state within Discord's limits (%s)", (lang) => {
-    const pulse = {
-      id: "p", dimension: "safety" as const, channelId: null, messageId: null, previousAverage: null,
-      result: { votes: 9, average: 2.9, distribution: [1, 2, 3, 2, 1] },
-    };
-    const hours = Array.from({ length: 24 }, (_, i) => i);
-    const reports = [
-      healthy, build({}), build({ dataStart: ago(3) }), build({ dataStart: ago(20) }),
-      { ...healthy, hours, bestHour: 21 },
-      ...[0, 3, 6, 8].map((i) => Object.assign({ ...healthy }, ...problems.slice(i, i + 3))),
+    const hours = { hours: Array.from({ length: 24 }, (_, i) => i), bestHour: 21 };
+    const everything = { ...problem(...problems.map(([key]) => key)), ...hours };
+    const states = [
+      healthy, build({}), build({ dataStart: ago(3) }), build({ dataStart: ago(20) }), everything,
+      ...problems.map(([key]) => problem(key)),
     ];
-    for (const report of reports) {
-      for (const lastPulse of [null, pulse, { ...pulse, result: null }]) {
-        const text = JSON.stringify(serialise("send", { embeds: healthEmbeds(lang, { report, pulse: lastPulse }) }));
-        expect(text).not.toMatch(/\{\w+\}|undefined|NaN/);
+    const none = { welcome: "", community: "", daily: "", greeters: "" };
+    for (const report of states) {
+      const memories = [[], ...problems.flatMap(([key]) => [0, 1, 2, 4, 6].map((weeks): GivenStep[] => [{ key, value: 0.1, day: ago(weeks * 7) }]))];
+      for (const given of memories) {
+        for (const extra of [{}, { places: none, hasWeeklyReport: false }]) {
+          const embeds = render(lang, view(report, given, extra));
+          const text = JSON.stringify(embeds);
+          expect(text).not.toMatch(/\{\w+\}|undefined|NaN|\[object/);
+          // Discord counts all embeds of a message together.
+          expect(text.length).toBeLessThan(6000);
+        }
       }
     }
-    const [figures] = healthEmbeds(lang, { report: reports[4], pulse });
-    expect(JSON.stringify(figures.toJSON())).toContain("21:00–00:00");
+    expect(JSON.stringify(render(lang, view(everything)))).toContain("21:00–00:00");
+  });
+
+  it("opens with one step: what, why, how here and when it is done", () => {
+    const [step, figures] = render("en", view(problem("activation", "cooling", "helping")));
+    expect(step.title).toBe("🧭 This week's step");
+    expect(step.description).toBe([
+      "**Write a sample introduction for newcomers**",
+      "",
+      "**Why:** Wrote a first message after joining (30 days): **30%**. People who don't know what to write stay silent.",
+      "**How:** Write one sentence about yourself in <#11> and pin it: “I'm …, currently working on …”.",
+      "**Done when:** The sample is pinned and everyone who joined this week was greeted.",
+      "",
+      "**For later:** Ask which topic is missing; Thank the people who help, yourself",
+    ].join("\n"));
+    expect(figures.title).toBe("🩺 Figures");
+  });
+
+  it("does not repeat the same text the next week", () => {
+    const given: GivenStep[] = [{ key: "activation", value: 0.3, day: ago(7) }];
+    const [step] = render("en", view(problem("activation"), given));
+    expect(step.description).toContain("The same step continues: week 2 of 4.");
+    expect(step.description).toContain("Greet everyone who joined this week by name in <#11>");
+    expect(step.description).not.toMatch(/pin it|stay silent/);
+    expect(step.fields).toEqual([{
+      name: "🔁 Last week's step: Write a sample introduction for newcomers",
+      value: "Wrote a first message after joining (30 days): then **30%**. Too early to compare; that can be done from July 27.",
+    }]);
+  });
+
+  it("shows then and now without claiming a cause", () => {
+    const text = (then: GivenStep["value"], now: HealthReport["activation"]) =>
+      render("en", view({ ...healthy, activation: now }, [{ key: "activation", value: then, day: ago(28) }]))[0].fields?.[0].value;
+    expect(text(0.2, 0.5)).toBe([
+      "Wrote a first message after joining (30 days): then **20%**, now **50%**. Better.",
+      "This figure does not need attention now.",
+      "The cause may be something else: the bot does not know whether the step was taken.",
+    ].join("\n"));
+    expect(text({ atMost: 0.2 }, 0.5)).toContain("then **fewer than 5 people**, now **50%**. Better.");
+    expect(text(0.2, "few")).toBe("Wrote a first message after joining (30 days): then **20%**. Not enough data for an exact comparison.");
+  });
+
+  it("puts everything without data into one line", () => {
+    const [, figures] = render("en", view({ ...healthy, retention: "few", activation: { atMost: 0.31 }, firstReplyRate: { atLeast: 0.8 } }));
+    expect(figures.fields?.map(({ name }) => name)).toEqual(["Activity", "Newcomers", "Participation (last 28 days)", "\u200b"]);
+    expect(figures.fields?.[0].value).toContain("Weekly active members (7 days): **50 (usually 49)**");
+    // Limits in words: 4 of 13 as a percentage would give the group away.
+    expect(figures.fields?.[1].value).toContain("Wrote a first message after joining (30 days): **fewer than 5 people**");
+    expect(JSON.stringify(figures)).not.toMatch(/31%|80%/);
+    expect(figures.fields?.[3].value).toBe(
+      "Not shown yet (little data or a small group): Came back in the second week after a first message · Member groups · Liveliest hours.",
+    );
+  });
+
+  it("says so when nothing needs fixing, and does not say it without data", () => {
+    const [fine] = render("en", view({ ...healthy, firstReplyMinutes: 12 }));
+    expect(fine.title).toBe("✅ Nothing needs fixing this week");
+    expect(fine.description).toContain("• A newcomer's wait for the first reply (median, 30 days): **12 min**");
+    const [unknown] = render("en", view(build({ dataStart: ago(5) })));
+    expect(unknown.title).toBe("🧭 This week's step");
+    expect(unknown.description).toContain("not enough data to judge yet");
+    expect(unknown.description).toContain("<#33>");
   });
 });
 
@@ -215,6 +443,7 @@ describe("/health", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T05:00:00Z`) });
     await db.user.deleteMany();
     await db.pulse.deleteMany();
+    await db.setting.deleteMany();
     await setSetting(SETTING_KEYS.language, "az");
     await setSetting(SETTING_KEYS.adminReportChannelId, "");
   });
@@ -264,11 +493,11 @@ describe("/health", () => {
           responses: { create: [1, 2, 3, 3, 3].map((score, i) => ({ voterKey: `v${i}`, score })) },
         },
       });
-      const pulse = (await computeCommunityHealth())?.pulse;
-      expect(pulse?.dimension).toBe(daysAgo > 14 ? undefined : "safety");
+      await db.setting.deleteMany({ where: { key: "HEALTH_SNAPSHOT" } });
+      expect((await loadCommunityHealth())?.report.pulse?.dimension).toBe(daysAgo > 14 ? undefined : "safety");
     }
     const health = await loadCommunityHealth();
-    expect(health?.report).toMatchObject({ historyDays: 20, weeklyActive: 6, bestHour: 18, firstReplyRate: "few", pulseAverage: 2.4 });
+    expect(health?.report).toMatchObject({ historyDays: 20, weeklyActive: 6, bestHour: 18, firstReplyRate: "few", pulse: { average: 2.4, votes: 5 } });
     const reply = await run(true);
     expect(reply.text()).not.toMatch(/h\d\b|opted|thanked/);
     expect(reply.text()).toContain("20 günlük məlumat var");
@@ -289,5 +518,78 @@ describe("/health", () => {
     await db.user.deleteMany();
     await runHealthReport(client);
     expect(channel.sent).toHaveLength(1);
+  });
+
+  describe("from week to week", () => {
+    const WEEK_MS = 7 * 86_400_000;
+    const nextWeek = () => vi.setSystemTime(Date.now() + WEEK_MS);
+    const remembered = async () => (await db.setting.findUnique({ where: { key: "HEALTH_STEPS" } }))?.value;
+    const setUp = async () => {
+      const channel = fakeChannel();
+      await setSetting(SETTING_KEYS.language, "en");
+      await setSetting(SETTING_KEYS.adminReportChannelId, channel.id);
+      // Everyone comes daily, 30 people for four weeks, then 12.
+      for (const [i, id] of ids(30, "w").entries()) {
+        await seed(id, Array.from({ length: i < 12 ? 35 : 28 }, (_, d) => (i < 12 ? d + 1 : d + 8)), { thanksGiven: 1, dailyAnswers: 1 });
+      }
+      return { channel, client: { channels: { fetch: async () => channel } } as never };
+    };
+
+    it("remembers the posted step across restarts and compares it the next Monday", async () => {
+      const { channel, client } = await setUp();
+      await runHealthReport(client);
+      expect(channel.sent[0].embeds[0].description).toContain("**12 (usually 30)**");
+      expect(JSON.parse((await remembered()) as string)).toEqual([{ key: "weekly_drop", value: 12, day: TODAY }]);
+
+      // A new process has only the database.
+      vi.resetModules();
+      const restarted = await import("../src/cron/healthReport.js");
+      nextWeek();
+      for (const id of ids(20, "w")) {
+        const user = await db.user.findUniqueOrThrow({ where: { discordId: id } });
+        await db.dailyActivity.create({ data: { ...emptyCounts(), userId: user.id, messages: 1, day: addDays(TODAY, 3) } });
+      }
+      await restarted.runHealthReport(client);
+      expect(channel.sent).toHaveLength(2);
+      const [followUp] = channel.sent[1].embeds[0].fields ?? [];
+      expect(followUp.name).toBe("🔁 Last week's step: Hold a one-hour live session");
+      expect(followUp.value).toContain("then **12**, now **20**. Better.");
+    });
+
+    it("lets /health read the memory but never write it", async () => {
+      const { client } = await setUp();
+      const before = await run(true);
+      expect(before.text()).not.toContain("🔁");
+      expect(await remembered()).toBeUndefined();
+      await runHealthReport(client);
+      const memory = await remembered();
+      vi.setSystemTime(Date.now() + 2 * 86_400_000);
+      const reply = await run(true);
+      expect(reply.text()).toContain("🔁 Tracking this week's step");
+      expect(reply.text()).toContain("that can be done from July 13");
+      expect(await remembered()).toBe(memory);
+    });
+
+    it("remembers nothing that was not posted", async () => {
+      const { channel, client } = await setUp();
+      await setSetting(SETTING_KEYS.adminReportChannelId, "off");
+      await runHealthReport(client);
+      expect(await remembered()).toBeUndefined();
+      expect((await run(true)).text()).toContain("needs the weekly report");
+      await setSetting(SETTING_KEYS.adminReportChannelId, channel.id);
+      const send = channel.send;
+      channel.send = async () => { throw new Error("Missing Permissions"); };
+      await expect(runHealthReport(client)).rejects.toThrow();
+      expect(await remembered()).toBeUndefined();
+      channel.send = send;
+      await runHealthReport(client);
+      expect(await remembered()).toBeDefined();
+    });
+
+    it("does not read a snapshot from an older version of the report", async () => {
+      await setUp();
+      await db.setting.create({ data: { key: "HEALTH_SNAPSHOT", value: JSON.stringify({ day: TODAY, health: { report: {}, pulse: null } }) } });
+      expect((await loadCommunityHealth())?.report.weeklyActive).toBe(12);
+    });
   });
 });

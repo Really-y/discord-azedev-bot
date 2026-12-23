@@ -12,6 +12,13 @@ export const MIN_HISTORY_DAYS = 14;
 /** Every window ends yesterday: today is incomplete and would look like a drop. */
 export const PERIOD_DAYS = 28;
 const WEEK = 7;
+/**
+ * Weeks a figure is averaged over. In a community of 10 to 40 people one week
+ * says more about chance than about habits.
+ */
+const HABIT_WEEKS = PERIOD_DAYS / WEEK;
+/** The usual week needs this many earlier weeks behind it. */
+const MIN_USUAL_WEEKS = 3;
 
 /** Joined this long ago or less counts towards newcomer activation. */
 const ACTIVATION_DAYS = 30;
@@ -23,7 +30,7 @@ const RETENTION_COHORT_DAYS = 42;
 /** Share of members in the "most active" group, never fewer than MIN_GROUP_SIZE people. */
 const TOP_SHARE = 0.1;
 /** Below this many active members, five people are too large a share to judge. */
-const MIN_ACTIVE_FOR_CONCENTRATION = 25;
+const MIN_ACTIVE_FOR_CONCENTRATION = 40;
 
 const MIN_MESSAGES_FOR_HOURS = 50;
 const POSTING_WINDOW_HOURS = 3;
@@ -56,8 +63,19 @@ const REGULAR_DAYS = 4;
 const COOLING_DAYS = 2;
 const COOLING_SILENCE_DAYS = 14;
 
-/** A number, or why there is none: too few people, or too little history. */
-export type Figure = number | "few" | "early";
+/**
+ * A number or a limit on it. A limit stands in for a share in which one side is
+ * under MIN_GROUP_SIZE people, because the exact share would give that side away.
+ */
+export type Value = number | { atMost: number } | { atLeast: number };
+/** A value, or why there is none: too few people, or too little history. */
+export type Figure = Value | "few" | "early";
+
+export interface PulseFigure {
+  dimension: string;
+  average: number;
+  votes: number;
+}
 
 export interface HealthMember {
   id: string;
@@ -85,17 +103,17 @@ export interface HealthInput {
   /** Minutes until each newcomer's first reply, null when nobody replied. */
   firstReplies: readonly (number | null)[];
   hours: readonly { hour: number; messages: number }[];
-  /** Average of the last pulse, "few" when it had too few votes or never ran. */
-  pulseAverage: Figure;
+  /** The last pulse, null when it had too few votes or never ran. */
+  pulse: PulseFigure | null;
 }
 
 export interface HealthReport {
   /** Complete days of data. */
   historyDays: number;
   weeklyActive: Figure;
-  /** Relative change against the week before, 0.1 = 10% more. */
-  weeklyChange: Figure;
-  /** Average daily active / weekly active: 1 = everyone comes daily. */
+  /** Average weekly active members over the four weeks before. */
+  usualActive: Figure;
+  /** Average daily active / weekly active over 28 days: 1 = everyone comes daily. */
   stickiness: Figure;
   lifecycle: Record<LifecycleStage, Figure>;
   /** Cooling members among everyone who was active in 28 days and is not new. */
@@ -107,9 +125,11 @@ export interface HealthReport {
   /** Share of messages written by the most active members. */
   concentration: Figure;
   concentrationPeople: number;
+  /** Thanks per weekly active member and week, over 28 days. */
   thanksPerActive: Figure;
+  /** Share of the members active in 28 days who answered a daily question. */
   dailyParticipation: Figure;
-  pulseAverage: Figure;
+  pulse: PulseFigure | null;
   /** Messages by hour, or null when there are too few to show a pattern. */
   hours: number[] | null;
   /** First hour of the busiest three-hour window. */
@@ -120,8 +140,16 @@ function groupSize(count: number): Figure {
   return count < MIN_GROUP_SIZE ? "few" : count;
 }
 
+/**
+ * Below twice the minimum one side is always too small, and saying which one
+ * would already narrow it down.
+ */
 function share(part: number, group: number): Figure {
-  return group < MIN_GROUP_SIZE ? "few" : part / group;
+  const hidden = MIN_GROUP_SIZE - 1;
+  if (group < 2 * MIN_GROUP_SIZE) return "few";
+  if (part <= hidden) return { atMost: hidden / group };
+  if (group - part <= hidden) return { atLeast: 1 - hidden / group };
+  return part / group;
 }
 
 function median(values: readonly number[]): number {
@@ -213,8 +241,10 @@ export function buildHealth(input: HealthInput): HealthReport {
     firstReplyMinutes:
       waits.length < MIN_GROUP_SIZE ? "few" : median(waits as number[]),
     retention:
-      historyDays <= RETENTION.to ? "early" : share(stayed.length, cohort.length),
-    pulseAverage: input.pulseAverage,
+      historyDays <= RETENTION.to
+        ? "early"
+        : share(stayed.length, cohort.length),
+    pulse: input.pulse,
     ...concentrationFigures(activity, today),
     ...(countActive(activity, today) < MIN_GROUP_SIZE
       ? { hours: null, bestHour: null }
@@ -236,39 +266,54 @@ function weeklyFigures(
 ): Pick<
   HealthReport,
   | "weeklyActive"
-  | "weeklyChange"
+  | "usualActive"
   | "stickiness"
   | "thanksPerActive"
   | "dailyParticipation"
 > {
-  const start = addDays(today, -WEEK);
-  const previousStart = addDays(start, -WEEK);
-  const week = activity.filter((row) => row.day >= start);
   const people = (rows: readonly ActiveDay[]) =>
     new Set(rows.map((row) => row.userId)).size;
-  const active = people(week);
-  const before = people(
-    activity.filter((row) => row.day >= previousStart && row.day < start),
-  );
+  /** Rows of the week that ended `ago` weeks before yesterday. */
+  const week = (ago: number) => {
+    const start = addDays(today, -WEEK * (ago + 1));
+    const end = addDays(today, -WEEK * ago);
+    return activity.filter(({ day }) => day >= start && day < end);
+  };
+  const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
-  let weeklyChange: Figure;
-  if (historyDays < MIN_HISTORY_DAYS) weeklyChange = "early";
-  else if (Math.min(active, before) < MIN_GROUP_SIZE) weeklyChange = "few";
-  else weeklyChange = (active - before) / before;
+  // A week without a single row means that the bot was offline.
+  const before = Array.from({ length: HABIT_WEEKS }, (_, i) => i + 1)
+    .filter((ago) => historyDays >= WEEK * (ago + 1))
+    .map((ago) => people(week(ago)))
+    .filter((count) => count > 0);
+  const usual = sum(before) / before.length;
+
+  const weeks = Array.from({ length: HABIT_WEEKS }, (_, i) => week(i));
+  const recent = weeks.flat();
+  const perWeek = sum(weeks.map(people));
+  const habit = (figure: () => Figure): Figure => {
+    if (historyDays < MIN_HISTORY_DAYS) return "early";
+    return people(recent) < MIN_GROUP_SIZE ? "few" : figure();
+  };
 
   return {
-    weeklyActive: groupSize(active),
-    weeklyChange,
+    weeklyActive: groupSize(people(week(0))),
+    usualActive:
+      before.length < MIN_USUAL_WEEKS
+        ? "early"
+        : usual < MIN_GROUP_SIZE
+          ? "few"
+          : usual,
     // One row is one member on one day, so rows / 7 is the daily average.
-    stickiness:
-      historyDays < WEEK ? "early" : share(week.length / WEEK, active),
-    thanksPerActive: share(
-      week.reduce((total, row) => total + row.thanksGiven, 0),
-      active,
+    stickiness: habit(() => recent.length / WEEK / perWeek),
+    thanksPerActive: habit(
+      () => sum(recent.map((row) => row.thanksGiven)) / perWeek,
     ),
-    dailyParticipation: share(
-      people(week.filter((row) => row.dailyAnswers > 0)),
-      active,
+    dailyParticipation: habit(() =>
+      share(
+        people(recent.filter((row) => row.dailyAnswers > 0)),
+        people(recent),
+      ),
     ),
   };
 }
@@ -281,7 +326,11 @@ function lifecycleFigures(
 ): Pick<HealthReport, "lifecycle" | "coolingShare"> {
   const counts = new Map<LifecycleStage, number>();
   for (const member of members) {
-    const stage = lifecycleStage(member, activeDays.get(member.id) ?? [], today);
+    const stage = lifecycleStage(
+      member,
+      activeDays.get(member.id) ?? [],
+      today,
+    );
     if (stage) counts.set(stage, (counts.get(stage) ?? 0) + 1);
   }
   const early = historyDays < MIN_HISTORY_DAYS;
@@ -316,7 +365,10 @@ function concentrationFigures(
     if (day < start || messages === 0) continue;
     perMember.set(userId, (perMember.get(userId) ?? 0) + messages);
   }
-  const people = Math.max(MIN_GROUP_SIZE, Math.ceil(perMember.size * TOP_SHARE));
+  const people = Math.max(
+    MIN_GROUP_SIZE,
+    Math.ceil(perMember.size * TOP_SHARE),
+  );
   if (perMember.size < MIN_ACTIVE_FOR_CONCENTRATION) {
     return { concentration: "few", concentrationPeople: people };
   }
@@ -358,12 +410,12 @@ export function heatStrip(hours: readonly number[]): string {
     .join("");
 }
 
-export type RecommendationKey =
+export type RuleKey =
+  | "weekly_drop"
   | "first_reply_rate"
   | "first_reply_time"
   | "activation"
   | "retention"
-  | "weekly_drop"
   | "pulse_low"
   | "concentration"
   | "cooling"
@@ -371,44 +423,345 @@ export type RecommendationKey =
   | "stickiness"
   | "helping";
 
-export interface Recommendation {
-  key: RecommendationKey;
-  /** The figure that crossed its threshold. */
-  value: number;
+interface Rule {
+  key: RuleKey;
+  figure: (report: HealthReport) => Figure;
+  better: "higher" | "lower";
+  /** At this value or worse the figure needs attention. */
+  attention: (report: HealthReport) => number;
+  /** At this value or better it is going well. */
+  good: (report: HealthReport) => number;
+  /** Smaller differences from the old value are often chance alone. */
+  noise: (then: number) => number;
+  /** Days until a new value shares almost nothing with the old one. */
+  wait: number;
 }
 
-interface Rule {
-  key: RecommendationKey;
-  value: (report: HealthReport) => Figure;
-  triggers: (value: number) => boolean;
+/** A drop counts when it is large both in people and as a share. */
+const DROP_PEOPLE = 4;
+const DROP_SHARE = 0.3;
+const PULSE_MIDDLE = 3;
+/**
+ * The votes together must be this far below the middle, so a few low votes in
+ * a small poll are not taken for the mood of the community.
+ */
+const PULSE_SHORTFALL = 5;
+
+const FOUR_WEEKS = 28;
+/** The poll has six questions, one a week: the same one returns after this. */
+const PULSE_CYCLE_DAYS = 42;
+
+const usualActive = ({ usualActive: usual }: HealthReport) =>
+  typeof usual === "number" ? usual : NaN;
+
+/**
+ * In order of importance. A sudden drop comes first because it cannot wait. The
+ * rest follows a member's path: someone lost at their first message is never
+ * helped by a better weekly event, so earlier leaks come first.
+ */
+const RULES: readonly Rule[] = [
+  {
+    key: "weekly_drop",
+    figure: (r) =>
+      r.weeklyActive === "few"
+        ? { atMost: MIN_GROUP_SIZE - 1 }
+        : r.weeklyActive,
+    better: "higher",
+    attention: (r) =>
+      Math.min(usualActive(r) - DROP_PEOPLE, usualActive(r) * (1 - DROP_SHARE)),
+    good: usualActive,
+    noise: (then) => Math.max(DROP_PEOPLE, then / 4),
+    wait: WEEK,
+  },
+  {
+    key: "first_reply_rate",
+    figure: (r) => r.firstReplyRate,
+    better: "higher",
+    attention: () => 0.75,
+    good: () => 0.85,
+    noise: () => 0.25,
+    wait: FOUR_WEEKS,
+  },
+  {
+    key: "first_reply_time",
+    figure: (r) => r.firstReplyMinutes,
+    better: "lower",
+    attention: () => 120,
+    good: () => 30,
+    noise: () => 45,
+    wait: FOUR_WEEKS,
+  },
+  {
+    key: "activation",
+    figure: (r) => r.activation,
+    better: "higher",
+    attention: () => 0.3,
+    good: () => 0.6,
+    noise: () => 0.25,
+    wait: FOUR_WEEKS,
+  },
+  {
+    key: "retention",
+    figure: (r) => r.retention,
+    better: "higher",
+    attention: () => 0.25,
+    good: () => 0.5,
+    noise: () => 0.25,
+    wait: FOUR_WEEKS,
+  },
+  {
+    key: "pulse_low",
+    figure: (r) => r.pulse?.average ?? "few",
+    better: "higher",
+    attention: (r) => PULSE_MIDDLE - PULSE_SHORTFALL / (r.pulse?.votes ?? 1),
+    good: () => 4,
+    noise: () => 0.5,
+    wait: PULSE_CYCLE_DAYS,
+  },
+  {
+    key: "concentration",
+    figure: (r) => r.concentration,
+    better: "lower",
+    attention: () => 0.7,
+    good: () => 0.45,
+    noise: () => 0.1,
+    wait: FOUR_WEEKS,
+  },
+  {
+    key: "cooling",
+    figure: (r) => r.coolingShare,
+    better: "lower",
+    attention: () => 0.25,
+    good: () => 0.1,
+    noise: () => 0.1,
+    wait: FOUR_WEEKS,
+  },
+  {
+    key: "daily_question",
+    figure: (r) => r.dailyParticipation,
+    better: "higher",
+    attention: () => 0.17,
+    good: () => 0.4,
+    noise: () => 0.15,
+    wait: FOUR_WEEKS,
+  },
+  {
+    key: "stickiness",
+    figure: (r) => r.stickiness,
+    better: "higher",
+    attention: () => 0.22,
+    good: () => 0.35,
+    noise: () => 0.05,
+    wait: FOUR_WEEKS,
+  },
+  {
+    key: "helping",
+    figure: (r) => r.thanksPerActive,
+    better: "higher",
+    attention: () => 0.15,
+    good: () => 0.5,
+    noise: () => 0.2,
+    wait: FOUR_WEEKS,
+  },
+];
+
+const ruleFor = (key: RuleKey) => RULES.find((rule) => rule.key === key);
+
+/** The lowest and highest number that a value can stand for. */
+function range(value: Value): { low: number; high: number } {
+  if (typeof value === "number") return { low: value, high: value };
+  return "atMost" in value
+    ? { low: 0, high: value.atMost }
+    : { low: value.atLeast, high: 1 };
+}
+
+export interface RuleFigure {
+  key: RuleKey;
+  value: Value;
+}
+
+function select(
+  report: HealthReport,
+  matches: (rule: Rule, low: number, high: number) => boolean,
+): RuleFigure[] {
+  return RULES.flatMap((rule) => {
+    const value = rule.figure(report);
+    if (typeof value === "string") return [];
+    const { low, high } = range(value);
+    return matches(rule, low, high) ? [{ key: rule.key, value }] : [];
+  });
+}
+
+/** Everything that needs attention, most important first. */
+export function recommend(report: HealthReport): RuleFigure[] {
+  return select(report, ({ better, attention }, low, high) =>
+    better === "higher" ? high <= attention(report) : low >= attention(report),
+  );
+}
+
+/** Whether any figure can be held against its threshold yet. */
+export function canJudge(report: HealthReport): boolean {
+  return (
+    select(report, ({ attention }) => !Number.isNaN(attention(report))).length >
+    0
+  );
+}
+
+/** What is going well. */
+export function strengths(report: HealthReport): RuleFigure[] {
+  return select(report, ({ better, good }, low, high) =>
+    better === "higher" ? low >= good(report) : high <= good(report),
+  );
+}
+
+/** A step the weekly report gave, with the figure as it was then. */
+export interface GivenStep extends RuleFigure {
+  /** The Monday on which it was first given. */
+  day: string;
+  /** For the poll: which question the value belongs to. */
+  question?: string;
 }
 
 /**
- * Checked in this order, and the first three that apply are shown. It follows
- * a member's path: someone lost at their first message is never helped by a
- * better weekly event, so earlier leaks come first.
+ * A step keeps its turn this long, because most figures need four weeks to
+ * show anything.
  */
-const RULES: readonly Rule[] = [
-  { key: "first_reply_rate", value: (r) => r.firstReplyRate, triggers: (v) => v < 0.8 },
-  { key: "first_reply_time", value: (r) => r.firstReplyMinutes, triggers: (v) => v > 60 },
-  { key: "activation", value: (r) => r.activation, triggers: (v) => v < 0.4 },
-  { key: "retention", value: (r) => r.retention, triggers: (v) => v < 0.3 },
-  { key: "weekly_drop", value: (r) => r.weeklyChange, triggers: (v) => v <= -0.15 },
-  { key: "pulse_low", value: (r) => r.pulseAverage, triggers: (v) => v < 3 },
-  { key: "concentration", value: (r) => r.concentration, triggers: (v) => v >= 0.6 },
-  { key: "cooling", value: (r) => r.coolingShare, triggers: (v) => v >= 0.2 },
-  { key: "daily_question", value: (r) => r.dailyParticipation, triggers: (v) => v < 0.2 },
-  { key: "stickiness", value: (r) => r.stickiness, triggers: (v) => v < 0.25 },
-  { key: "helping", value: (r) => r.thanksPerActive, triggers: (v) => v < 0.3 },
-];
+const TURN_DAYS = FOUR_WEEKS;
+/** After a longer silence, "then and now" would say nothing about the step. */
+const FORGET_DAYS = 56;
+const LATER_STEPS = 2;
 
-const MAX_RECOMMENDATIONS = 3;
+export type Reading =
+  "early" | "better" | "worse" | "same" | "unclear" | "other_question";
 
-export function recommend(report: HealthReport): Recommendation[] {
-  return RULES.flatMap(({ key, value, triggers }) => {
-    const figure = value(report);
-    return typeof figure === "number" && triggers(figure)
-      ? [{ key, value: figure }]
-      : [];
-  }).slice(0, MAX_RECOMMENDATIONS);
+export interface FollowUp {
+  key: RuleKey;
+  /** Whole weeks since the step was first given. */
+  weeks: number;
+  then: Value;
+  now: Figure;
+  reading: Reading;
+  /** From this day on the two values may be compared. */
+  compareFrom: string;
+  /** The figure needed attention then and does not now. */
+  settled: boolean;
+}
+
+export interface Plan {
+  /** The one step for this week; `week` counts from 1 while it stays. */
+  step: (RuleFigure & { week: number }) | null;
+  /** Other things that need attention, for later. */
+  later: RuleKey[];
+  followUps: FollowUp[];
+  /** What to remember once this plan has been posted as the weekly report. */
+  given: GivenStep[];
+}
+
+/**
+ * Which step comes first this week:
+ *   1. A sudden drop interrupts everything.
+ *   2. The step already given stays while it applies, for up to four weeks.
+ *   3. Then the next one gets its turn, so that a figure that does not move
+ *      cannot hold the report forever. If it is the only one, it starts over.
+ *   4. When the step no longer applies, the most important one follows.
+ */
+function chooseStep(
+  needed: readonly RuleFigure[],
+  given: readonly GivenStep[],
+  today: string,
+): RuleFigure | undefined {
+  const last = given.at(-1);
+  const index = needed.findIndex(({ key }) => key === last?.key);
+  if (!last || index < 0 || needed[0].key === "weekly_drop") return needed[0];
+  return daysBetween(last.day, today) < TURN_DAYS
+    ? needed[index]
+    : needed[(index + 1) % needed.length];
+}
+
+/**
+ * Says what changed, never why. Limits are compared by their nearest ends, so
+ * "better" holds whatever the hidden number is.
+ */
+function read(rule: Rule, then: Value, now: Figure): Reading {
+  if (typeof now === "string") return "unclear";
+  const before = range(then);
+  const after = range(now);
+  // A little less, so that 35% against 20% is not lost to floating point.
+  const least = rule.noise(before.high) - 1e-9;
+  const up = after.low - before.high >= least;
+  const down = before.low - after.high >= least;
+  if (up || down) return up === (rule.better === "higher") ? "better" : "worse";
+  return typeof then === "number" && typeof now === "number"
+    ? "same"
+    : "unclear";
+}
+
+/** The step for this week and what became of the earlier ones. */
+export function planWeek(
+  report: HealthReport,
+  remembered: readonly GivenStep[],
+  today: string,
+): Plan {
+  const given = remembered.filter(
+    ({ key, day }) => ruleFor(key) && daysBetween(day, today) <= FORGET_DAYS,
+  );
+  const age = ({ day }: GivenStep) => daysBetween(day, today);
+  const isWaiting = (step: GivenStep) =>
+    age(step) < (ruleFor(step.key) as Rule).wait;
+
+  const needed = recommend(report);
+  const chosen = chooseStep(needed, given, today);
+  // The first value stays the one to compare with, also after an interruption.
+  const kept = given.find(
+    (step) => step.key === chosen?.key && age(step) < TURN_DAYS,
+  );
+  const current: GivenStep | undefined =
+    kept ??
+    (chosen && {
+      ...chosen,
+      day: today,
+      ...(chosen.key === "pulse_low" && { question: report.pulse?.dimension }),
+    });
+
+  return {
+    step:
+      chosen && current
+        ? { ...chosen, week: Math.floor(age(current) / WEEK) + 1 }
+        : null,
+    later: needed
+      .filter(({ key }) => key !== chosen?.key)
+      .slice(0, LATER_STEPS)
+      .map(({ key }) => key),
+    // An older step is mentioned once more, when its figure can be compared.
+    followUps: given
+      .filter((step) => step === given.at(-1) || !isWaiting(step))
+      .map((step) => {
+        const rule = ruleFor(step.key) as Rule;
+        const now = rule.figure(report);
+        const otherQuestion =
+          step.question !== undefined &&
+          report.pulse !== null &&
+          step.question !== report.pulse.dimension;
+        return {
+          key: step.key,
+          weeks: Math.floor(age(step) / WEEK),
+          then: step.value,
+          now,
+          reading: isWaiting(step)
+            ? "early"
+            : otherQuestion
+              ? "other_question"
+              : read(rule, step.value, now),
+          compareFrom: addDays(step.day, rule.wait),
+          settled:
+            typeof now !== "string" &&
+            !otherQuestion &&
+            !needed.some(({ key }) => key === step.key),
+        };
+      }),
+    given: [
+      ...given.filter((step) => step !== kept && isWaiting(step)),
+      ...(current ? [current] : []),
+    ],
+  };
 }

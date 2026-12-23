@@ -1,8 +1,7 @@
 import { db } from "./database.js";
 import { lastClosedPulse } from "./pulse.js";
-import type { ClosedPulse } from "./pulse.js";
 import { HISTORY_DAYS, PERIOD_DAYS, buildHealth } from "../domain/health.js";
-import type { HealthReport } from "../domain/health.js";
+import type { GivenStep, HealthReport } from "../domain/health.js";
 import { ACTIVITY_METRICS, isOwnAction } from "../domain/metrics.js";
 import { addDays, dayKey, dayKeyToDate } from "../utils/time.js";
 
@@ -11,9 +10,13 @@ const PULSE_FRESH_DAYS = 14;
 /** A first message this fresh may still get its reply, so it is not judged yet. */
 const REPLY_GRACE_MS = 24 * 60 * 60 * 1000;
 
+/** Raised when the report changes shape, so an older snapshot is not read. */
+const SNAPSHOT_VERSION = 2;
+
 interface Snapshot {
+  version: number;
   day: string;
-  health: CommunityHealth;
+  report: HealthReport;
 }
 
 /** Rows where the member did something, not only received thanks. */
@@ -25,36 +28,62 @@ const OWN_ACTION = {
 
 export interface CommunityHealth {
   report: HealthReport;
-  pulse: ClosedPulse | null;
+  /** Steps from earlier weekly reports, the latest last. */
+  given: GivenStep[];
 }
 
 const SNAPSHOT_KEY = "HEALTH_SNAPSHOT";
+const STEPS_KEY = "HEALTH_STEPS";
+
+async function readJson<T>(key: string): Promise<T | null> {
+  const row = await db.setting.findUnique({ where: { key } });
+  return row ? (JSON.parse(row.value) as T) : null;
+}
+
+async function writeJson(key: string, content: unknown): Promise<void> {
+  const value = JSON.stringify(content);
+  await db.setting.upsert({
+    where: { key },
+    update: { value },
+    create: { key, value },
+  });
+}
+
+export async function loadCommunityHealth(): Promise<CommunityHealth | null> {
+  const report = await reportOfTheDay();
+  if (!report) return null;
+  return { report, given: (await readJson<GivenStep[]>(STEPS_KEY)) ?? [] };
+}
+
+/**
+ * Only the weekly report calls this, after it was posted: "last week's step"
+ * is what every admin saw, not what someone found with /health in between.
+ * The figures are stored as published: a small group is only a limit here too.
+ */
+export async function rememberSteps(given: GivenStep[]): Promise<void> {
+  await writeJson(STEPS_KEY, given);
+}
 
 /**
  * The report for today, worked out once a day. Every figure ends yesterday, so
  * a second calculation could only differ by who has left since, and comparing
  * the two would tell an admin which group that person was in.
  */
-export async function loadCommunityHealth(): Promise<CommunityHealth | null> {
+async function reportOfTheDay(): Promise<HealthReport | null> {
   const day = dayKey();
-  const saved = await db.setting.findUnique({ where: { key: SNAPSHOT_KEY } });
-  if (saved) {
-    const snapshot = JSON.parse(saved.value) as Snapshot;
-    if (snapshot.day === day) return snapshot.health;
+  const saved = await readJson<Snapshot>(SNAPSHOT_KEY);
+  if (saved?.version === SNAPSHOT_VERSION && saved.day === day) {
+    return saved.report;
   }
-  const health = await computeCommunityHealth();
-  if (!health) return null;
-  const value = JSON.stringify({ day, health } satisfies Snapshot);
-  await db.setting.upsert({
-    where: { key: SNAPSHOT_KEY },
-    update: { value },
-    create: { key: SNAPSHOT_KEY, value },
-  });
-  return health;
+  const report = await computeHealthReport();
+  if (!report) return null;
+  const snapshot: Snapshot = { version: SNAPSHOT_VERSION, day, report };
+  await writeJson(SNAPSHOT_KEY, snapshot);
+  return report;
 }
 
 /** Null until there is at least one complete day of activity. */
-export async function computeCommunityHealth(): Promise<CommunityHealth | null> {
+async function computeHealthReport(): Promise<HealthReport | null> {
   const today = dayKey();
   const first = await db.dailyActivity.aggregate({ _min: { day: true } });
   const dataStart = first._min.day;
@@ -72,7 +101,10 @@ export async function computeCommunityHealth(): Promise<CommunityHealth | null> 
       },
     }),
     db.dailyActivity.findMany({
-      where: { day: { gte: addDays(today, -HISTORY_DAYS), lt: today }, ...OWN_ACTION },
+      where: {
+        day: { gte: addDays(today, -HISTORY_DAYS), lt: today },
+        ...OWN_ACTION,
+      },
       select: {
         userId: true,
         day: true,
@@ -99,7 +131,7 @@ export async function computeCommunityHealth(): Promise<CommunityHealth | null> 
     lastClosedPulse(dayKeyToDate(addDays(today, -PULSE_FRESH_DAYS))),
   ]);
 
-  const report = buildHealth({
+  return buildHealth({
     today,
     dataStart,
     members: members.map((member) => ({
@@ -119,7 +151,12 @@ export async function computeCommunityHealth(): Promise<CommunityHealth | null> 
       hour,
       messages: _sum.messages ?? 0,
     })),
-    pulseAverage: pulse?.result?.average ?? "few",
+    pulse: pulse?.result
+      ? {
+          dimension: pulse.dimension,
+          average: pulse.result.average,
+          votes: pulse.result.votes,
+        }
+      : null,
   });
-  return { report, pulse };
 }
