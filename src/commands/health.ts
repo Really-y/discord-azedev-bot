@@ -5,42 +5,62 @@ import {
   LIFECYCLE_STAGES,
   MIN_HISTORY_DAYS,
   PERIOD_DAYS,
+  canJudge,
   heatStrip,
-  recommend,
+  planWeek,
+  strengths,
 } from "../domain/health.js";
 import type {
   Figure,
+  FollowUp,
   HealthReport,
-  Recommendation,
+  Plan,
+  RuleFigure,
+  RuleKey,
+  Value,
 } from "../domain/health.js";
+import { isPulseDimension } from "../domain/pulse.js";
 import { tHealth } from "../i18n/health.js";
 import { tPulse } from "../i18n/pulse.js";
 import type { Lang } from "../i18n/translate.js";
 import { loadCommunityHealth } from "../services/health.js";
-import type { CommunityHealth } from "../services/health.js";
 import { isBotAdmin } from "../services/permissions.js";
-import { getLang } from "../services/settings.js";
+import {
+  getChannelIds,
+  getGreeterRoleId,
+  getLang,
+} from "../services/settings.js";
 import type { SlashCommand } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
+import { dayKey, dayKeyToDate } from "../utils/time.js";
+
+export interface HealthView {
+  report: HealthReport;
+  plan: Plan;
+  /** Channel and role IDs that the steps point to, "" when not set. */
+  places: Record<"welcome" | "community" | "daily" | "greeters", string>;
+  /** Without the weekly report no step is remembered. */
+  hasWeeklyReport: boolean;
+}
 
 type Format = (value: number, lang: Lang) => string;
 
 const percent: Format = (value) => `${Math.round(value * 100)}%`;
-const signedPercent: Format = (value) =>
-  `${value > 0 ? "+" : ""}${Math.round(value * 100)}%`;
+const count: Format = (value) => String(Math.round(value));
 const minutes: Format = (value, lang) =>
   value < 90
     ? tHealth(lang, "minutes", { value: Math.round(value) })
     : tHealth(lang, "hours", { value: formatAverage(lang, value / 60) });
 const average: Format = (value, lang) => formatAverage(lang, value);
 
-const RECOMMENDATION_FORMAT: Record<Recommendation["key"], Format> = {
+const FORMATS: Record<RuleKey, Format> = {
+  weekly_drop: count,
   first_reply_rate: percent,
   first_reply_time: minutes,
   activation: percent,
   retention: percent,
-  weekly_drop: signedPercent,
-  pulse_low: average,
+  pulse_low: (value, lang) =>
+    tHealth(lang, "pulse_value", { average: formatAverage(lang, value) }),
   concentration: percent,
   cooling: percent,
   daily_question: percent,
@@ -48,22 +68,41 @@ const RECOMMENDATION_FORMAT: Record<Recommendation["key"], Format> = {
   helping: average,
 };
 
-function show(lang: Lang, figure: Figure, format: Format): string {
-  return typeof figure === "number"
-    ? format(figure, lang)
-    : tHealth(lang, figure);
+/** Limits are shown in words: as a percentage they would give the group size away. */
+function show(lang: Lang, value: Value, format: Format): string {
+  if (typeof value === "number") return format(value, lang);
+  return tHealth(lang, "atMost" in value ? "under_five" : "all_but_few");
 }
 
-function showCount(lang: Lang, figure: Figure): string {
-  return figure === "few"
-    ? tHealth(lang, "few_count")
-    : show(lang, figure, String);
+/** The current value of a rule's figure, with what it takes to read it. */
+function showNow(
+  lang: Lang,
+  report: HealthReport,
+  { key, value: shown }: RuleFigure,
+): string {
+  const value = show(lang, shown, FORMATS[key]);
+  if (key === "weekly_drop" && typeof report.usualActive === "number") {
+    const usual = Math.round(report.usualActive);
+    return tHealth(lang, "with_usual", { value, usual });
+  }
+  const question = report.pulse?.dimension;
+  if (key === "pulse_low" && isPulseDimension(question)) {
+    return tHealth(lang, "pulse_question", {
+      value,
+      question: tPulse(lang, `name_${question}`),
+    });
+  }
+  return value;
 }
+
+function label(lang: Lang, key: RuleKey, report: HealthReport): string {
+  return tHealth(lang, `label_${key}`, { people: report.concentrationPeople });
+}
+
+const clock = (hour: number) => `${String(hour % 24).padStart(2, "0")}:00`;
 
 function hoursText(lang: Lang, { hours, bestHour }: HealthReport): string {
-  if (!hours || bestHour === null) return tHealth(lang, "hours_few");
-  const clock = (hour: number) =>
-    `${String(hour % 24).padStart(2, "0")}:00`;
+  if (!hours || bestHour === null) return "";
   return [
     "```",
     "00    06    12    18",
@@ -76,123 +115,277 @@ function hoursText(lang: Lang, { hours, bestHour }: HealthReport): string {
   ].join("\n");
 }
 
-function pulseText(lang: Lang, pulse: CommunityHealth["pulse"]): string {
-  if (!pulse) return tHealth(lang, "pulse_none");
-  const dimension = tPulse(lang, `name_${pulse.dimension}`);
-  if (!pulse.result) return tHealth(lang, "pulse_few", { dimension });
-  return tHealth(lang, "pulse_value", {
-    dimension,
-    average: formatAverage(lang, pulse.result.average),
-    votes: pulse.result.votes,
-  });
-}
-
-function figureFields(
-  lang: Lang,
-  { report, pulse }: CommunityHealth,
-): APIEmbedField[] {
-  const line = (
-    key: Parameters<typeof tHealth>[1],
-    figure: Figure,
-    format: Format,
-  ) => tHealth(lang, key, { value: show(lang, figure, format) });
-  const count = (key: Parameters<typeof tHealth>[1], figure: Figure) =>
-    tHealth(lang, key, { value: showCount(lang, figure) });
-
-  return [
-    {
-      name: tHealth(lang, "activity_title"),
-      value: [
-        count("weekly_active", report.weeklyActive),
-        line("weekly_change", report.weeklyChange, signedPercent),
-        line("stickiness", report.stickiness, percent),
-      ].join("\n"),
-    },
-    {
-      name: tHealth(lang, "lifecycle_title"),
-      value: LIFECYCLE_STAGES.map((stage) =>
-        count(`stage_${stage}`, report.lifecycle[stage]),
-      ).join("\n"),
-    },
-    {
-      name: tHealth(lang, "newcomers_title"),
-      value: [
-        line("activation", report.activation, percent),
-        line("first_reply_rate", report.firstReplyRate, percent),
-        line("first_reply_time", report.firstReplyMinutes, minutes),
-        line("retention", report.retention, percent),
-      ].join("\n"),
-    },
-    {
-      name: tHealth(lang, "participation_title"),
-      value: [
-        typeof report.concentration === "number"
-          ? tHealth(lang, "concentration", {
-              people: report.concentrationPeople,
-              value: percent(report.concentration, lang),
-            })
-          : tHealth(lang, "concentration_few"),
-        line("daily_participation", report.dailyParticipation, percent),
-        line("helping", report.thanksPerActive, average),
-      ].join("\n"),
-    },
-    { name: tHealth(lang, "hours_title"), value: hoursText(lang, report) },
-    { name: tHealth(lang, "pulse_title"), value: pulseText(lang, pulse) },
+/**
+ * Fields for the groups that have figures. Those without go into one line: by
+ * name, or as a whole group when it has none at all.
+ */
+function figureFields(lang: Lang, report: HealthReport): APIEmbedField[] {
+  type Line = [name: string, value: string | null];
+  const line = (key: RuleKey, figure: Figure): Line => [
+    label(lang, key, report),
+    typeof figure === "string"
+      ? null
+      : showNow(lang, report, { key, value: figure }),
   ];
+  const groups: [title: string, lines: Line[]][] = [
+    [
+      tHealth(lang, "activity_title"),
+      [
+        line("weekly_drop", report.weeklyActive),
+        line("stickiness", report.stickiness),
+      ],
+    ],
+    [
+      tHealth(lang, "newcomers_title"),
+      [
+        line("activation", report.activation),
+        line("first_reply_rate", report.firstReplyRate),
+        line("first_reply_time", report.firstReplyMinutes),
+        line("retention", report.retention),
+      ],
+    ],
+    [
+      tHealth(lang, "participation_title"),
+      [
+        line("daily_question", report.dailyParticipation),
+        line("helping", report.thanksPerActive),
+        line("concentration", report.concentration),
+        line("pulse_low", report.pulse?.average ?? "few"),
+      ],
+    ],
+    [
+      tHealth(lang, "lifecycle_title"),
+      LIFECYCLE_STAGES.map((stage): Line => {
+        const figure = report.lifecycle[stage];
+        return [
+          tHealth(lang, `stage_${stage}`),
+          typeof figure === "number" ? String(figure) : null,
+        ];
+      }),
+    ],
+  ];
+
+  const missing: string[] = [];
+  const fields: APIEmbedField[] = [];
+  // Without the explanations in brackets, which only matter next to a value.
+  const short = (name: string) => name.replace(/ \(.*\)/, "");
+  for (const [title, lines] of groups) {
+    const known = lines.filter(([, value]) => value !== null);
+    if (known.length === 0) {
+      missing.push(short(title));
+      continue;
+    }
+    fields.push({
+      name: title,
+      value: known
+        .map(([name, value]) =>
+          tHealth(lang, "figure", { label: name, value: value as string }),
+        )
+        .join("\n"),
+    });
+    missing.push(
+      ...lines.flatMap(([name, value]) => (value === null ? short(name) : [])),
+    );
+  }
+  const hours = hoursText(lang, report);
+  if (hours) fields.push({ name: tHealth(lang, "hours_title"), value: hours });
+  else missing.push(short(tHealth(lang, "hours_title")));
+  if (missing.length > 0) {
+    fields.push({
+      name: "\u200b",
+      value: tHealth(lang, "no_data", { list: missing.join(" · ") }),
+    });
+  }
+  return fields;
 }
 
-function recommendationEmbed(lang: Lang, report: HealthReport): EmbedBuilder {
-  const recommendations = recommend(report);
-  const embed = brandEmbed(tHealth(lang, "recs_title"));
-  if (recommendations.length === 0) {
-    return embed.setDescription(tHealth(lang, "recs_none"));
+/** Names for the places a step mentions: real channels where they are set. */
+function placeNames(lang: Lang, { places, report }: HealthView) {
+  const channel = (key: "welcome" | "community" | "daily") =>
+    places[key] ? `<#${places[key]}>` : tHealth(lang, `place_${key}`);
+  const { bestHour } = report;
+  return {
+    welcome: channel("welcome"),
+    community: channel("community"),
+    daily: channel("daily"),
+    greeters: places.greeters
+      ? `<@&${places.greeters}>`
+      : tHealth(lang, "place_greeters"),
+    time:
+      bestHour === null
+        ? tHealth(lang, "place_time")
+        : `${clock(bestHour)}–${clock(bestHour + 3)}`,
+  };
+}
+
+/** What to do, how, and how to tell that it is done. */
+function stepLines(
+  lang: Lang,
+  view: HealthView,
+  key: RuleKey,
+  week: number,
+): { title: string; how: string[] } {
+  const places = placeNames(lang, view);
+  // Two ways take turns, so the same text never appears two weeks in a row.
+  const way = week % 2 === 1 ? "how" : "alt";
+  return {
+    title: `**${tHealth(lang, `step_${key}`)}**`,
+    how: [
+      tHealth(lang, "how", { text: tHealth(lang, `${way}_${key}`, places) }),
+      tHealth(lang, "done", { text: tHealth(lang, `done_${key}`, places) }),
+    ],
+  };
+}
+
+function stepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
+  const { report, plan } = view;
+  const { step, later } = plan;
+  if (!step) return noStepEmbed(lang, view);
+  const { title, how } = stepLines(lang, view, step.key, step.week);
+  const isNew = step.week === 1;
+  const lines = [
+    title,
+    ...(isNew ? [] : [tHealth(lang, "step_continues", { week: step.week })]),
+    "",
+    tHealth(lang, "why", {
+      label: label(lang, step.key, report),
+      value: showNow(lang, report, step),
+      reason: isNew ? tHealth(lang, `reason_${step.key}`) : "",
+    }).trimEnd(),
+    ...how,
+  ];
+  if (later.length > 0) {
+    const steps = later.map((key) => tHealth(lang, `step_${key}`)).join("; ");
+    lines.push("", tHealth(lang, "later", { steps }));
   }
-  return embed.addFields(
-    recommendations.map(({ key, value }, i) => ({
-      name: `${i + 1}. ${tHealth(lang, `rec_${key}`, {
-        value: RECOMMENDATION_FORMAT[key](value, lang),
-      })}`,
-      value: [
-        tHealth(lang, "why", { text: tHealth(lang, `why_${key}`) }),
-        tHealth(lang, "action", { text: tHealth(lang, `do_${key}`) }),
-      ].join("\n"),
-    })),
-  );
+  if (!view.hasWeeklyReport) lines.push("", tHealth(lang, "no_channel"));
+  return brandEmbed(tHealth(lang, "step_title"), lines.join("\n"));
+}
+
+const MAX_STRENGTHS = 3;
+
+function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
+  const { report } = view;
+  if (!canJudge(report)) {
+    // Nothing is measured, so nothing is remembered or followed up either.
+    const { title, how } = stepLines(lang, view, "daily_question", 1);
+    return brandEmbed(
+      tHealth(lang, "step_title"),
+      [tHealth(lang, "unknown_body"), "", title, ...how].join("\n"),
+    );
+  }
+  const lines = [tHealth(lang, "fine_body")];
+  const good = strengths(report).slice(0, MAX_STRENGTHS);
+  if (good.length > 0) {
+    const list = good.map((figure) => {
+      const name = label(lang, figure.key, report);
+      const value = showNow(lang, report, figure);
+      return `• ${tHealth(lang, "figure", { label: name, value })}`;
+    });
+    lines.push("", tHealth(lang, "fine_strengths", { list: list.join("\n") }));
+  }
+  return brandEmbed(tHealth(lang, "fine_title"), lines.join("\n"));
+}
+
+function followUpField(
+  lang: Lang,
+  report: HealthReport,
+  { key, weeks, then, now, reading, compareFrom, settled }: FollowUp,
+): APIEmbedField {
+  const title =
+    weeks === 0
+      ? "follow_title_0"
+      : weeks === 1
+        ? "follow_title_1"
+        : "follow_title_many";
+  const format = FORMATS[key];
+  const vars = {
+    label: label(lang, key, report),
+    then: show(lang, then, format),
+  };
+  // Only comparable values are put side by side: two that share most of their
+  // days, or answer different questions, invite a wrong conclusion.
+  const values =
+    reading === "early" ||
+    reading === "other_question" ||
+    typeof now === "string"
+      ? tHealth(lang, "follow_then", vars)
+      : tHealth(lang, "follow_then_now", {
+          ...vars,
+          now: show(lang, now, format),
+        });
+  const date = new Intl.DateTimeFormat(lang, {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(dayKeyToDate(compareFrom));
+  const lines = [`${values} ${tHealth(lang, `reading_${reading}`, { date })}`];
+  if (settled) lines.push(tHealth(lang, "settled"));
+  if (reading === "better" || reading === "worse") {
+    lines.push(tHealth(lang, "cause_unknown"));
+  }
+  const step = tHealth(lang, `step_${key}`);
+  return {
+    name: tHealth(lang, title, { weeks, step }),
+    value: lines.join("\n"),
+  };
 }
 
 export function healthEmbeds(
   lang: Lang,
-  health: CommunityHealth | null,
+  view: HealthView | null,
 ): EmbedBuilder[] {
-  if (!health) {
+  if (!view) {
     return [
       infoEmbed(tHealth(lang, "empty_title"), tHealth(lang, "empty_body")),
     ];
   }
-  const { historyDays } = health.report;
+  const { report, plan } = view;
+  const { historyDays } = report;
   const intro = [tHealth(lang, "period")];
   if (historyDays < PERIOD_DAYS) {
     const early = historyDays < MIN_HISTORY_DAYS;
     intro.push(
       tHealth(lang, early ? "early_note" : "partial_note", {
         days: historyDays,
-        needed: MIN_HISTORY_DAYS,
       }),
     );
   }
   return [
-    infoEmbed(tHealth(lang, "title"), intro.join("\n"))
-      .addFields(figureFields(lang, health))
+    stepEmbed(lang, view).addFields(
+      plan.followUps.map((followUp) => followUpField(lang, report, followUp)),
+    ),
+    infoEmbed(tHealth(lang, "figures_title"), intro.join("\n"))
+      .addFields(figureFields(lang, report))
       .setFooter({ text: tHealth(lang, "footer") }),
-    recommendationEmbed(lang, health.report),
   ];
+}
+
+export async function loadHealthView(): Promise<HealthView | null> {
+  const health = await loadCommunityHealth();
+  if (!health) return null;
+  const [channels, greeters] = await Promise.all([
+    getChannelIds(),
+    getGreeterRoleId(),
+  ]);
+  return {
+    report: health.report,
+    plan: planWeek(health.report, health.given, dayKey()),
+    places: {
+      welcome: channels.welcome,
+      community: channels.community,
+      daily: channels.dailyQuestion,
+      greeters,
+    },
+    hasWeeklyReport: channels.adminReport !== "",
+  };
 }
 
 export const healthCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("health")
     .setDescription(
-      "İcmanın vəziyyəti, ümumi rəqəmlərlə (admin) / Community health in totals (admin)",
+      "Bu həftənin addımı və icmanın vəziyyəti / This week's step and community health (admin)",
     ),
   async execute(interaction) {
     const lang = await getLang();
@@ -204,7 +397,7 @@ export const healthCommand: SlashCommand = {
       return;
     }
     await interaction.deferReply({ ephemeral: true });
-    const health = await loadCommunityHealth();
-    await interaction.editReply({ embeds: healthEmbeds(lang, health) });
+    const view = await loadHealthView();
+    await interaction.editReply({ embeds: healthEmbeds(lang, view) });
   },
 };

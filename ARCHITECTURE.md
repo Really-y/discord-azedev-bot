@@ -119,7 +119,7 @@ skips overlapping runs.
 | `coffeeRoulette` | Fri hourly 12–20 | Pairs without `threadId` are not announced yet |
 | `coffeeNudge` | Sun hourly 18–21 | `onceAWeek` |
 | `weeklyRecap` | Sun hourly 20–23 | `onceAWeek` |
-| `healthReport` | Mon hourly 9–20 | `onceAWeek` |
+| `healthReport` | Mon hourly 9–20 | `onceAWeek`; then stores the step it gave in `Setting` (`HEALTH_STEPS`) |
 | `newcomerAlerts` | every 5 min, 09–23 | `NewcomerWatch.alertedAt` |
 | `inactivityReminder` | daily 18:00 | `lastReminderAt`, at most two per absence |
 | `voiceActivity` | every 5 min | Needs at least two people who can hear each other |
@@ -141,6 +141,18 @@ The schema with comments is in `prisma/schema.prisma`. What to know:
 - `Setting` overrides `.env`. The value `off` means that an admin turned the
   channel off on purpose, so setup does not create it again.
 
+### The admin report
+
+`/health` and the Monday report open with one step for the week. Only the Monday
+report remembers it, after posting. `planWeek` in `domain/health.ts` holds the
+rules: a step stays up to four weeks while it applies, a sudden drop interrupts
+it, and "then and now" waits until the two values share almost no days (a week
+for weekly active members, six for the poll, four for the rest). It never says
+that the step caused the change.
+
+Thresholds are set for 10 to 40 weekly active members: habits are averaged over
+four weeks, and a drop needs at least four people and 30% below the usual week.
+
 ### Privacy rules
 
 These are promises made to members in `/mydata`, `/preferences` and `/insights`.
@@ -153,7 +165,7 @@ Changing one means changing those texts too.
 | Who talked to whom stays in memory for the day and is never stored | `messageActivity.ts` |
 | Nothing is recorded about members with `trackingOptOut`, and nothing public shows that they opted out | every service |
 | Individual analysis: own data, after consent, ephemeral | `insights.ts`, `quiz.ts` |
-| Groups under five are hidden from admins, and the report is worked out once a day so that two reports cannot be compared | `domain/health.ts`, `services/health.ts` |
+| Groups under five are hidden from admins, also when only one side of a share is that small, and the report is worked out once a day so that two reports cannot be compared | `domain/health.ts`, `services/health.ts` |
 | Who thanked whom is recognisable for one day only | `housekeeping.ts` |
 | Deleted rows are also erased from the database file | `housekeeping.ts` |
 | Pulse votes are keyed with a secret that is erased on closing | `pulse.ts` |

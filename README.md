@@ -16,7 +16,7 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 | **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Bazar ertəsi 12:00 – cümə axşamı 12:00 |
 | **Coffee Roulette** | İki üzvə şəxsi mövzu və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir | Cümə 12:00 |
 | **Həftənin yekunu** | Əvvəlcə birlikdə görülən işlər, sonra kömək edənlər və ilk üçlük | Bazar 20:00 |
-| **İcmanın vəziyyəti** | Admin üçün ümumi rəqəmlər və “bu həftə nə etməli” tövsiyələri | Bazar ertəsi 09:00 və ya `/health` |
+| **İcmanın vəziyyəti** | Admin üçün həftənin bir addımı (nə, niyə, necə), əvvəlki addımın nəticəsi, sonra ümumi rəqəmlər | Bazar ertəsi 09:00 və ya `/health` |
 
 Saatlar Bakı vaxtı ilədir. Bot həmin vaxt işləmirsə, həmin gün bir az gec paylaşır.
 
@@ -24,7 +24,7 @@ Saatlar Bakı vaxtı ilədir. Bot həmin vaxt işləmirsə, həmin gün bir az g
 
 - **`/quiz`**: 6 qısa vəziyyət. Üzv serverdə necə iştirak etməyi sevdiyini tapır (kömək edən, əlaqə quran, hədəf qoyan, kəşf edən) və tapşırıqları buna uyğunlaşır.
 - **`/insights`**: üzvün son 28 günü öz əvvəlki 28 günü ilə müqayisə olunur: əlaqə, töhfə, müntəzəmlik, maraq. Yalnız özü razılıq verəndən sonra və yalnız özünə görünür.
-- **`/health`**: adminə icmanın ümumi mənzərəsi. Yeni üzvlərin neçə faizi cavab alır, kim uzaqlaşır (ad yox, say), hansı saatlar canlıdır.
+- **`/health`**: adminə bu həftə üçün bir konkret addım və icmanın ümumi mənzərəsi. Yeni üzvlərin neçə faizi cavab alır, neçə nəfər uzaqlaşır (ad yox, say), hansı saatlar canlıdır. Həftəlik hesabat verdiyi addımı yadda saxlayır və vaxtı çatanda “o vaxt / indi” müqayisəsini göstərir. Bunun üçün admin hesabatı kanalı təyin olunmalıdır.
 
 Bunlar diaqnoz və ya şəxsiyyət testi deyil: bot yalnız fəaliyyət saylarını oxuyur.
 
@@ -43,7 +43,7 @@ Bunlar diaqnoz və ya şəxsiyyət testi deyil: bot yalnız fəaliyyət sayları
 |---|---|
 | `/ayar setup` | Çatışmayan kanal və rolları yaradır |
 | `/ayar view`, `channel`, `off`, `role`, `admin`, `language` | Tənzimləmələr |
-| `/health` | İcmanın vəziyyəti və tövsiyələr |
+| `/health` | Bu həftənin addımı və icmanın vəziyyəti |
 | `/daily trigger` | Bugünkü sualı paylaşır və ya dəyişir (cavab yazan yoxdursa) |
 | `/shop add`, `/shop remove` | Rolu AzC ilə satışa çıxarmaq |
 | `/notify` | `@everyone` ilə elan (əvvəlcə önizləmə göstərilir) |

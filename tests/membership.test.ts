@@ -45,7 +45,7 @@ describe("newcomer retention", () => {
       })),
       firstReplies: [],
       hours: [],
-      pulseAverage: "few",
+      pulse: null,
     });
     expect(report.retention).toBe(0.5);
   });
