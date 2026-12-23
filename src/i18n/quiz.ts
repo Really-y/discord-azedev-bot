@@ -62,7 +62,7 @@ const az = {
     "Cavablarında yeni mövzu və “bu necə işləyir?” sualı önə çıxır. Tanımadığın bir şey görəndə qoşulursan, təkrarlanan söhbətdə isə marağın azalır. Yeni mövzu çox olanda bəzisi yarımçıq qala bilər, ona görə tapdığını qısa yazmaq həm sənə, həm başqalarına lazım olur.",
 
   ways_helper: [
-    "Cavabsız qalan bir suala cavab yaz. Tam həlli bilməsən, ilk nəyi yoxlamalı olduğunu göstər.",
+    "`/preferences` ilə bildiyin mövzuları seç: cavabsız qalan suallar sənə çatsın. Tam həlli bilməsən, ilk nəyi yoxlamalı olduğunu göstər.",
     "Yeni üzvün ilk mesajına cavab ver və nə üzərində işlədiyini soruş.",
     "Problem həll olunanda səbəbi bir cümlə ilə yaz ki, sonra axtaran da tapsın.",
   ].join("\n"),
@@ -180,7 +180,7 @@ const en: Record<keyof typeof az, string> = {
     "Your answers lean towards new topics and “how does this work?”. You join when you see something unfamiliar, and repeated conversations lose you. With many new topics some can stay unfinished, so a short note about what you found helps both you and others.",
 
   ways_helper: [
-    "Reply to a question nobody has answered. If you don't know the fix, point to the first thing to check.",
+    "Pick the topics you know in `/preferences`, so unanswered questions reach you. If you don't know the full answer, say what to check first.",
     "Reply to a new member's first message and ask what they are working on.",
     "When a problem is solved, write the cause in one sentence so the next person can find it.",
   ].join("\n"),
