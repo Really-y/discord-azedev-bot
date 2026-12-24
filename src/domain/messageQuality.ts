@@ -29,20 +29,48 @@ export function endsWithQuestion(content: string): boolean {
   return /\?[^\p{L}\p{N}]*$/u.test(bareText(withoutCode(content)));
 }
 
-const GREETING =
-  /(?<!\p{L})(?:salam(?:lar)?|(?:çox )?xoş g[əe]l\p{L}*|(?:çox )?xoş gör\p{L}*|hi|hello|hey|welcome)(?!\p{L})/giu;
+const words = (list: string, flags: string) =>
+  new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, flags);
+
+const WELCOME =
+  "(?:[çc]ox )?(?:xo[şs]|ho[şs]) (?:g[əe]l|g[öo]r)\\p{L}*|welcome(?: (?:aboard|to the (?:server|club|community)))?|добро пожаловать";
+const GREETING = words(
+  `${WELCOME}|[əe]leyk[uüm]*(?: |-)?salam|salam(?:lar)?|sabah[ıi]n\\p{L}* xeyir|merhaba|привет|здравствуйте|hi(?: there)?|hello|hey|ham[ıi]ya|aram[ıi]za|serverimiz[əe]`,
+  "giu",
+);
+/** What a greeting ends with: "Welcome! Ask if you have a question." */
+const OFFER =
+  /(?<!\p{L})sual\p{L}* (?:olsa|varsa|olarsa)[^.!?]*|(?<!\p{L})if you have (?:any |a )?questions?[^.!?]*/giu;
+const SMALL_TALK = words(
+  "haral[ıi]\\p{L}*|haradans[ıi]\\p{L}*|hans[ıi] [şs][əe]h[əe]r\\p{L}*|nec[əe]s[əei]\\p{L}*|n[əe] (?:il[əe] m[əe][şs][ğg]uls|[üu]z[əe]rind[əe] i[şs]l[əe]yirs)\\p{L}*|nerelisin|nas[ıi]ls[ıi]n|откуда|как дела|where are you from|how are you|what are you working on",
+  "iu",
+);
+/** A link, code or a figure is an answer, however short. */
+const HAS_SUBSTANCE = /https?:\/\/|`|<#|\p{N}/u;
 
 /**
  * "Hi, welcome! Where are you from?" is kind, but it answers no question. True
- * only when nothing else is said.
+ * only when nothing else is said: an answer taken for a greeting is worse than
+ * the opposite.
  */
 export function onlyGreets(content: string): boolean {
-  const sentences = bareText(content).match(/[^.!?]+[.!?]*/g) ?? [];
-  const statements = sentences.filter((text) => !text.endsWith("?"));
-  return (
-    bareText(content).search(GREETING) === 0 &&
-    !/\p{L}/u.test(statements.join(" ").replace(GREETING, ""))
-  );
+  const text = bareText(content);
+  if (HAS_SUBSTANCE.test(content.replace(/<(?:@[!&]?|a?:\w+:)\d+>/g, ""))) {
+    return false;
+  }
+  if (text.replace(/^[^\p{L}]+/u, "").search(GREETING) !== 0) return false;
+  const rest = (text.match(/[^.!?]+[.!?]*/g) ?? [])
+    .filter((part) => !(part.endsWith("?") && SMALL_TALK.test(part)))
+    .join(" ")
+    .replace(GREETING, " ")
+    .replace(OFFER, " ");
+  const left = rest.match(/\p{L}+/gu) ?? [];
+  // "Welcome, Ali!"
+  const isName =
+    left.length === 1 &&
+    /^\p{Lu}/u.test(left[0]) &&
+    words(WELCOME, "iu").test(text);
+  return left.length === 0 || isName;
 }
 
 const SOLVED =

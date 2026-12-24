@@ -14,6 +14,10 @@ interface Asked {
 const isFromSomeoneElse = (message: Message, { discordId }: Asked) =>
   !message.system && !message.author.bot && message.author.id !== discordId;
 
+/** Whether the message is kind and nothing more. */
+export const isGreeting = ({ content, attachments }: Message): boolean =>
+  attachments.size === 0 && onlyGreets(content);
+
 /**
  * Whether someone spoke to a newcomer, in any way: a greeting may name them, or
  * be a reply as short as "👋".
@@ -32,7 +36,7 @@ export function answers(message: Message, asked: Asked): boolean {
   if (!isFromSomeoneElse(message, asked)) return false;
   const { content, attachments, mentions } = message;
   if (!isMeaningful(content) && attachments.size === 0) return false;
-  if (onlyGreets(content)) return false;
+  if (isGreeting(message)) return false;
   const repliedTo = message.reference?.messageId;
   if (repliedTo) return repliedTo === asked.messageId;
   // A thread has the ID of the message it was started from.
@@ -69,13 +73,14 @@ async function talkSince(
     .filter(
       (message) =>
         isFromSomeoneElse(message, asked) &&
+        !isGreeting(message) &&
         (!message.reference || answers(message, asked)) &&
         (isMeaningful(message.content) || message.attachments.size > 0),
     )
     .sort((a, b) => a.createdTimestamp - b.createdTimestamp);
 }
 
-/** Members who may have answered already: they are not asked to answer. */
+/** Members who may have answered already: better to ask someone else. */
 export async function whoMayHaveAnswered(
   channel: GuildTextBasedChannel,
   asked: Asked,

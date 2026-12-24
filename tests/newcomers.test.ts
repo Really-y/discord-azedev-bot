@@ -371,6 +371,23 @@ describe("greeter alerts", () => {
     expect(channel.sent[1].content).toContain("ilk mesajını yazıb");
   });
 
+  it("keeps the question when the greeting was missed while the bot was offline", async () => {
+    const id = fakeId();
+    await firstMessage(id, new Date(), { channelId: channel.id });
+    const { messageId } = (await watchOf(id))!;
+    await addWaiting(id, { channelId: channel.id, messageId, isQuestion: true });
+    const greeting = {
+      author: { id: "greeter", bot: false }, content: "Salam, xoş gəldin!", channelId: channel.id, attachments: { size: 0 },
+      reference: { messageId }, mentions: { users: new Map() }, createdTimestamp: Date.now(),
+    };
+    channel.messages.fetch = vi.fn(async () => new Collection([["1", greeting]]));
+    advance(21 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(0);
+    expect((await watchOf(id))!.repliedAt).not.toBeNull();
+    expect(await db.waitingMessage.count({ where: { messageId } })).toBe(1);
+  });
+
   it("does nothing without a greeter role, after a reply, or after leaving", async () => {
     const [quiet, answered, left] = [fakeId(), fakeId(), fakeId()];
     for (const id of [quiet, answered, left]) await firstMessage(id, new Date(), { channelId: channel.id });

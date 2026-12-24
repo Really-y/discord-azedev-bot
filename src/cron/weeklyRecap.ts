@@ -111,9 +111,11 @@ export async function stillOpen(guild: Guild): Promise<OverlookedMessage[]> {
   const overlooked = await findOverlooked(guild);
   const intros = await findIntros(overlooked);
   const open: OverlookedMessage[] = [];
-  for (const entry of overlooked.slice(0, MAX_CHECKED)) {
+  const questions = overlooked.filter(
+    ({ messageId }) => !intros.has(messageId),
+  );
+  for (const entry of questions.slice(0, MAX_CHECKED)) {
     if (open.length === MAX_OVERLOOKED) break;
-    if (intros.has(entry.messageId)) continue;
     const channel = await guild.channels
       .fetch(entry.channelId)
       .catch(() => null);

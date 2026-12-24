@@ -168,6 +168,16 @@ it("still notices the answer after others have chatted", async () => {
   expect(await db.waitingMessage.findUnique({ where: { messageId: question.id } })).toBeNull();
 });
 
+it("does not call a question answered when its call is only greeted", async () => {
+  const { helper, question } = await callHelpers();
+  const { messageId } = await db.memberPost.findFirstOrThrow({ where: { callFor: question.id } });
+  await say(helper, "Salam, xoş gəldin! Hansı şəhərdənsən?", { repliedUser: BOT_USER, referenceId: messageId });
+  expect(edits).toEqual([]);
+  expect([await listed(), await openCalls()]).toEqual([1, 1]);
+  await say(helper, "EXPLAIN ilə yoxla", { repliedUser: BOT_USER, referenceId: messageId });
+  expect(edits).toEqual([CLOSED]);
+});
+
 it("takes what a helper writes for the answer only within half an hour of the call", async () => {
   await callHelpers().then(async ({ helper }) => {
     advance(31 * MINUTE);

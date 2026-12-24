@@ -246,7 +246,13 @@ describe("/insights", () => {
     expect(await inGuild()).toContain(`daily:answer:${question.id}`);
     const user = (await db.user.findUnique({ where: { discordId: userId } }))!;
     await db.dailyParticipation.create({ data: { questionId: question.id, userId: user.id, response: "" } });
-    expect(await inGuild()).not.toContain("daily:answer");
+    const answered = await inGuild();
+    expect(answered).not.toContain("daily:answer");
+    // A step from before is for the next question, and no new one asks for an answer.
+    await db.user.update({ where: { id: user.id }, data: { insightsStep: `contribution::${TODAY}:0` } });
+    expect(await inGuild()).toContain("Bu, növbəti sual üçündür");
+    await db.user.update({ where: { id: user.id }, data: { insightsStep: null } });
+    expect(await inGuild()).not.toMatch(/[Gg]ünün sualına/);
 
     const asker = fakeId();
     await db.user.create({ data: { discordId: asker, username: "" } });
@@ -291,7 +297,7 @@ describe("/insights", () => {
     expect(text).toContain("Coffee Roulette görüşü: **2**");
     expect(text).toContain("hər 10 mesajından cavab olanı: təxminən **6**");
     expect(text).toContain("cavab gözləyən suallara verdiyin cavab: **10**");
-    expect(text).not.toContain("başqa kanalda da yazmağın");
+    expect(text).not.toContain("əlavə kanallar");
   });
 
   it("asks someone who only reads for a reaction, not for a message", async () => {
@@ -302,13 +308,16 @@ describe("/insights", () => {
 
   it("does not give a step again that it has just let go", async () => {
     const counts = { messages: 3, replies: 2, channelsUsed: 3, questsCompleted: 1 };
-    await setSetting(SETTING_KEYS.dailyQuestionChannelId, "9");
+    await db.dailyQuestion.create({
+      data: { question: "Hansı editoru işlədirsən?", date: new Date(`${TODAY}T00:00:00Z`), messageId: "5", channelId: "6", createdBy: "ai" },
+    });
     const userId = await seed(20, {}, counts);
-    await open(userId);
+    expect((await open(userId)).text()).toContain("Günün sualına bir cümlə ilə");
     vi.setSystemTime(new Date("2026-07-16T08:00:00Z"));
     const [once, twice] = [await open(userId), await open(userId)];
     expect(once.text()).toContain("Keçən dəfəki addım");
     expect(twice.text()).toBe(once.text());
+    await db.dailyQuestion.deleteMany();
   });
 
   it("has another idea each week for someone who does everything", async () => {

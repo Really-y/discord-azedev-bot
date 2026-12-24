@@ -1,6 +1,7 @@
 import { ChannelType, MessageReferenceType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { questsCommand } from "../src/commands/quests.js";
+import { onlyGreets } from "../src/domain/messageQuality.js";
 import { deleteMemberData } from "../src/services/memberData.js";
 import { processMessage } from "../src/services/messageActivity.js";
 import { messageDeleteEvent } from "../src/events/messageDelete.js";
@@ -171,6 +172,47 @@ describe("messages waiting for an answer", () => {
     expect((await db.newcomerWatch.findFirstOrThrow({ where: { user: { discordId: author.id } } })).repliedAt).not.toBeNull();
     await write({ channel, repliedUser: author, referenceId: asked.id, content: "Salam! Mən işlətmişəm, yaxşı işləyir" });
     expect(await open()).toBe(0);
+  });
+
+  it("tell a greeting from an answer", () => {
+    for (const greeting of [
+      "Salam, xoş gördük! Hansı şəhərdənsən?", "Salam, xos gelmisen! Hansi seherdensen?", "Xoş gəldin, Əli!", "👋 Salam!",
+      "Əleyküm salam! Necəsən?", "Xoş gəldin, sualın olsa çəkinmə yaz", "Xoş gəldin! Hazırda nə üzərində işləyirsən?",
+      "Salam <@123>, aramıza xoş gəldin!", "Merhaba, hoş geldin! Nerelisin?", "Привет, добро пожаловать! Откуда ты?",
+      "Hi there, welcome to the server!", "Hello! Where are you from?",
+    ]) expect(onlyGreets(greeting), greeting).toBe(true);
+    for (const answer of [
+      "Salam! https://use-the-index-luke.com/", "Salam, 5432", "Hi! 127.0.0.1:3000", "Salam! EXPLAIN ANALYZE ilə yoxlamısan?",
+      "Hey, have you tried npm ci?", "Salam, `explain` işlət", "Salam! Mən işlətmişəm, yaxşı işləyir", "Salam, praktiki",
+      "Salam! Docker-i restart etmisən?", "Bəli", "", "Salam, <#5> kanalına yaz", "Xoş gəldin! EXPLAIN işlət",
+    ]) expect(onlyGreets(answer), answer).toBe(false);
+  });
+
+  it("keep a newcomer's question however they are greeted", async () => {
+    const greetings: ((author: ReturnType<typeof fakeUser>, first: string, asked: string) => object)[] = [
+      // To the hello they started with, to the question, by name, and to nobody in particular.
+      (author, first) => ({ repliedUser: author, referenceId: first }),
+      (author, _, asked) => ({ repliedUser: author, referenceId: asked }),
+      (author) => ({ mentions: [author] }),
+      () => ({}),
+    ];
+    for (const content of [QUESTION, "Bu serverdə öyrənməyə haradan başlamaq olar?"]) {
+      for (const greeting of greetings) {
+        await db.waitingMessage.deleteMany();
+        const [author, channel] = [fakeUser(), fakeChannel()];
+        const first = await write({ author, channel, content: "Salam hamıya, mən Əliyəm", joinedAt: new Date() });
+        advance(60_000);
+        const asked = await write({ author, channel, content });
+        advance(20 * 60_000);
+        await write({ channel, content: "Salam, xoş gəldin!", ...greeting(author, first.id, asked.id) });
+        expect(await db.waitingMessage.findMany({ where: { messageId: asked.id } }), String(greeting)).toMatchObject([{ talkedAt: null }]);
+        // With a screenshot it is more than a greeting.
+        const answer = fakeMessage({ channel, content: "Salam!", repliedUser: author, referenceId: asked.id });
+        answer.attachments.set("1", {} as never);
+        await processMessage(answer as never);
+        expect(await db.waitingMessage.count({ where: { messageId: asked.id } })).toBe(0);
+      }
+    }
   });
 
   it("need no more than a hello when they are introductions", async () => {

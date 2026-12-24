@@ -48,9 +48,12 @@ async function alertGreeters(
   if (channel?.isSendable() && !channel.isDMBased()) {
     const answeredAt = await findAnswer(channel, newcomer, greets);
     if (answeredAt) {
-      await forgetWaiting([newcomer.messageId]);
+      const { messageId } = newcomer;
       await markAnswered(newcomer.userId, answeredAt);
-      await closeCalls(client, [newcomer.messageId]);
+      // They were greeted, which is no answer to a question.
+      const isOpen = await isWaitingQuestion(messageId);
+      if (!isOpen) await forgetWaiting([messageId]);
+      await closeCalls(client, isOpen ? [] : [messageId], [messageId]);
       return;
     }
   }

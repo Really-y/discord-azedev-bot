@@ -42,8 +42,7 @@ const az = {
   fact_thanksReceived: "aldığın təşəkkür: **{count}**",
   fact_dailyAnswers: "günün sualına cavab: **{count}**",
   fact_activeDays: "aktiv gün: **{count}**",
-  fact_extraChannels:
-    "bir gündə birdən çox kanalda yazdığın hallar: **{count}**",
+  fact_extraChannels: "eyni gün yazdığın əlavə kanallar: **{count}**",
   fact_questsCompleted: "bitirdiyin tapşırıq: **{count}**",
 
   enjoy_title: "🧭 Nəyi seçmisən, nə edirsən",
@@ -54,7 +53,7 @@ const az = {
   enjoy_achiever:
     "`/quiz` ilə aydın hədəfi seçmisən. Burada bitirdiyin tapşırıq: **{questsCompleted}**. Tapşırıqların bir hissəsi adi yazışma zamanı özü tamamlanır.",
   enjoy_explorer:
-    "`/quiz` ilə yeni mövzuları seçmisən. Burada bir gündə birdən çox kanalda yazdığın hallar: **{extraChannels}**.",
+    "`/quiz` ilə yeni mövzuları seçmisən. Burada eyni gün yazdığın əlavə kanallar: **{extraChannels}**.",
   enjoy_yes: "Saylara görə, bunu burada artıq edirsən.",
   enjoy_no: "İstəsən, burada bunun üçün imkan var.",
 
@@ -67,6 +66,7 @@ const az = {
     "Addımın vaxtını indidən seçsən, məsələn, “sabah nahardan sonra”, başlamaq asan olar.",
   target_waiting:
     "Buradan başla: <#{channel}> · [cavab gözləyən mesaj]({url}). Tam cavabı bilmirsənsə, dəqiqləşdirici bir sual yaz.",
+  target_next_question: "Bu, növbəti sual üçündür.",
   target_question: "Günün sualı: **{question}**",
   quiz_hint: "`/quiz` suallarına cavab versən, bu təklif sənə daha uyğun olar.",
   live_title: "🕘 Serverin ən canlı vaxtı",
@@ -220,6 +220,7 @@ const en: Record<keyof typeof az, string> = {
     "It gets easier if you choose now when to do it, such as “tomorrow after lunch”.",
   target_waiting:
     "Start here: <#{channel}> · [a message waiting for an answer]({url}). If you don't know the full answer, ask a question that narrows it down.",
+  target_next_question: "This is for the next question.",
   target_question: "Today's question: **{question}**",
   quiz_hint: "Take `/quiz` and this suggestion will fit you better.",
   live_title: "🕘 When the server is liveliest",

@@ -183,6 +183,9 @@ describe("community health figures", () => {
     expect(build({ members, activity, dataStart: ago(13) }).weekly.dailyAnswers).toEqual({ now: 6, before: null });
     expect(build({ members, activity, dataStart: ago(6) }).weekly.dailyAnswers).toBeNull();
     expect(build(group(4, [2], { dailyAnswers: 1 })).weekly.dailyAnswers).toBeNull();
+    // One person's week before must not show either.
+    const alone = activity.filter(({ day, userId }) => day !== ago(9) || userId === activity[0].userId);
+    expect(build({ members, activity: alone }).weekly.thanksGiven).toEqual({ now: 12, before: null });
   });
 
   it("finds the best posting window, also across midnight", () => {

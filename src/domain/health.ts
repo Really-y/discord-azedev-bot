@@ -109,7 +109,7 @@ export interface HealthInput {
   pulse: PulseFigure | null;
 }
 
-/** `before` is null without records of that week. */
+/** `before` is null when too few people were active in that week. */
 export interface WeekPair {
   now: number;
   before: number | null;
@@ -307,7 +307,10 @@ function weeklyFigures(
     if (historyDays < WEEK || people(week(0)) < MIN_GROUP_SIZE) return null;
     return {
       now: total(0),
-      before: historyDays < 2 * WEEK ? null : total(1),
+      before:
+        historyDays < 2 * WEEK || people(week(1)) < MIN_GROUP_SIZE
+          ? null
+          : total(1),
     };
   };
 

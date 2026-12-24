@@ -55,7 +55,7 @@ const az = {
   nudge_both:
     "{users}, hələ görüşməmisinizsə, 15 dəqiqəlik söhbət də kifayətdir. Bu həftə alınmasa, eybi yoxdur: təsdiq {date} tarixinədək açıqdır.",
   nudge_answer:
-    "{users}, {partner} burada sənə yazıb. 15 dəqiqəlik söhbət də kifayətdir: sənə uyğun vaxtı yaz. Bu həftə alınmasa, bunu da yazmaq olar. Təsdiq {date} tarixinədək açıqdır.",
+    "{users}, {partner} burada sənə yazıb. Hələ görüşməmisinizsə, sənə uyğun vaxtı yaz: 15 dəqiqəlik söhbət də kifayətdir. Bu həftə alınmasa, bunu da yazmaq olar. Təsdiq {date} tarixinədək açıqdır.",
   nudge_one:
     "{users}, həmsöhbətin artıq görüşü təsdiqləyib. Görüşmüsünüzsə, sən də “Görüşdük” düyməsini bas. Təsdiq {date} tarixinədək açıqdır.",
 };
@@ -114,7 +114,7 @@ const en: Record<keyof typeof az, string> = {
   nudge_both:
     "{users}, if you have not met yet, a 15-minute chat is plenty. If this week does not work out, that is fine: you can confirm until {date}.",
   nudge_answer:
-    "{users}, {partner} has written to you here. A 15-minute chat is plenty: say when it suits you. If this week does not work out, that is fine to say too. You can confirm until {date}.",
+    "{users}, {partner} has written to you here. If you have not met yet, say when it suits you: a 15-minute chat is plenty. If this week does not work out, that is fine to say too. You can confirm until {date}.",
   nudge_one:
     "{users}, your partner confirmed that you met. If you did, press “We met” too. You can confirm until {date}.",
 };

@@ -10,7 +10,7 @@ import { answers, findAnswer, whoMayHaveAnswered } from "./answers.js";
 import { db, VISIBLE_MEMBER } from "./database.js";
 import { findIntros, noteMemberPost } from "./memberPosts.js";
 import { getLang } from "./settings.js";
-import { sameQuestion } from "./waitingMessages.js";
+import { NO_TOPIC, sameQuestion } from "./waitingMessages.js";
 import {
   chooseHelpers,
   parseTopics,
@@ -147,11 +147,13 @@ async function askHelpers(
     return;
   }
   const answered = await whoMayHaveAnswered(channel, { messageId, discordId });
-  const helpers = chooseHelpers(
+  const others = chooseHelpers(
     topics,
     available.filter((helper) => !answered.has(helper.discordId)),
   );
-  if (helpers.length === 0) return;
+  // Nobody else: they may as well have talked about something else.
+  const isUnsure = others.length === 0;
+  const helpers = isUnsure ? chooseHelpers(topics, available) : others;
   const askedAt = new Date();
   // With the earlier parts of a question that was split over several messages.
   const claimed = await db.waitingMessage.updateMany({
@@ -166,11 +168,15 @@ async function askHelpers(
     .setLabel(tHelpers(lang, "join"))
     .setStyle(ButtonStyle.Secondary);
   const call = {
-    content: tHelpers(lang, isIntro ? "ask_intro" : "ask", {
-      user: `<@${user.discordId}>`,
-      helpers: helpers.map(({ discordId }) => `<@${discordId}>`).join(", "),
-      topics: topics.map((topic) => topicLabel(topic, lang)).join(", "),
-    }),
+    content: tHelpers(
+      lang,
+      isIntro ? "ask_intro" : isUnsure ? "ask_unsure" : "ask",
+      {
+        user: `<@${user.discordId}>`,
+        helpers: helpers.map(({ discordId }) => `<@${discordId}>`).join(", "),
+        topics: topics.map((topic) => topicLabel(topic, lang)).join(", "),
+      },
+    ),
     components: [
       new ActionRowBuilder<ButtonBuilder>().addComponents(joinButton),
     ],
@@ -210,7 +216,8 @@ async function dueQuestions(): Promise<
   const now = Date.now();
   const questions = await db.waitingMessage.findMany({
     where: {
-      topics: { not: null },
+      // Not null: a question. Not empty: on a topic.
+      topics: { not: null, notIn: [NO_TOPIC] },
       askedAt: null,
       talkedAt: null,
       createdAt: { gte: new Date(now - MAX_WAIT_MS) },

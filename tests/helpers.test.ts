@@ -162,7 +162,7 @@ describe("asking for help", () => {
     const { channel, run, helper, ask } = setup();
     await helper("startup");
     await ask("Qiyməti saytda yazmaq lazımdır, yoxsa yox?");
-    expect((await db.waitingMessage.findFirstOrThrow()).topics).toBeNull();
+    expect((await db.waitingMessage.findFirstOrThrow()).topics).toBe("");
     channel.name = "startup";
     await ask("Bunu necə etməliyəm, bilən var?");
     advance(HOUR);
@@ -340,12 +340,14 @@ describe("asking for help", () => {
     expect(channel.sent[1].allowedMentions!.users).toHaveLength(2);
     Object.assign(message, { content: "Mən sütunun seçiciliyinə baxıram" });
     await db.user.updateMany({ data: { helpAskedAt: null } });
-    // With nobody left to call, the question stays on the list.
+    // With nobody else to call, they are asked, in other words.
     await db.waitingMessage.updateMany({ where: { messageId: question.id }, data: { askedAt: null } });
     await db.user.update({ where: { discordId: other }, data: { helpTopics: null } });
     await run();
-    expect(channel.sent).toHaveLength(2);
-    expect(await db.waitingMessage.count({ where: { askedAt: null } })).toBe(1);
+    expect(channel.sent).toHaveLength(3);
+    expect(channel.sent[2].allowedMentions!.users).toEqual([wrote]);
+    expect(channel.sent[2].content).toContain("hələ cavab yazmamısansa");
+    expect(await db.waitingMessage.count({ where: { askedAt: null } })).toBe(0);
   });
 
   it("leaves out whoever cannot or should not be asked", async () => {
@@ -433,7 +435,7 @@ describe("asking for help", () => {
     vi.setSystemTime(new Date("2026-07-08T19:00:00Z"));
     await run();
     expect(channel.sent).toHaveLength(0);
-    const { messageId } = await db.waitingMessage.findFirstOrThrow({ where: { topics: { not: null } } });
+    const { messageId } = await db.waitingMessage.findFirstOrThrow({ where: { topics: "data" } });
     await processMessage(fakeMessage({ channel, referenceId: messageId, content: "Sorğuna baxıb seç" }) as never);
     vi.setSystemTime(new Date("2026-07-09T07:00:00Z"));
     await run();

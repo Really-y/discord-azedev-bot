@@ -285,11 +285,17 @@ function stepLines(
       ? tHealth(lang, `how_pulse_${question}`, places)
       : tHealth(lang, `${way}_${key}`, places);
   const hint = key === "daily_question" ? hourHint(lang, view) : "";
+  const done = tHealth(lang, `done_${key}`, places);
+  const thanks = view.report.weekly.thanksGiven;
+  const soFar =
+    key === "helping" && thanks
+      ? tHealth(lang, "thanks_so_far", { count: thanks.now })
+      : "";
   return {
     title: `**${tHealth(lang, `step_${key}`)}**`,
     how: [
       tHealth(lang, "how", { text: `${text} ${hint}`.trimEnd() }),
-      tHealth(lang, "done", { text: tHealth(lang, `done_${key}`, places) }),
+      tHealth(lang, "done", { text: `${done} ${soFar}`.trimEnd() }),
     ],
   };
 }

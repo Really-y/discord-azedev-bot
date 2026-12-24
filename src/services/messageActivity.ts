@@ -122,6 +122,7 @@ export async function processMessage(
     await addWaiting(discordId, {
       channelId,
       messageId: message.id,
+      isQuestion,
       topics: isQuestion ? questionTopics(message) : [],
     });
   }

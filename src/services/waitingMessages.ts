@@ -3,7 +3,8 @@ import type { Guild, GuildMember, Message } from "discord.js";
 import type { Prisma, WaitingMessage } from "@prisma/client";
 import { closeCalls } from "./calls.js";
 import { db, VISIBLE_MEMBER } from "./database.js";
-import { findMemberPost } from "./memberPosts.js";
+import { isGreeting } from "./answers.js";
+import { findIntros } from "./memberPosts.js";
 import { firstMessagesOf, noteGreeting } from "./newcomers.js";
 import { repliedMessageId } from "./replies.js";
 import type { ReplyTarget } from "./replies.js";
@@ -13,7 +14,6 @@ import {
   endsWithQuestion,
   isMeaningful,
   looksLikeQuestion,
-  onlyGreets,
   saysSolved,
   saysThanks,
 } from "../domain/messageQuality.js";
@@ -37,6 +37,9 @@ const MAX_AGE_MS = 7 * DAY_MS;
 const MAX_LINKS = 2;
 export const MAX_OVERLOOKED = 3;
 
+/** Stored for a question that is about none of the topics. */
+export const NO_TOPIC = "";
+
 export interface WaitingEntry {
   channelId: string;
   messageId: string;
@@ -48,6 +51,7 @@ export async function addWaiting(
   discordId: string,
   message: Pick<WaitingEntry, "channelId" | "messageId"> & {
     topics?: HelpTopic[];
+    isQuestion?: boolean;
   },
 ): Promise<void> {
   const user = await db.user.findFirst({
@@ -55,7 +59,7 @@ export async function addWaiting(
     select: { id: true },
   });
   if (!user) return;
-  const { channelId, messageId, topics = [] } = message;
+  const { channelId, messageId, topics = [], isQuestion } = message;
   await db.waitingMessage.upsert({
     where: { messageId },
     update: {},
@@ -64,21 +68,20 @@ export async function addWaiting(
       channelId,
       userId: user.id,
       createdAt: new Date(),
-      topics: joinTopics(topics),
+      topics: joinTopics(topics) ?? (isQuestion ? NO_TOPIC : null),
     },
   });
 }
 
 /**
- * Whether what waits here is a question on a topic the bot knows. Introductions
- * have topics too, but there a greeting is all that is needed.
+ * Whether what waits here is a question. Introductions have topics too, but
+ * there a greeting is all that is needed.
  */
 export async function isWaitingQuestion(messageId: string): Promise<boolean> {
   const found = await db.waitingMessage.findFirst({
     where: { messageId, topics: { not: null } },
   });
-  if (!found) return false;
-  return (await findMemberPost(messageId))?.kind !== "intro";
+  return found !== null && !(await findIntros([found])).has(messageId);
 }
 
 /** Whether the message asks everyone, not someone in particular. */
@@ -149,14 +152,7 @@ async function whatItAnswers(
   const closed: Prisma.WaitingMessageWhereInput[] = [];
   /** First messages of newcomers who are greeted by this message. */
   const greeted: string[] = [];
-  // "Hi, where are you from?" leaves a newcomer's question open.
-  const isOpenStill =
-    answered !== null &&
-    onlyGreets(content) &&
-    (await isWaitingQuestion(answered.messageId));
-  if (isOpenStill) {
-    // Nothing to close.
-  } else if (answered && target?.via === "alert") {
+  if (answered && target?.via === "alert") {
     closed.push({ messageId: answered.messageId });
   } else if (answered) {
     closed.push(sameQuestion(answered));
@@ -173,7 +169,7 @@ async function whatItAnswers(
     if (watch) greeted.push(watch.messageId);
     // A reply to something else they said answers only what is still fresh, and
     // one to a call for help only what the call was about.
-    if (!isOpenStill && target.via !== "question" && target.via !== "alert") {
+    if (target.via !== "question" && target.via !== "alert") {
       closed.push({
         channelId,
         user: { discordId: target.discordId },
@@ -215,7 +211,11 @@ async function whatItAnswers(
     }
   }
   // A greeting is no answer to a question.
-  closed.push({ messageId: { in: greeted }, topics: null });
+  const intros = await findIntros(greeted.map((messageId) => ({ messageId })));
+  closed.push({
+    messageId: { in: greeted },
+    OR: [{ topics: null }, { messageId: { in: [...intros] } }],
+  });
   const own = { channelId, user: { discordId: author.id } };
   if (saysSolved(content)) {
     closed.push(own);
@@ -244,15 +244,27 @@ export async function closeWaiting(
 ): Promise<{ isAnswer: boolean; helped: string | null }> {
   const { closed, greeted, answered } = await whatItAnswers(message, target);
   const repliedMessage = repliedMessageId(message);
-  const answeredCalls = repliedMessage && target ? [repliedMessage] : [];
-  const clear = await db.waitingMessage.findMany({
+  const greets = isGreeting(message);
+  const matches = await db.waitingMessage.findMany({
     where: { OR: closed },
     select: {
       messageId: true,
       createdAt: true,
+      topics: true,
       user: { select: { discordId: true } },
     },
   });
+  // "Hi, where are you from?" leaves a newcomer's question open, whether it is
+  // said in reply, by name or to the bot's call.
+  const intros = await findIntros(greets ? matches : []);
+  const clear = matches.filter(
+    ({ messageId, topics }) =>
+      !greets || topics === null || intros.has(messageId),
+  );
+  const isCallOpen =
+    greets && target?.via === "question" && matches.length > clear.length;
+  const answeredCalls =
+    repliedMessage && target && !isCallOpen ? [repliedMessage] : [];
   const answeredIds = clear.map(({ messageId }) => messageId);
   await closeCalls(message.client, [...answeredIds, ...answeredCalls], greeted);
   await forgetWaiting(answeredIds);
@@ -262,6 +274,7 @@ export async function closeWaiting(
   // people asking one after the other are not answering each other.
   const mayBeAnswer =
     !repliedMessage &&
+    !greets &&
     !endsWithQuestion(message.content) &&
     saysSomething(message);
   const talk = mayBeAnswer

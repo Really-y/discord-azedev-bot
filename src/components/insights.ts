@@ -315,7 +315,15 @@ async function lookAround(
         : findTarget(interaction, lang, "replies"),
     loadCommunityHealth(),
   ]);
-  return { target, liveliest: health?.report.bestHour ?? null };
+  // The step was given earlier, and today's question is answered.
+  const next =
+    step && !target && stepSignal(step) === "dailyAnswers"
+      ? { text: tInsights(lang, "target_next_question") }
+      : null;
+  return {
+    target: target ?? next,
+    liveliest: health?.report.bestHour ?? null,
+  };
 }
 
 /** The member's own report, or what is needed before there is one. */

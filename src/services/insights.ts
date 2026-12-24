@@ -1,5 +1,6 @@
 import { generateText } from "./ai.js";
 import { db } from "./database.js";
+import { getUnanswered } from "./dailyQuestion.js";
 import { ensureUser } from "./points.js";
 import { whatIsPossible } from "./questFit.js";
 import {
@@ -69,7 +70,7 @@ export async function loadInsights(
 
   const today = dayKey();
   const userId = user.id;
-  const [rows, coffee, first, possible] = await Promise.all([
+  const [rows, coffee, first, fit, question] = await Promise.all([
     db.dailyActivity.findMany({
       where: { userId, day: { gte: insightsFrom(today) } },
     }),
@@ -82,7 +83,10 @@ export async function loadInsights(
     }),
     db.dailyActivity.aggregate({ where: { userId }, _min: { day: true } }),
     whatIsPossible(userId, today),
+    getUnanswered(discordId),
   ]);
+  // Nothing to answer today, or answered already: another step fits better.
+  const possible = { ...fit, hasDailyQuestion: question !== null };
   const motivation = isMotivationType(user.motivationType)
     ? user.motivationType
     : null;

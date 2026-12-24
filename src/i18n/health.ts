@@ -214,6 +214,7 @@ const az = {
     "Sabit mövzunu növbəti həftə aparmaq üçün bir üzvlə razılaş ki, sən olmayanda da davam etsin.",
   done_stickiness: "Mövzu vaxtında açılıb və sonunda növbəti tarix yazılıb.",
 
+  thanks_so_far: "Son 7 gündə: **{count}**.",
   week_dailyAnswers: "Günün sualına cavab (7 gün)",
   week_thanksGiven: "Təşəkkür (7 gün)",
   with_week_before: "{now} (əvvəlki 7 gün: {before})",
@@ -225,8 +226,7 @@ const az = {
     "Bu həftə həll olunan 3 sual tap və kömək edənə `/thanks` yaz. Səbəbini bir cümlə ilə de: “Deploy xətasını tapdı”.",
   alt_helping:
     "Sualı həll olunan 3 nəfərə xatırlat: kömək edən mesaja cavab olaraq `!təşəkkür` yazsın.",
-  done_helping:
-    "Ən azı 3 yeni təşəkkür var. Sayı aşağıda, “Təşəkkür (7 gün)” sətrindədir.",
+  done_helping: "Ən azı 3 yeni təşəkkür var.",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -443,6 +443,7 @@ const en: Record<keyof typeof az, string> = {
     "Agree with a member who will run next week's thread, so that it goes on without you.",
   done_stickiness: "The thread opened on time and ends with the next date.",
 
+  thanks_so_far: "In the last 7 days: **{count}**.",
   week_dailyAnswers: "Answers to the daily question (7 days)",
   week_thanksGiven: "Thanks (7 days)",
   with_week_before: "{now} (the 7 days before: {before})",
@@ -454,8 +455,7 @@ const en: Record<keyof typeof az, string> = {
     "Find 3 questions solved this week and use `/thanks` for whoever helped. Say why in one sentence: “Found the deploy bug”.",
   alt_helping:
     "Remind 3 people whose question was solved: they can reply `!thanks` to the message that helped.",
-  done_helping:
-    "There are at least 3 new thank-yous. The count is below, under “Thanks (7 days)”.",
+  done_helping: "There are at least 3 new thank-yous.",
 };
 
 export const tHealth = createTranslator({ az, en });

@@ -255,6 +255,11 @@ describe("weekly recap", () => {
       await db.waitingMessage.create({ data: { messageId: `m-${id}`, channelId: id, userId, createdAt } });
     }
     await noteMemberPost("a", "m-intro", "intro");
+    // Many introductions do not push the questions out.
+    for (let i = 0; i < 10; i++) {
+      await db.waitingMessage.create({ data: { messageId: `intro${i}`, channelId: "intro", userId, createdAt: new Date(+createdAt + 1 + i) } });
+      await noteMemberPost("a", `intro${i}`, "intro");
+    }
     expect((await stillOpen(guild)).map(({ channelId }) => channelId).sort()).toEqual(["another", "elsewhere", "open"]);
     await db.waitingMessage.deleteMany();
   });

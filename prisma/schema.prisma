@@ -247,7 +247,8 @@ model WaitingMessage {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   channelId String
   createdAt DateTime  @default(now())
-  /// What it seems to be about, as "backend,design".
+  /// What it asks or tells about, as "backend,design". "" is a question about
+  /// something else, null no question.
   topics    String?
   /// Set once members who offered to help were asked.
   askedAt   DateTime?
