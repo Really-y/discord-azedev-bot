@@ -8,6 +8,7 @@ import {
   clearSettingsCache,
   getAdminUserIds,
   getChannelIds,
+  getDailyHour,
   getGreeterRoleId,
   getLang,
   getRoleIds,
@@ -121,6 +122,8 @@ describe("setup", () => {
     const report = addChannel(guild, "admin-report");
     const veteran = addRole(guild, "Veteran");
     const elite = addRole(guild, "Elite", PermissionFlagsBits.Administrator);
+    // Belongs to another bot, so nobody can be given it.
+    const active = Object.assign(addRole(guild, "Active Member"), { managed: true });
     await ayar(guild, { subcommand: "setup" });
     const channels = await getChannelIds();
     const roles = await getRoleIds();
@@ -128,6 +131,7 @@ describe("setup", () => {
     expect(channels.adminReport).not.toBe(report.id);
     expect(roles.veteran).toBe(veteran.id);
     expect(roles.elit).not.toBe(elite.id);
+    expect(roles.activ).not.toBe(active.id);
   });
 
   it("does not take over a role while there are channels it cannot see", async () => {
@@ -180,6 +184,11 @@ describe("/ayar", () => {
   it("changes when the daily question is posted", async () => {
     await ayar(setupGuild(), { subcommand: "daily-hour", hour: 9 });
     expect(JSON.stringify(await ayar(setupGuild(), { subcommand: "view" }))).toContain("09:00");
+    // As a hand-written setting could be.
+    for (const [value, hour] of [["8", 8], ["20", 20], ["7", 10], ["21", 10], ["9.5", 10], ["x", 10]] as const) {
+      await setSetting(SETTING_KEYS.dailyQuestionHour, value);
+      expect(await getDailyHour()).toBe(hour);
+    }
     await setSetting(SETTING_KEYS.dailyQuestionHour, "");
   });
 

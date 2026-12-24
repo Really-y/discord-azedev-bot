@@ -455,6 +455,9 @@ describe("answering", () => {
     const blank = submit(env, env.question.id, newId(), "          ");
     await blank.run();
     expect(blank.interaction.last().embeds[0].title).toContain("çox qısadır");
+    const short = submit(env, env.question.id, newId(), " On hərf! ");
+    await short.run();
+    expect(short.interaction.last().embeds[0].title).toContain("çox qısadır");
     const gone = submit(env, "missing", newId(), "Uzun bir cavab");
     await gone.run();
     expect(gone.interaction.last().embeds[0].title).toContain("tapılmadı");

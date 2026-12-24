@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../src/services/database.js";
 import { askAboutWaitingQuestions, topicsWithoutHelper } from "../src/services/helpers.js";
 import { giveInsightsConsent } from "../src/services/insights.js";
+import { processMessage } from "../src/services/messageActivity.js";
 import { noteMemberPost } from "../src/services/memberPosts.js";
 import { findWaitingNewcomers } from "../src/services/newcomers.js";
 import { ensureUser } from "../src/services/points.js";
@@ -10,7 +11,7 @@ import { getAchievementStats } from "../src/services/progress.js";
 import { whatIsPossible } from "../src/services/questFit.js";
 import { addWaiting, findOverlooked, findWaiting } from "../src/services/waitingMessages.js";
 import { dayKey } from "../src/utils/time.js";
-import { fakeChannel, fakeGuild, fakeId, fakeMember } from "./helpers/discord.js";
+import { fakeChannel, fakeGuild, fakeId, fakeMember, fakeMessage, fakeUser } from "./helpers/discord.js";
 
 /**
  * What members were promised, checked at every place that reads or writes about
@@ -30,6 +31,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-08T08:00:00Z") });
   await db.waitingMessage.deleteMany();
   await db.coffeePair.deleteMany();
+  await db.hourlyActivity.deleteMany();
   await db.user.deleteMany();
 });
 afterEach(() => vi.useRealTimers());
@@ -40,6 +42,11 @@ describe("members who opted out", () => {
     await addWaiting(discordId, { channelId: "1", messageId: "2" });
     await noteMemberPost(discordId, "3", "answer");
     await ensureUser(discordId, "real-name");
+    const channel = fakeChannel();
+    const author = { ...fakeUser(), id: discordId };
+    await processMessage(fakeMessage({ author, channel, content: "Bu gün yeni bir layihəyə başladım" }) as never);
+    expect(await db.dailyActivity.count({ where: { user: { discordId } } })).toBe(0);
+    expect(await db.hourlyActivity.count()).toBe(0);
     expect(await db.waitingMessage.count()).toBe(0);
     expect(await db.memberPost.count({ where: { user: { discordId } } })).toBe(0);
     expect((await db.user.findUniqueOrThrow({ where: { discordId } })).username).toBe("");

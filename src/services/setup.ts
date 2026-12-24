@@ -424,12 +424,12 @@ async function setupRole(guild: Guild, spec: RoleSpec): Promise<SetupResult> {
     spec,
     fetch: (id) => guild.roles.fetch(id),
     findByName: () =>
-      [...guild.roles.cache.values()].find((role) => {
-        if (role.name !== spec.name) return false;
-        const problem = roleProblem(guild, role);
-        const allowed = problem !== "managed" && problem !== "dangerous";
-        return allowed && isPlainRole(guild, role);
-      }),
+      [...guild.roles.cache.values()].find(
+        (role) =>
+          role.name === spec.name &&
+          roleProblem(guild, role) !== "managed" &&
+          isPlainRole(guild, role),
+      ),
     canCreate:
       guild.members.me?.permissions.has(PermissionFlagsBits.ManageRoles) ??
       false,

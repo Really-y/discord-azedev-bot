@@ -81,8 +81,9 @@ it("checks where an answer goes, not where the form was opened", async () => {
 });
 
 it("does not count a voice channel where nobody can speak", () => {
+  let afkChannelId = "";
   const talking = (...members: ReturnType<typeof fakeMember>[]) => {
-    const guild = fakeGuild();
+    const guild = Object.assign(fakeGuild(), { afkChannelId });
     guild.channels.cache.set("v", { id: "v", isVoiceBased: () => true, members: new Map(members.map((m) => [m.id, m])) });
     return talkingMembers(guild as never).length;
   };
@@ -93,6 +94,8 @@ it("does not count a voice channel where nobody can speak", () => {
   // Someone who cannot hear the others is not in the conversation, nor is a music bot.
   expect(talking(person(), person({ deaf: true }))).toBe(0);
   expect(talking(person(), person({}, true))).toBe(0);
+  afkChannelId = "v";
+  expect(talking(person(), person())).toBe(0);
 });
 
 it("shows how votes are spread only when there are enough", () => {
