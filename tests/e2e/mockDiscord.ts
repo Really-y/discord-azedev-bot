@@ -195,6 +195,11 @@ export class MockDiscord {
 
   // ── Gateway ───────────────────────────────────────────
 
+  /** Ends the connection the way Discord does, for example 4004 after a token reset. */
+  closeConnection(code: number) {
+    this.socket?.close(code);
+  }
+
   private connect(socket: WebSocket) {
     this.socket = socket;
     socket.send(JSON.stringify({ op: 10, d: { heartbeat_interval: 41_250 } }));

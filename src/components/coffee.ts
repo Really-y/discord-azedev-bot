@@ -10,7 +10,9 @@ import { track } from "../services/progress.js";
 import type { ProgressEvent } from "../services/progress.js";
 import {
   CONFIRM_DAYS,
+  COFFEE_ENTRY,
   confirmMeeting,
+  withPairLock,
   joinButton,
   leaveButton,
 } from "../services/roulette.js";
@@ -47,6 +49,9 @@ async function postInThread(
   }
 }
 
+const alreadyPaidEmbed = (lang: Lang) =>
+  successEmbed(tCoffee(lang, "already_title"), tCoffee(lang, "already_body"));
+
 async function reward(
   interaction: ButtonInteraction,
   members: Extract<ConfirmResult, { status: "completed" }>["members"],
@@ -59,7 +64,7 @@ async function reward(
         discordId,
         username,
         xp: COFFEE_REWARD.xp,
-        points: { amount: COFFEE_REWARD.points, reason: "Coffee Roulette" },
+        points: { amount: COFFEE_REWARD.points, reason: COFFEE_ENTRY },
       }),
     })),
   );
@@ -81,6 +86,10 @@ async function reward(
       );
     }
   }
+  if (!members.some(({ discordId }) => discordId === interaction.user.id)) {
+    await interaction.editReply({ embeds: [alreadyPaidEmbed(lang)] });
+    return;
+  }
   await interaction.editReply({
     embeds: [
       successEmbed(
@@ -93,6 +102,8 @@ async function reward(
     ],
   });
   const [user1, user2] = members.map((member) => `<@${member.discordId}>`);
+  // Only one of them was still to be paid: the thread knows about the meeting.
+  if (!user2) return;
   await postInThread(
     interaction,
     tCoffee(lang, "complete_thread", { user1, user2, ...COFFEE_REWARD }),
@@ -103,7 +114,6 @@ async function confirm(
   interaction: ButtonInteraction,
   week: string,
 ): Promise<void> {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const lang = await getLang();
   const result = await confirmMeeting(interaction.user.id, week);
   switch (result.status) {
@@ -134,12 +144,7 @@ async function confirm(
     }
     case "already_complete":
       await interaction.editReply({
-        embeds: [
-          successEmbed(
-            tCoffee(lang, "already_title"),
-            tCoffee(lang, "already_body"),
-          ),
-        ],
+        embeds: [alreadyPaidEmbed(lang)],
       });
       return;
     case "not_member":
@@ -206,7 +211,10 @@ export const coffeeComponents: ComponentHandler = {
   async execute(interaction: ComponentInteraction, args: string[]) {
     if (!interaction.isButton()) return;
     const [action, week = ""] = args;
-    if (action === "done") await confirm(interaction, week);
+    if (action === "done") {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await withPairLock(week, () => confirm(interaction, week));
+    }
     if (action === "leave") await setParticipation(interaction, false);
     if (action === "join") await setParticipation(interaction, true);
   },

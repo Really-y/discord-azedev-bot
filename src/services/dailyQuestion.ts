@@ -9,11 +9,11 @@ import type { Client, EmbedBuilder, Message } from "discord.js";
 import { Prisma } from "@prisma/client";
 import type { DailyQuestion } from "@prisma/client";
 import { generateDailyQuestion } from "./ai.js";
-import { db } from "./database.js";
+import { db, checkWritable } from "./database.js";
 import { noteMemberPost } from "./memberPosts.js";
 import { ensureUser } from "./points.js";
 import { isOptedOut } from "./progress.js";
-import { fetchSendable } from "./setup.js";
+import { fetchSendable, fetchTextChannel } from "./setup.js";
 import { notePulseAsked, pulseQuestion } from "./pulse.js";
 import {
   getChannelIds,
@@ -169,7 +169,7 @@ async function removePost(
       });
     });
   await attempt(async () => {
-    const channel = await fetchSendable(client, channelId);
+    const channel = await fetchTextChannel(client, channelId);
     if (channel && messageId) await channel.messages.delete(messageId);
   });
   // Separately, because it needs Manage Threads.
@@ -201,22 +201,43 @@ export function postDailyQuestion(
  * look empty. An answer later today does not cut it short, and the day after a
  * new one is posted in any case.
  */
-async function isStillOpen(day: string, channelId: string): Promise<boolean> {
+async function isStillOpen(
+  client: Client,
+  day: string,
+  channelId: string,
+): Promise<boolean> {
   const yesterday = await db.dailyQuestion.findUnique({
     where: { date: dayKeyToDate(addDays(day, -1)) },
-    select: {
-      channelId: true,
-      messageId: true,
-      participations: { select: { createdAt: true } },
-    },
+    include: { participations: { select: { createdAt: true } } },
   });
   // In a channel that is no longer used, nobody will answer it.
   if (!yesterday?.messageId || yesterday.channelId !== channelId) return false;
   const hour = await getDailyHour();
-  return yesterday.participations.every(
-    ({ createdAt }) =>
-      dayKey(createdAt) === day && localHour(createdAt) >= hour,
+  const isLate = (time: Date) =>
+    dayKey(time) === day && localHour(time) >= hour;
+  if (yesterday.participations.length > 0) {
+    return yesterday.participations.every(({ createdAt }) => isLate(createdAt));
+  }
+  // Answers from while the bot was offline were not counted.
+  const messages = await latestMessages(
+    client,
+    yesterday.threadId ?? yesterday.channelId,
   );
+  return !messages.some(
+    (message) =>
+      answerAuthor(message, yesterday) !== null && !isLate(message.createdAt),
+  );
+}
+
+async function latestMessages(
+  client: Client,
+  channelId: string,
+): Promise<Message[]> {
+  const channel = await fetchTextChannel(client, channelId);
+  const messages = await channel?.messages
+    .fetch({ limit: FELLOW_SEARCH_LIMIT })
+    .catch(() => null);
+  return messages ? [...messages.values()] : [];
 }
 
 /**
@@ -246,7 +267,7 @@ async function postLocked(
     return { status: "already_posted" };
   }
   const { dailyQuestion: channelId } = await getChannelIds();
-  if (!replace && (await isStillOpen(day, channelId))) {
+  if (!replace && (await isStillOpen(client, day, channelId))) {
     return { status: "still_open" };
   }
   if (existing && existing._count.participations > 0) {
@@ -267,6 +288,8 @@ async function postLocked(
   // A replacement does not notify people a second time.
   const ping = pingRoleId && !existing?.messageId ? pingRoleId : null;
 
+  // A bot that cannot take notes would post it again every hour.
+  await checkWritable();
   let message: Message;
   try {
     message = await channel.send({
@@ -492,15 +515,11 @@ export async function findFellowAnswer(
   channelId: string,
   discordId: string,
 ): Promise<{ discordId: string; url: string } | null> {
-  const channel = await fetchSendable(client, channelId);
-  const messages = await channel?.messages
-    .fetch({ limit: FELLOW_SEARCH_LIMIT })
-    .catch(() => null);
-  if (!messages) return null;
+  const messages = await latestMessages(client, channelId);
   const replied = new Set(
     messages.map(({ reference }) => reference?.messageId),
   );
-  const answers = [...messages.values()].flatMap((message) => {
+  const answers = messages.flatMap((message) => {
     const author = answerAuthor(message, question);
     return author && author !== discordId ? [{ author, message }] : [];
   });

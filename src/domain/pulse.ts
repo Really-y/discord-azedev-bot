@@ -1,5 +1,5 @@
 import { MIN_GROUP_SIZE } from "./health.js";
-import { addDays, daysBetween, weekStart } from "../utils/time.js";
+import { addDays, daysBetween, localMoment, weekStart } from "../utils/time.js";
 
 /**
  * One question a week, in this order. The first three are the needs from
@@ -50,14 +50,10 @@ export function canOpenPulse(day: string, hour: number): boolean {
   );
 }
 
-/** Whether a pulse opened on `openedDay` has passed its Thursday 12:00. */
-export function isPulseOver(
-  openedDay: string,
-  day: string,
-  hour: number,
-): boolean {
+/** Thursday 12:00 of the week in which a pulse was opened. */
+export function pulseEnd(openedDay: string): Date {
   const closeDay = addDays(weekStart(openedDay), CLOSE_AFTER_DAYS);
-  return day > closeDay || (day === closeDay && hour >= PULSE_HOUR);
+  return localMoment(closeDay, `${PULSE_HOUR}:00`);
 }
 
 /**

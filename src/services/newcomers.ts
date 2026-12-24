@@ -390,3 +390,14 @@ export async function claimAlert(
   });
   return claimed.count === 1;
 }
+
+/** Lets the next run alert again, when Discord could not be reached. */
+export async function releaseAlert(
+  userId: string,
+  kind: "alertedAt" | "remindedAt",
+): Promise<void> {
+  await db.newcomerWatch.updateMany({
+    where: { userId },
+    data: { [kind]: null },
+  });
+}

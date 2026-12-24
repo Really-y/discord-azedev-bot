@@ -40,6 +40,7 @@ export async function awardPoints(
         amount,
         type: "EARN",
         description,
+        createdAt: new Date(),
       },
     }),
   ]);

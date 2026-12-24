@@ -303,6 +303,8 @@ describe("greeter alerts", () => {
   beforeEach(() => {
     channel = fakeChannel();
     channel.messages.fetch = vi.fn(async () => new Collection());
+    // Without a guild the number of greeters is not checked.
+    delete channel.guild;
     channels.set(channel.id, channel);
   });
 
@@ -482,10 +484,23 @@ describe("greeter alerts", () => {
     expect((await watchOf(id))!.repliedAt).toEqual(createdAt);
   });
 
+  it("tries again when Discord was unreachable", async () => {
+    await firstMessage(fakeId(), new Date(), { channelId: channel.id });
+    advance(30 * MINUTE);
+    const { send } = channel;
+    channel.send = async () => { throw new Error("getaddrinfo ENOTFOUND discord.com"); };
+    await runNewcomerAlerts(client);
+    channel.send = send;
+    await runNewcomerAlerts(client);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(1);
+  });
+
   it("does not retry a failed alert and caps alerts per run", async () => {
     const broken = fakeChannel();
     broken.messages.fetch = vi.fn(async () => { throw new Error("Missing Access"); });
-    broken.send = vi.fn(async () => { throw new Error("Unknown message"); });
+    delete broken.guild;
+    broken.send = vi.fn(async () => { throw Object.assign(new Error("Unknown message"), { status: 400 }); });
     channels.set(broken.id, broken);
     await firstMessage(fakeId(), new Date(), { channelId: broken.id });
     await firstMessage(fakeId(), new Date(), { channelId: "deleted" });

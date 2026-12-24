@@ -1,7 +1,9 @@
-import { PermissionsBitField } from "discord.js";
+import { Collection, PermissionsBitField, Status } from "discord.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { runCommunityGoal } from "../src/cron/communityGoal.js";
+import { onceAWeek } from "../src/cron/onceAWeek.js";
 import { runPulse } from "../src/cron/pulse.js";
+import { runVoiceTick } from "../src/cron/voiceActivity.js";
 import { guildMemberAddEvent } from "../src/events/guildMemberAdd.js";
 import { ensureGoal } from "../src/services/communityGoal.js";
 import { db } from "../src/services/database.js";
@@ -12,6 +14,7 @@ import { track } from "../src/services/progress.js";
 import {
   addAdminUserId, clearSettingsCache, getAdminUserIds, removeAdminUserId, setSetting, SETTING_KEYS,
 } from "../src/services/settings.js";
+import { fetchSendable, fetchTextChannel } from "../src/services/setup.js";
 import { fakeChannel, fakeGuild, fakeId, fakeMember, fakeUser } from "./helpers/discord.js";
 import { dayKey } from "../src/utils/time.js";
 
@@ -49,6 +52,38 @@ async function community() {
   await setSetting(SETTING_KEYS.communityChannelId, "community");
   return { channel, edit, state, client: { channels: { fetch: async () => channel } } as never };
 }
+
+it("posts nothing that it could not remember afterwards", async () => {
+  const run = vi.fn(async () => true);
+  // Prisma's errors are printed as well.
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  await db.$queryRaw`PRAGMA query_only = ON`;
+  await expect(onceAWeek("test", run)).rejects.toThrow();
+  await db.$queryRaw`PRAGMA query_only = OFF`;
+  expect(run).not.toHaveBeenCalled();
+  await onceAWeek("test", run);
+  await onceAWeek("test", run);
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+it("counts no voice time while the connection is lost", async () => {
+  const guild = { id: "1", get channels() { throw new Error("must not be read"); } };
+  const client = { ws: { shards: new Collection([[0, { status: Status.Reconnecting }]]) }, guilds: { cache: new Map([["1", guild]]) } };
+  await runVoiceTick(client as never);
+});
+
+it("uses only channels of its server in which it may write", async () => {
+  const channel = fakeChannel();
+  const client = { channels: { fetch: async () => channel } } as never;
+  vi.stubEnv("DISCORD_GUILD_ID", "1");
+  channel.guild = { members: { me: {} } };
+  expect(await fetchSendable(client, channel.id)).toBe(channel);
+  channel.permissionsFor = () => new PermissionsBitField(PermissionsBitField.Flags.ViewChannel);
+  expect(await fetchSendable(client, channel.id)).toBeNull();
+  expect(await fetchTextChannel(client, channel.id)).toBe(channel);
+  vi.stubEnv("DISCORD_GUILD_ID", "2");
+  expect(await fetchTextChannel(client, channel.id)).toBeNull();
+});
 
 it("takes admin rights away together with the line in .env", async () => {
   vi.stubEnv("ADMIN_USER_IDS", "1, 2");

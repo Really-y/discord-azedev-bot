@@ -123,6 +123,19 @@ describe("weekly run", () => {
     expect(channel.sent).toHaveLength(2);
   });
 
+  it("settles last week on Tuesday when the bot was offline on Monday", async () => {
+    await previousGoal();
+    const { channel, tick } = setup();
+    at("2026-07-08", "12:30");
+    await tick();
+    at("2026-07-12", "20:00");
+    await answer("a", 10);
+    at("2026-07-14", "10:30");
+    await tick();
+    expect(await goalRewards("a")).toBe(1);
+    expect(channel.sent.map((post) => post.embeds[0].title)).toHaveLength(3);
+  });
+
   it("resumes paying after a restart in the middle", async () => {
     await previousGoal();
     at("2026-07-07", "10:30");

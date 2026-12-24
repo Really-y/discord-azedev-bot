@@ -1,18 +1,20 @@
-import { Collection } from "discord.js";
-import type { Client, Message, SendableChannels } from "discord.js";
+import type { Client } from "discord.js";
 import { scheduleJob } from "./schedule.js";
 import { tOnboarding } from "../i18n/onboarding.js";
 import {
   claimAlert,
   findWaitingNewcomers,
   markAnswered,
+  releaseAlert,
 } from "../services/newcomers.js";
+import { findAnswer } from "../services/answers.js";
 import { closeCalls } from "../services/calls.js";
 import { noteMemberPost } from "../services/memberPosts.js";
 import { forgetWaiting } from "../services/waitingMessages.js";
 import type { WaitingNewcomer } from "../services/newcomers.js";
 import { getGreeterRoleId, getLang } from "../services/settings.js";
 import { logger } from "../utils/logger.js";
+import { isOutage } from "../utils/outage.js";
 import { localHour } from "../utils/time.js";
 
 const MINUTE_MS = 60_000;
@@ -27,30 +29,6 @@ const DAY_ENDS_AT = 23;
 /** A raid must not turn into a stream of role pings. */
 const ALERTS_PER_RUN = 3;
 
-/**
- * When someone first answered in a way the message counters do not see: by
- * mentioning the newcomer, or with a reply as short as "👋".
- */
-async function findAnswer(
-  channel: SendableChannels,
-  newcomer: WaitingNewcomer,
-): Promise<Date | null> {
-  const later = await channel.messages
-    .fetch({ after: newcomer.messageId, limit: 100 })
-    .catch(() => null);
-  const answers = (later ?? new Collection<string, Message>()).filter(
-    (message) =>
-      !message.author.bot &&
-      message.author.id !== newcomer.discordId &&
-      (message.reference?.messageId === newcomer.messageId ||
-        message.mentions.users.has(newcomer.discordId)),
-  );
-  if (answers.size === 0) return null;
-  return new Date(
-    Math.min(...answers.map((message) => message.createdTimestamp)),
-  );
-}
-
 async function alertGreeters(
   client: Client,
   newcomer: WaitingNewcomer,
@@ -59,7 +37,10 @@ async function alertGreeters(
 ): Promise<void> {
   const channel = await client.channels
     .fetch(newcomer.channelId)
-    .catch(() => null);
+    .catch((error: unknown) => {
+      if (isOutage(error)) throw error;
+      return null;
+    });
   if (channel?.isSendable()) {
     const answeredAt = await findAnswer(channel, newcomer);
     if (answeredAt) {
@@ -76,7 +57,7 @@ async function alertGreeters(
   // Claimed even when the channel is unusable, so it is not retried all day.
   if (!(await claimAlert(newcomer.userId, kind)) || !channel?.isSendable())
     return;
-  const { id } = await channel.send({
+  const alert = {
     content: tOnboarding(
       await getLang(),
       kind === "alertedAt" ? "alert" : "alert_again",
@@ -85,6 +66,10 @@ async function alertGreeters(
     // Fails when the message was deleted, and then there is nothing to answer.
     reply: { messageReference: newcomer.messageId, failIfNotExists: true },
     allowedMentions: { roles: [roleId], repliedUser: false },
+  };
+  const { id } = await channel.send(alert).catch(async (error: unknown) => {
+    if (isOutage(error)) await releaseAlert(newcomer.userId, kind);
+    throw error;
   });
   // Greeters may reply to the alert instead of the newcomer.
   await noteMemberPost(newcomer.discordId, id, "alert", newcomer);

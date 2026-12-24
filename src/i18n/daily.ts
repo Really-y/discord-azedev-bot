@@ -53,7 +53,7 @@ const az = {
     "Üzvlər bugünkü suala artıq cavab verib. Sualı dəyişsəm, onların cavabları mənasını itirər.",
   trigger_no_channel_title: "Kanal tapılmadı",
   trigger_no_channel_body:
-    "Günün sualı üçün kanal seçilməyib və ya bot onu görmür. `/ayar` ilə kanal seç.",
+    "Günün sualı üçün kanal seçilməyib və ya bot orada yaza bilmir. `/ayar view` səbəbi göstərir, kanalı `/ayar channel` ilə seç.",
   trigger_failed_title: "Sual paylaşılmadı",
   trigger_failed_body:
     "Botun {channel} kanalında mesaj və embed göndərmək icazəsini yoxla.",
@@ -124,7 +124,7 @@ const en: Record<keyof typeof az, string> = {
     "Members have already answered today's question. Replacing it would leave their answers without context.",
   trigger_no_channel_title: "Channel not found",
   trigger_no_channel_body:
-    "No channel is set for the daily question, or the bot cannot see it. Choose one with `/ayar`.",
+    "No channel is set for the daily question, or the bot cannot write there. `/ayar view` shows why, and `/ayar channel` sets the channel.",
   trigger_failed_title: "Question not posted",
   trigger_failed_body:
     "Check that the bot may send messages and embeds in {channel}.",

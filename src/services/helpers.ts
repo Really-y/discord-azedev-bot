@@ -19,6 +19,8 @@ import { tHelpers } from "../i18n/helpers.js";
 import type { Lang } from "../i18n/translate.js";
 import { logger } from "../utils/logger.js";
 import { dayKey, localHour, weekdayIndex } from "../utils/time.js";
+import { isOutage } from "../utils/outage.js";
+import { findAnswer } from "./answers.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -125,16 +127,6 @@ export async function noteHelperAnswered(discordId: string): Promise<void> {
   });
 }
 
-/** The server's fault, not that of the message: worth another try later. */
-function isOutage(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    "status" in error &&
-    typeof error.status === "number" &&
-    error.status >= 500
-  );
-}
-
 async function askHelpers(
   client: Client,
   question: Question,
@@ -152,6 +144,11 @@ async function askHelpers(
 
   const askedAt = new Date();
   const { messageId, channelId, userId, user } = question;
+  const { discordId } = user;
+  if (await findAnswer(channel, { messageId, discordId })) {
+    await db.waitingMessage.deleteMany({ where: { messageId } });
+    return;
+  }
   // With the earlier parts of a question that was split over several messages.
   const claimed = await db.waitingMessage.updateMany({
     where: { channelId, userId, askedAt: null, talkedAt: null },

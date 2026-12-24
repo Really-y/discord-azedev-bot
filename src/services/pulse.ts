@@ -3,7 +3,7 @@ import type { Pulse } from "@prisma/client";
 import { db } from "./database.js";
 import {
   isPulseDimension,
-  isPulseOver,
+  pulseEnd,
   nextDimension,
   summarisePulse,
 } from "../domain/pulse.js";
@@ -11,7 +11,7 @@ import type { PulseDimension, PulseResult } from "../domain/pulse.js";
 import { tPulse } from "../i18n/pulse.js";
 import type { Lang } from "../i18n/translate.js";
 import { withLock } from "../utils/lock.js";
-import { dayKey, isoWeek, localHour } from "../utils/time.js";
+import { dayKey, isoWeek } from "../utils/time.js";
 
 export interface ClosedPulse {
   id: string;
@@ -22,6 +22,8 @@ export interface ClosedPulse {
   result: PulseResult | null;
   /** The result when the same question was asked before. */
   previous: PulseResult | null;
+  /** Whether it closed so long ago that its result is no longer news. */
+  isOld: boolean;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -103,23 +105,19 @@ export async function votePulse(
 
 /** Closes every pulse past its time, whether or not Discord can be reached. */
 export async function closeOverduePulses(): Promise<void> {
-  const today = dayKey();
-  const hour = localHour();
   const open = await db.pulse.findMany({ where: { closedAt: null } });
   for (const pulse of open) {
-    if (isPulseOver(dayKey(pulse.openedAt), today, hour)) {
-      await closePulse(pulse);
-    }
+    // After downtime, too, it counts as closed when it was due: a result from
+    // last week is not news.
+    const end = pulseEnd(dayKey(pulse.openedAt));
+    if (end.getTime() <= Date.now()) await closePulse(pulse, end);
   }
 }
 
-/** Closed pulses whose result is still to be posted. Old ones are let go. */
+/** Closed pulses whose question in the channel does not show it yet. */
 export async function unannouncedPulses(): Promise<ClosedPulse[]> {
   const closed = await db.pulse.findMany({
-    where: {
-      closedAt: { gte: new Date(Date.now() - ANNOUNCE_WITHIN_MS) },
-      channelId: { not: null },
-    },
+    where: { closedAt: { not: null }, channelId: { not: null } },
   });
   const described = await Promise.all(closed.map(describePulse));
   return described.filter((pulse) => pulse !== null);
@@ -133,7 +131,7 @@ export async function markPulseAnnounced(id: string): Promise<void> {
   });
 }
 
-async function closePulse(pulse: Pulse): Promise<void> {
+async function closePulse(pulse: Pulse, closedAt: Date): Promise<void> {
   await pulseLock(pulse.id, async () => {
     if (!pulse.messageId) {
       // Never reached the channel. Removing it keeps its question in rotation.
@@ -144,7 +142,7 @@ async function closePulse(pulse: Pulse): Promise<void> {
     }
     await db.pulse.updateMany({
       where: { id: pulse.id, closedAt: null },
-      data: { closedAt: new Date(), secret: null },
+      data: { closedAt, secret: null },
     });
   });
 }
@@ -158,7 +156,7 @@ async function pulseResult(pulseId: string): Promise<PulseResult | null> {
 }
 
 async function describePulse(pulse: Pulse): Promise<ClosedPulse | null> {
-  const { id, dimension, channelId, messageId, openedAt } = pulse;
+  const { id, dimension, channelId, messageId, openedAt, closedAt } = pulse;
   if (!isPulseDimension(dimension)) return null;
   const previous = await db.pulse.findFirst({
     where: { dimension, closedAt: { not: null }, openedAt: { lt: openedAt } },
@@ -172,6 +170,8 @@ async function describePulse(pulse: Pulse): Promise<ClosedPulse | null> {
     messageId,
     result: await pulseResult(id),
     previous: before,
+    isOld:
+      closedAt !== null && closedAt.getTime() < Date.now() - ANNOUNCE_WITHIN_MS,
   };
 }
 

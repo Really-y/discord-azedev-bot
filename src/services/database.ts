@@ -14,10 +14,18 @@ export async function checkDatabase(): Promise<void> {
     const table = (model[0].toLowerCase() + model.slice(1)) as "user";
     await db[table].findFirst();
   }
+  await checkWritable();
+}
+
+/**
+ * Throws when nothing can be written, for example on a full disk. To be called
+ * before a post that is only remembered afterwards.
+ */
+export async function checkWritable(): Promise<void> {
   const value = new Date().toISOString();
   await db.setting.upsert({
-    where: { key: "LAST_START" },
+    where: { key: "LAST_WRITE" },
     update: { value },
-    create: { key: "LAST_START", value },
+    create: { key: "LAST_WRITE", value },
   });
 }

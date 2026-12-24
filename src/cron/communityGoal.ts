@@ -15,11 +15,14 @@ import {
 } from "../services/communityGoal.js";
 import type { GoalStatus } from "../services/communityGoal.js";
 import { getChannelIds, getLang } from "../services/settings.js";
-import { fetchSendable } from "../services/setup.js";
+import { fetchSendable, fetchTextChannel } from "../services/setup.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
 import { withLock } from "../utils/lock.js";
 import { logger } from "../utils/logger.js";
 import { addDays, dayKey, localHour, weekdayIndex } from "../utils/time.js";
+
+/** Until Thursday, last week's goal can still be completed and paid. */
+const SETTLE_UNTIL_WEEKDAY = 3;
 
 /** Text last shown per week, so an unchanged message is not edited hourly. */
 const shown = new Map<string, string>();
@@ -29,7 +32,7 @@ async function findMessage(
   { goal }: GoalStatus,
 ): Promise<Message | null> {
   if (!goal.channelId || !goal.messageId) return null;
-  const channel = await fetchSendable(client, goal.channelId);
+  const channel = await fetchTextChannel(client, goal.channelId);
   return channel?.messages.fetch(goal.messageId).catch(() => null) ?? null;
 }
 
@@ -134,8 +137,9 @@ export function runCommunityGoal(client: Client): Promise<void> {
 
     const lang = await getLang();
     const today = dayKey();
-    // Whatever happened after the last run on Sunday still counts.
-    if (weekdayIndex(today) === 0) {
+    // Whatever happened after the last run on Sunday still counts, also when
+    // the bot was offline at the turn of the week.
+    if (weekdayIndex(today) <= SETTLE_UNTIL_WEEKDAY) {
       await updateGoal(client, channel, addDays(today, -7), lang);
     }
     if (canStartGoal(today, localHour())) await ensureGoal(today);

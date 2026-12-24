@@ -124,6 +124,10 @@ describe("topics and fallbacks", () => {
     expect(cleanQuestion('  "Niyə?"\n')).toBe("Niyə?");
     expect(cleanQuestion("x".repeat(500))).toBeNull();
     expect(cleanQuestion(null)).toBeNull();
+    for (const junk of ["OK", '{"error":"overloaded?"}', "Bağışlayın, kömək edə bilmərəm.", "Əlbəttə! Budur sual: Hansı editor?"]) {
+      expect(cleanQuestion(junk)).toBeNull();
+    }
+    expect(cleanQuestion("Bu həftə nə öyrəndin? Bir cümlə bəs edir.")).not.toBeNull();
   });
 });
 
@@ -148,6 +152,15 @@ describe("a question nobody answered", () => {
     await submit(env, env.question.id, newId(), "Məncə Git daha rahatdır").run();
     expect((await postDailyQuestion(env.client)).status).toBe("still_open");
     next(2);
+    expect((await postDailyQuestion(env.client)).status).toBe("posted");
+  });
+
+  it("makes way when it was answered while the bot was offline", async () => {
+    const env = await posted();
+    const answer = fakeMessage({ channel: env.thread, content: "Məncə Git daha rahatdır" });
+    Object.assign(answer, { channelId: env.question.threadId, createdAt: new Date(), reference: null });
+    env.thread.messages.fetch = vi.fn(async () => new Collection([[answer.id, answer]]));
+    next(1);
     expect((await postDailyQuestion(env.client)).status).toBe("posted");
   });
 

@@ -89,6 +89,15 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
 
    Loglar: `pm2 logs azedev`. `--kill-timeout` vacibdir: bot dayananda başladığı paylaşımı bitirir, yoxsa eyni paylaşım iki dəfə gedə bilər.
 
+**Ehtiyat nüsxəsi (backup):** xallar və səviyyələr yalnız bir faylda, `prisma/dev.db`-dədir. Bot işləyərkən onu `cp` ilə köçürmə, nüsxə yarımçıq qala bilər. Layihə qovluğunda bunu yaz:
+
+```bash
+mkdir -p ~/azedev-backup
+echo "VACUUM INTO '$HOME/azedev-backup/$(date +%F).db'" | npx prisma db execute --stdin --schema prisma/schema.prisma
+```
+
+Həftədə bir dəfə kifayətdir. Faylı başqa kompüterə də köçür və köhnə nüsxələri sil: `/mydata delete` onlara çatmır.
+
 **Bir funksiyanı söndürmək:** `/ayar off` ilə onun kanalını və ya rolunu seç. Kanalı silmək kifayət deyil: bot günün sualı, Coffee Roulette və liderlər kanallarını növbəti dəfə işə düşəndə yenidən yaradır.
 
 ### Köhnə versiyadan keçid
@@ -104,6 +113,7 @@ npm start                                # daimi işləmək üçün: yuxarıdak�
 ```
 
 - `P3005` xətası çıxsa, bir dəfə `npx prisma migrate resolve --applied 20260708144254_init` yaz, sonra `npx prisma migrate deploy` əmrini təkrarla.
+- Yenilənmə yarımçıq kəsilsə (`P3009`), nüsxəni geri qaytar (`cp prisma/dev.backup.db prisma/dev.db`) və `npx prisma migrate deploy` əmrini təkrarla.
 - `.env` faylını yeni `.env.example` ilə müqayisə et və çatışmayan sətirləri əlavə et.
 
 **Bot işə düşəndən sonra:**

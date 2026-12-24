@@ -20,6 +20,7 @@ import { tReengagement } from "../i18n/reengagement.js";
 import type { Lang } from "../i18n/translate.js";
 import { infoEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
+import { isOutage } from "../utils/outage.js";
 import { addDays, dayKey } from "../utils/time.js";
 
 /** Spacing between DMs. Discord flags bots that open many of them at once. */
@@ -121,13 +122,13 @@ export async function sendReminders(
 ): Promise<number> {
   const members = await db.user.findMany({
     where: dueMembers(new Date()),
-    select: { discordId: true, reminderCount: true },
+    select: { discordId: true, reminderCount: true, lastReminderAt: true },
   });
   if (members.length === 0) return 0;
   const [topics, lang] = await Promise.all([findTopics(client), getLang()]);
 
   let sent = 0;
-  for (const { discordId, reminderCount } of members) {
+  for (const { discordId, reminderCount, lastReminderAt } of members) {
     const isLast = reminderCount === MAX_REMINDERS_PER_ABSENCE - 1;
     const topic = pickReminderTopic(topics, isLast);
     if (!topic) continue;
@@ -143,6 +144,13 @@ export async function sendReminders(
       sent += 1;
     } catch (error) {
       if (isDmClosed(error)) await disableReminders(discordId);
+      if (isOutage(error)) {
+        // It did not arrive, so it does not use up one of the few reminders.
+        await db.user.updateMany({
+          where: { discordId, reminderCount: reminderCount + 1 },
+          data: { reminderCount, lastReminderAt },
+        });
+      }
       logger.warn("Could not send reminder", {
         error: error instanceof Error ? error.message : String(error),
       });

@@ -229,6 +229,7 @@ export function fakeChannel(id = fakeId()) {
     isThread: () => false,
     isDMBased: () => false,
     isVoiceBased: () => false,
+    guild: { members: { me: null } },
     toString: () => `<#${id}>`,
     guildId: "1",
     permissionsFor: () => new PermissionsBitField(PermissionsBitField.All),

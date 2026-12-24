@@ -24,6 +24,7 @@ import {
   ROULETTE_ACTIVE_WINDOW_DAYS,
 } from "../utils/constants.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
+import { withLock } from "../utils/lock.js";
 import { logger } from "../utils/logger.js";
 import {
   addDays,
@@ -62,9 +63,15 @@ const AVAILABLE = {
   leftAt: null,
 } as const;
 
+const MEMBER = {
+  id: true,
+  discordId: true,
+  username: true,
+  trackingOptOut: true,
+} as const;
 const WITH_MEMBERS = {
-  user1: { select: { discordId: true, username: true } },
-  user2: { select: { discordId: true, username: true } },
+  user1: { select: MEMBER },
+  user2: { select: MEMBER },
 } as const;
 
 type PairWithMembers = Prisma.CoffeePairGetPayload<{
@@ -454,6 +461,34 @@ export async function runCoffeeRound(client: Client): Promise<boolean> {
   return true;
 }
 
+/** For confirming a meeting together with paying for it. */
+export function withPairLock<T>(
+  week: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  return withLock(`coffee-confirm:${week}`, work);
+}
+
+export const COFFEE_ENTRY = "Coffee Roulette";
+
+async function unpaidMembers<T extends { id: string; trackingOptOut: boolean }>(
+  { user1, user2 }: { user1: T; user2: T },
+  completedAt: Date,
+): Promise<T[]> {
+  const paid = await db.transaction.findMany({
+    where: {
+      userId: { in: [user1.id, user2.id] },
+      description: COFFEE_ENTRY,
+      createdAt: { gte: completedAt },
+    },
+    select: { userId: true },
+  });
+  return [user1, user2].filter(
+    ({ id, trackingOptOut }) =>
+      !trackingOptOut && paid.every(({ userId }) => userId !== id),
+  );
+}
+
 export type ConfirmResult =
   | { status: "not_member" | "expired" | "already_complete" }
   | { status: "waiting"; partnerId: string; first: boolean }
@@ -463,8 +498,8 @@ export type ConfirmResult =
     };
 
 /**
- * Notes that a member met their partner in `week`. Exactly one call returns
- * "completed", and only that caller may hand out rewards.
+ * Notes that a member met their partner in `week`. Whoever gets "completed" must
+ * reward the members in it before anyone else confirms (see `withPairLock`).
  */
 export async function confirmMeeting(
   discordId: string,
@@ -475,7 +510,13 @@ export async function confirmMeeting(
     include: WITH_MEMBERS,
   });
   if (!pair) return { status: "not_member" };
-  if (pair.completedAt) return { status: "already_complete" };
+  if (pair.completedAt) {
+    // Without an entry in the ledger the bot stopped before it could pay.
+    const unpaid = await unpaidMembers(pair, pair.completedAt);
+    return unpaid.length > 0
+      ? { status: "completed", members: unpaid }
+      : { status: "already_complete" };
+  }
   if (Date.now() - pair.pairedAt.getTime() > CONFIRM_DAYS * DAY_MS) {
     return { status: "expired" };
   }

@@ -476,6 +476,18 @@ describe("confirming", () => {
     expect(results.filter((r) => r.status === "completed")).toHaveLength(1);
   });
 
+  it("pays later what a crash left unpaid, once", async () => {
+    const { a, b } = await pair();
+    await db.coffeePair.updateMany({ data: { user1Confirmed: true, user2Confirmed: true, completedAt: new Date() } });
+    await Promise.all([click(a, `done:${WEEK}`), click(a, `done:${WEEK}`), click(b, `done:${WEEK}`)]);
+    expect(await db.transaction.count({ where: { user: { discordId: { in: [a, b] } }, description: "Coffee Roulette" } })).toBe(2);
+    expect((await click(b, `done:${WEEK}`)).text()).toContain("artıq təsdiqlənib");
+    // Nothing is recorded for someone who opted out, so nothing is owed either.
+    await db.transaction.deleteMany({ where: { user: { discordId: b } } });
+    await db.user.update({ where: { discordId: b }, data: { trackingOptOut: true } });
+    expect((await click(a, `done:${WEEK}`)).text()).toContain("artıq təsdiqlənib");
+  });
+
   it("rejects outsiders and late confirmations", async () => {
     const { a, b } = await pair();
     const outsider = await addUser();

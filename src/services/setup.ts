@@ -14,6 +14,7 @@ import type {
   Role,
   SendableChannels,
 } from "discord.js";
+import { homeGuildId, isHomeGuild } from "./homeGuild.js";
 import {
   getSetting,
   setSetting,
@@ -208,13 +209,34 @@ export function isPlainRole(guild: Guild, role: Role): boolean {
   );
 }
 
-export async function fetchSendable(
+/** A channel of this server, also one where the bot may only read. */
+export async function fetchTextChannel(
   client: Client,
   channelId: string | null,
 ): Promise<SendableChannels | null> {
   if (!channelId) return null;
   const channel = await client.channels.fetch(channelId).catch(() => null);
-  return channel?.isSendable() ? channel : null;
+  if (!channel?.isSendable()) return null;
+  // Saved before the bot was moved to another server.
+  const isElsewhere =
+    !channel.isDMBased() && homeGuildId() && !isHomeGuild(channel.guildId);
+  return isElsewhere ? null : channel;
+}
+
+export async function fetchSendable(
+  client: Client,
+  channelId: string | null,
+): Promise<SendableChannels | null> {
+  const channel = await fetchTextChannel(client, channelId);
+  if (!channel || channel.isDMBased()) return channel;
+  const { me } = channel.guild.members;
+  const needed = [
+    PermissionFlagsBits.ViewChannel,
+    channel.isThread()
+      ? PermissionFlagsBits.SendMessagesInThreads
+      : PermissionFlagsBits.SendMessages,
+  ];
+  return !me || channel.permissionsFor(me).has(needed) ? channel : null;
 }
 
 export function isPublicChannel(
@@ -255,10 +277,14 @@ export function channelProblem(
 const UNKNOWN_CODES: readonly unknown[] = [
   10003, // Unknown Channel
   10011, // Unknown Role
+  // A channel of another server, from before the bot was moved. Discord lists
+  // every channel of this one, so those are found without asking.
+  50001, // Missing Access
+  "GuildChannelUnowned",
 ];
 
 /**
- * Looks up a configured item. Only a clear "it does not exist" gives null: a
+ * Looks up a configured item. Only a clear "it is not here" gives null: a
  * network error must not lead to a duplicate being created.
  */
 async function fetchExisting<T>(fetch: () => Promise<T | null>) {

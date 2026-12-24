@@ -153,7 +153,8 @@ describe("sendReminders", () => {
     const id = await member();
     sendError = Object.assign(new Error("Service unavailable"), { code: 0 });
     expect(await sendReminders(client, noWait)).toBe(0);
-    expect((await user(id)).dmOptIn).toBe(true);
+    // It did not arrive, so it does not use up one of the two.
+    expect(await user(id)).toMatchObject({ dmOptIn: true, reminderCount: 0, lastReminderAt: null });
     advance(8);
     await postQuestion();
     sendError = Object.assign(new Error("Cannot send messages to this user"), { code: 50007 });

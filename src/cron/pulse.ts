@@ -12,7 +12,7 @@ import {
 } from "../services/pulse.js";
 import type { ClosedPulse } from "../services/pulse.js";
 import { getChannelIds, getLang } from "../services/settings.js";
-import { fetchSendable } from "../services/setup.js";
+import { fetchSendable, fetchTextChannel } from "../services/setup.js";
 import { logger } from "../utils/logger.js";
 import { dayKey, localHour } from "../utils/time.js";
 
@@ -55,16 +55,16 @@ async function announceResult(
   pulse: ClosedPulse,
   lang: Lang,
 ): Promise<void> {
-  const { channelId, messageId, result } = pulse;
+  const { channelId, messageId, result, isOld } = pulse;
   try {
     const { community, dailyQuestion } = await getChannelIds();
     // Turned off or moved since the poll was opened.
     const channel = community ? await fetchSendable(client, community) : null;
-    if (community && !channel) {
+    if (community && !channel && !isOld) {
       logger.warn("pulse: could not post the result, channel not reachable");
       return;
     }
-    const asked = await fetchSendable(client, channelId);
+    const asked = await fetchTextChannel(client, channelId);
     if (asked && messageId) {
       const question = await asked.messages.fetch(messageId).catch(() => null);
       await question?.edit({
@@ -72,7 +72,7 @@ async function announceResult(
         components: [],
       });
     }
-    if (channel && result) {
+    if (channel && result && !isOld) {
       const embed = resultEmbed(lang, pulse, result, Boolean(dailyQuestion));
       await channel.send({ embeds: [embed] });
     }

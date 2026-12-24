@@ -1,5 +1,5 @@
 import "./env.js";
-import { Client, GatewayIntentBits, Partials } from "discord.js";
+import { Client, Events, GatewayIntentBits, Partials } from "discord.js";
 import { registerEvents } from "./events/index.js";
 import { checkDatabase, db } from "./services/database.js";
 import { finishWork } from "./utils/inFlight.js";
@@ -51,6 +51,15 @@ function createClient(): Client {
     ],
   });
   registerEvents(created);
+  // Sent only when discord.js will not reconnect: the token was reset or an
+  // intent was turned off. A process that stays up would look healthy to pm2.
+  created.on(Events.ShardDisconnect, ({ code }) => {
+    if (!created.isReady()) return;
+    logger.error(
+      `Discord closed the connection for good (code ${code}). Check DISCORD_TOKEN and the intents in the Developer Portal`,
+    );
+    void shutdown("Lost connection", 1);
+  });
   return created;
 }
 
@@ -62,8 +71,8 @@ let client: Client | null = null;
 /** Shorter than the time that pm2 and others are told to wait (README). */
 const FINISH_WORK_MS = 10_000;
 
-const shutdown = async (signal: string): Promise<void> => {
-  logger.info(`${signal} received. Shutting down...`);
+async function shutdown(reason: string, exitCode = 0): Promise<void> {
+  logger.info(`${reason}. Shutting down...`);
   try {
     await finishWork(FINISH_WORK_MS);
     await client?.destroy();
@@ -72,8 +81,8 @@ const shutdown = async (signal: string): Promise<void> => {
   } catch (error) {
     logger.error("Error while shutting down", { error: messageOf(error) });
   }
-  process.exit(0);
-};
+  process.exit(exitCode);
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   let received = false;
@@ -81,7 +90,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     // Pressing Ctrl+C again means now.
     if (received) process.exit(1);
     received = true;
-    void shutdown(signal);
+    void shutdown(`${signal} received`);
   });
 }
 

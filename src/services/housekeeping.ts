@@ -3,9 +3,10 @@ import { THANKS_ENTRY } from "./kudos.js";
 import { forgetGoneMembers } from "./memberData.js";
 import { forgetOldPosts } from "./memberPosts.js";
 import { forgetOldWaiting } from "./waitingMessages.js";
-import { dayKey, localMoment } from "../utils/time.js";
+import { addDays, dayKey, localMoment } from "../utils/time.js";
 
 const KEY = "LAST_RUN:housekeeping";
+const KEEP_QUESTS_DAYS = 90;
 
 /** At startup: rewriting the file stops all writes, so not a second time a day. */
 export async function cleanUpIfMissed(): Promise<void> {
@@ -28,6 +29,11 @@ export async function cleanUp(): Promise<void> {
   });
   await forgetGoneMembers();
   await forgetOldPosts();
+  // Only today's and yesterday's quests are used, and these rows would make up
+  // half of the file. What was completed is also counted per day.
+  await db.userQuest.deleteMany({
+    where: { day: { lt: addDays(dayKey(), -KEEP_QUESTS_DAYS) } },
+  });
   await forgetOldWaiting();
   await db.$executeRaw`VACUUM`;
   const value = dayKey();

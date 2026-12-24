@@ -80,6 +80,8 @@ export function pickFallback(
 }
 
 const MAX_QUESTION_LENGTH = 400;
+const NO_QUESTION =
+  /^([{[<]|əlbəttə|budur|buyur|sure\b|here\b|of course|certainly)/i;
 
 /** Tidies AI output. Returns null when it is not usable as a single question. */
 export function cleanQuestion(raw: string | null): string | null {
@@ -87,6 +89,8 @@ export function cleanQuestion(raw: string | null): string | null {
   const text = raw
     .replace(/\s+/g, " ")
     .replace(/^["'“”«»„\s]+|["'“”«»„\s]+$/g, "");
-  if (text.length === 0 || text.length > MAX_QUESTION_LENGTH) return null;
+  if (text.length > MAX_QUESTION_LENGTH) return null;
+  // An error, a refusal, or an answer that starts with "Sure, here is...".
+  if (!text.includes("?") || NO_QUESTION.test(text)) return null;
   return text;
 }

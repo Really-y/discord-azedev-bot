@@ -68,6 +68,16 @@ it("finishes a post before it stops, so that it is not repeated", async () => {
   expect(harness.posts(daily)).toHaveLength(before + 1);
 });
 
+it("ends when Discord closes the connection for good, so that pm2 shows it", async () => {
+  await harness.stopBot();
+  const stopped = exitCode(harness.launch());
+  await harness.until("startup", () => harness.output.includes("Startup complete"), 20_000);
+  discord.closeConnection(4004);
+  expect(await stopped).toBe(1);
+  expect(harness.output).toContain("code 4004");
+  await harness.startBot();
+});
+
 it("answers buttons from an earlier version", async () => {
   const old = { components: [{ components: [{ type: 2, custom_id: "lb_next" }] }] };
   const reply = await discord.press(MEMBER, general.id, old, "lb_next");

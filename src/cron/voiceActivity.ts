@@ -1,3 +1,4 @@
+import { Status } from "discord.js";
 import type { Client, Guild } from "discord.js";
 import { isHomeGuild } from "../services/homeGuild.js";
 import { scheduleJob } from "./schedule.js";
@@ -29,6 +30,8 @@ export function talkingMembers(
 }
 
 export async function runVoiceTick(client: Client): Promise<void> {
+  // Without a connection nobody is seen leaving, and time would run on.
+  if (client.ws.shards.some(({ status }) => status !== Status.Ready)) return;
   for (const guild of client.guilds.cache.values()) {
     if (!isHomeGuild(guild.id)) continue;
     for (const member of talkingMembers(guild)) {

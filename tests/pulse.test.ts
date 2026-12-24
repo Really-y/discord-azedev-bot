@@ -5,7 +5,7 @@ import {
   PULSE_DIMENSIONS,
   canOpenPulse,
   comparePulse,
-  isPulseOver,
+  pulseEnd,
   nextDimension,
   summarisePulse,
 } from "../src/domain/pulse.js";
@@ -68,12 +68,9 @@ describe("pulse rules", () => {
     for (const [day, hour, expected] of open) expect(canOpenPulse(day, hour)).toBe(expected);
   });
 
-  it("is over from Thursday noon on, also across a new year", () => {
-    expect(isPulseOver("2026-07-06", "2026-07-09", 11)).toBe(false);
-    expect(isPulseOver("2026-07-06", "2026-07-09", 12)).toBe(true);
-    expect(isPulseOver("2026-07-07", "2026-07-10", 0)).toBe(true);
-    expect(isPulseOver("2026-12-28", "2026-12-31", 11)).toBe(false);
-    expect(isPulseOver("2026-12-28", "2027-01-01", 0)).toBe(true);
+  it("ends on Thursday at noon, also next to a new year", () => {
+    expect(pulseEnd("2026-07-07")).toEqual(new Date("2026-07-09T12:00:00+04:00"));
+    expect(pulseEnd("2026-12-29")).toEqual(new Date("2026-12-31T12:00:00+04:00"));
   });
 
   it("summarises five or more votes and refuses fewer", () => {
@@ -226,7 +223,7 @@ describe("weekly pulse", () => {
     expect(open.map((p) => p.dimension)).toEqual(["competence"]);
     expect(channel.sent.map((m: { embeds: { title?: string }[] }) => m.embeds[0].title)).toEqual([
       "📊 Həftənin sorğusu",
-      "📊 Nəticə: mənsubluq hissi",
+      // The result of last week is no news any more, but nobody can vote.
       "📊 Həftənin sorğusu",
     ]);
   });

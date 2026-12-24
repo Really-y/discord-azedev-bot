@@ -140,6 +140,25 @@ Before logging in, the bot checks that every table exists and can be written, an
 exits otherwise. It keeps trying while Discord is unreachable. On SIGTERM it
 starts nothing new and waits up to 10 seconds for running jobs and events
 (`utils/inFlight.ts`): a post cut off before it was noted would be sent twice.
+When Discord closes the connection for good (token reset, intent turned off), it
+exits with an error, so that pm2 shows it.
+
+What happens when something fails while the bot runs:
+
+- **Discord unreachable.** A greeter alert, call for help or reminder is claimed
+  before it is sent, and released again when sending fails with a network error
+  or a 5xx (`utils/outage.ts`). Any other error counts as sent: it would fail
+  again. No voice time is counted without a gateway connection.
+- **Bot offline.** Before it calls for help or keeps yesterday's question open, it
+  looks in the channel for answers it missed. A poll counts as closed at its
+  scheduled end, so an old result is not announced. Last week's goal is settled
+  until Thursday.
+- **Database read-only or full.** `checkWritable` runs before posts that are noted
+  only afterwards; otherwise they would be repeated every hour.
+- **Killed between confirming a coffee meeting and paying for it.** The next press
+  of the button pays: the ledger shows who has the reward.
+- **Bot moved to another server.** Channels of the old one are ignored, and
+  `/ayar setup` creates new ones.
 
 At startup the bot registers commands, creates missing core channels and roles,
 updates who has left, and posts today's question and goal if they are missing.
@@ -167,6 +186,8 @@ The schema with comments is in `prisma/schema.prisma`. What to know:
   `utils/time.ts`; never use the host's local time.
 - `Transaction` is the points ledger. `awardPoints` and `deductPoints` keep it
   and the balance together.
+- `UserQuest` rows are deleted after 90 days: only the last two days are used, and
+  they would make up half of the file. `DailyActivity` keeps the counts.
 - `Setting` overrides `.env`. The value `off` means that an admin turned the
   channel off on purpose, so setup does not create it again.
 
