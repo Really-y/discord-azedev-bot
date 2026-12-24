@@ -472,6 +472,9 @@ describe("the report as text", () => {
     }
     expect(weekDrops({ ...healthy, weeklyActive: "few", lastWeekActive: 9 })).toEqual([{ key: "active", now: "few", before: 9 }]);
     expect(weekDrops({ ...healthy, weeklyActive: "few", lastWeekActive: "few" })).toEqual([]);
+    expect(weekDrops({ ...excellent, weeklyActive: "few", lastWeekActive: 8 })).toHaveLength(1);
+    const [collapsed] = render("en", view({ ...excellent, weeklyActive: "few", lastWeekActive: 6 }));
+    expect(collapsed.title).toBe("🧭 This week's step");
     // One person fewer is no drop, though too few are left to praise anything.
     expect(weekDrops({ ...excellent, weeklyActive: "few", lastWeekActive: 5 })).toEqual([]);
     expect(strengths({ ...excellent, weeklyActive: "few", lastWeekActive: 5 })).toEqual([]);

@@ -6,7 +6,7 @@ import { matchFew, matchMembers, pickIcebreakers } from "../src/domain/coffeeMat
 import type { CoffeeMember, PastPair } from "../src/domain/coffeeMatching.js";
 import { ICEBREAKERS } from "../src/i18n/coffee.js";
 import { db } from "../src/services/database.js";
-import { confirmMeeting, createPairs, nudgePairs, runCoffeeRound } from "../src/services/roulette.js";
+import { confirmMeeting, createPairs, nudgePairs, runCoffeeRound, runLateRound } from "../src/services/roulette.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { COFFEE_ROULETTE_POINTS, XP_VALUES } from "../src/utils/constants.js";
 import { dayKey } from "../src/utils/time.js";
@@ -292,6 +292,33 @@ describe("weekly round", () => {
     const { channel } = await round();
     expect(channel.sent[0].allowedMentions).toEqual({ parse: [], users: [left.discordId] });
     expect(channel.sent[0].content).toContain(`<@${left.discordId}>`);
+  });
+
+  it("catches up on Saturday when nothing could be posted on Friday", async () => {
+    for (const extra of [1, 2]) {
+      await db.coffeePair.deleteMany();
+      await db.transaction.deleteMany();
+      await db.user.deleteMany();
+      vi.setSystemTime(FRIDAY);
+      const early = await Promise.all(Array.from({ length: 3 }, () => addUser()));
+      await createPairs(WEEK);
+      const friday = await db.coffeePair.findFirstOrThrow();
+      const left = early.find(({ id }) => id !== friday.user1Id && id !== friday.user2Id)!;
+      const env = setup();
+      await setSetting(SETTING_KEYS.coffeeRouletteChannelId, env.channel.id);
+      if (extra === 1) await addUser({ coffeeJoinedAt: new Date(FRIDAY.getTime() + 3_600_000) });
+      vi.setSystemTime(new Date(FRIDAY.getTime() + 24 * 3_600_000));
+      await runLateRound(env.client as never);
+      // Paired with whoever joined, or at least told.
+      expect(env.channel.sent).toHaveLength(1);
+      expect(env.channel.sent[0].content).toContain(`<@${left.discordId}>`);
+      expect(await db.coffeePair.count()).toBe(extra === 1 ? 2 : 1);
+      if (extra === 2) {
+        expect(env.channel.sent[0].content).toContain("Gələn həftə birinci növbə sənindir");
+        expect(env.channel.sent[0].content).not.toContain("Sabah");
+        expect(env.channel.sent[0].allowedMentions).toEqual({ parse: [], users: [left.discordId] });
+      }
+    }
   });
 
   it("retries after a failed announcement", async () => {

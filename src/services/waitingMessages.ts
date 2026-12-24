@@ -16,6 +16,7 @@ import {
   looksLikeQuestion,
   saysSolved,
   saysThanks,
+  welcomes,
 } from "../domain/messageQuality.js";
 import { isNewcomer } from "../domain/newcomers.js";
 import { hashSeed } from "../domain/quests.js";
@@ -228,12 +229,16 @@ async function whatItAnswers(
   return { closed, greeted, answered };
 }
 
-async function isFromNewcomer({ author }: Message): Promise<boolean> {
+async function isFromNewcomer({ author, member }: Message): Promise<boolean> {
   const user = await db.user.findUnique({
     where: { discordId: author.id },
     select: { joinedAt: true, firstMessageAt: true },
   });
-  return user !== null && isNewcomer(user);
+  // Whoever joined while the bot was offline is not known yet.
+  return isNewcomer({
+    joinedAt: user?.joinedAt ?? member?.joinedAt ?? null,
+    firstMessageAt: user?.firstMessageAt ?? null,
+  });
 }
 
 const idOf = ({ messageId }: { messageId: string }) => messageId;
@@ -294,15 +299,20 @@ export async function closeWaiting(
   const mayBeAnswer =
     !repliedMessage &&
     !endsWithQuestion(message.content) &&
-    saysSomething(message) &&
-    // Two newcomers saying hello are not welcoming each other.
-    !(greets && (await isFromNewcomer(message)));
+    saysSomething(message);
   const nearby = mayBeAnswer
     ? await db.waitingMessage.findMany({
         where: { ...fromOthers(message), OR: justNow(), talkedAt: null },
       })
     : [];
-  const settled = await settledBy(nearby);
+  // Two newcomers saying hello, or who they are, are not welcoming each other.
+  const kept =
+    !welcomes(message.content) && (await isFromNewcomer(message))
+      ? new Set((await withoutQuestions(nearby)).map(idOf))
+      : new Set<string>();
+  const settled = (await settledBy(nearby)).filter(
+    ({ messageId }) => !kept.has(messageId),
+  );
   if (settled.length > 0) {
     await db.waitingMessage.updateMany({
       where: { messageId: { in: settled.map(idOf) }, talkedAt: null },

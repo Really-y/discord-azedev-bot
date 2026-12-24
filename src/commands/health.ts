@@ -18,6 +18,7 @@ import {
   heatStrip,
   planWeek,
   strengths,
+  isNearlyEmpty,
   weekDrops,
   suggestsLiveSession,
 } from "../domain/health.js";
@@ -407,7 +408,7 @@ function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
     );
   }
   return brandEmbed(
-    tHealth(lang, drops ? "step_title" : "fine_title"),
+    tHealth(lang, drops || isNearlyEmpty(report) ? "step_title" : "fine_title"),
     [drops ?? tHealth(lang, "fine_body"), ...strengthLines(lang, report)].join(
       "\n",
     ),

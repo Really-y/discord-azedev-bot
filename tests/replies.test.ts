@@ -196,6 +196,16 @@ describe("messages waiting for an answer", () => {
       "Xoş gəldin! İndi nə üzərində işləyirsən?", "XOŞ GƏLDİN!", "Xoş gəldin! Özün haralısan?", "Xoş gəldin! Hansı şəhərdə yaşayırsan?",
       "Xoş gəldin! Sualın olsa, çəkinmədən yaz.", "Welcome! What are you working on these days?",
     ]) expect(onlyGreets(greeting), greeting).toBe(true);
+    for (const greeting of [
+      "Aramıza xoş gəldin!", "Salam əleykum, xoş gəldin", "Salam qardaş, xoş gəldin", "xoş gəldin əli", "Xoşgəldin!", "Əli, xoş gəldin!",
+      "Aleykum salam", "Salam bro", "Axşamınız xeyir", "Günortan xeyir", "Xoş gəldin serverə", "Xoş gəldin, Aysel xanım!", "Xoş gəldin! Uğurlar!",
+      "Salam, nə var nə yox?", "Salam! Hardansan?", "Selam", "Selamlar", "Hoşgeldin", "Günaydın", "Всем привет", "Привет всем", "Здравствуй",
+      "Добрый день", "Hey there", "Good morning", "Welcome! Nice to meet you", "Welcome to our server", "Sabahınız xeyir", "👋 Xoş gördük!",
+    ]) expect(onlyGreets(greeting), greeting).toBe(true);
+    for (const answer of [
+      "Salam! Hazırda Postgres", "Salam, indi Postgres", "Hi! Currently Vercel", "Salam! Sən Postgres", "Salam Bəli", "Salam Yox", "Hi Yes",
+      "Xoş gəldin, bəli", "Welcome, Yes", "Bəli, xoş gəldin! Postgres", "Postgres", "Xoş gəldin! Prisma yaxşıdır", "xoş gəldin, prisma işlət",
+    ]) expect(onlyGreets(answer), answer).toBe(false);
     for (const answer of ["Salam, Postgres", "Salam! Prisma", "Hello, Yes", "Xoş gəldin! İndeks", "Salam Əli, Prisma işlət"]) {
       expect(onlyGreets(answer), answer).toBe(false);
     }
@@ -239,8 +249,17 @@ describe("messages waiting for an answer", () => {
     expect(await open()).toBe(1);
     await write({ author: second, channel, content: "Salam" });
     expect(await db.waitingMessage.count({ where: { talkedAt: null, user: { discordId: first.id } } })).toBe(1);
+    const isWaiting = () => db.waitingMessage.count({ where: { talkedAt: null, user: { discordId: first.id } } });
+    await write({ author: second, channel, content: "Salam, mən Orxan, backend yazıram" });
+    // Joined while the bot was offline.
+    await write({ author: fakeUser(), channel, content: "Salam", joinedAt: now });
+    expect(await isWaiting()).toBe(1);
+    // A real welcome counts, also from someone who is new here.
+    await write({ author: second, channel, content: "Xoş gəldin, Aysel!" });
+    expect(await isWaiting()).toBe(0);
+    await db.waitingMessage.updateMany({ data: { talkedAt: null } });
     await write({ author: regular, channel, content: "Salam" });
-    expect(await db.waitingMessage.count({ where: { talkedAt: null, user: { discordId: first.id } } })).toBe(0);
+    expect(await isWaiting()).toBe(0);
   });
 
   it("are over with a hello to nobody in particular when nothing was asked", async () => {

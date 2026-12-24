@@ -32,26 +32,49 @@ export function endsWithQuestion(content: string): boolean {
 const words = (list: string, flags: string) =>
   new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, flags);
 
-const WELCOME =
-  "(?:[çc]ox )?(?:xo[şs]|ho[şs]) (?:g[əe]l|g[öo]r(?:d[üu]|m[üu][şs]))\\p{L}*|welcome(?: (?:aboard|to the (?:server|club|community)))?|добро пожаловать";
+const TO_US = "aram[ıi]za|serverimiz[əe]|server[əe]";
+/** Said to someone who is new. */
+const WELCOME = `(?:(?:${TO_US}) )?(?:[çc]ox )?(?:xo[şs]|ho[şs]) ?g[əe]l\\p{L}*|welcome(?: (?:aboard|to (?:the|our) (?:server|club|community)))?|добро пожаловать`;
 const GREETING = words(
-  `${WELCOME}|[əe]leyk[uüm]*(?: |-)?salam|salam(?:lar)?|sabah[ıi]n\\p{L}* xeyir|merhaba|привет|здравствуйте|hi(?: there)?|hello|hey`,
+  [
+    WELCOME,
+    "(?:[çc]ox )?xo[şs] g[öo]r(?:d[üu]|m[üu][şs])\\p{L}*",
+    "sal[ae]m [əea]leyk\\p{L}*|[əea]leyk\\p{L}*(?: |-)?sal[ae]m|s[ae]lam(?:lar)?",
+    "(?:sabah|ax[şs]am|g[üu]norta)\\p{L}* xeyir|merhaba|g[üu]nayd[ıi]n",
+    "(?:всем )?привет(?: всем)?|здравствуй(?:те)?|добрый (?:день|вечер)|доброе утро",
+    "good (?:morning|afternoon|evening)|hi(?: there)?|hello(?: there)?|hey(?: there)?",
+  ].join("|"),
   "giu",
 );
 /** What goes with a greeting and says nothing about anybody's question. */
 const SMALL_TALK = words(
   [
-    "(?:[öo]z[üu]n )?(?:haral[ıi]|haradans[ıi])\\p{L}*|hans[ıi] [şs][əe]h[əe]rd[əe](?:n\\p{L}*| ya[şs]ay[ıi]rs\\p{L}*)|nec[əe]s[əei]\\p{L}*",
+    "(?:[öo]z[üu]n )?(?:haral[ıi]|haradan|hardan)\\p{L}*|hans[ıi] [şs][əe]h[əe]rd[əe](?:n\\p{L}*| ya[şs]ay[ıi]rs\\p{L}*)|nec[əe]s[əei]\\p{L}*",
     "n[əe] (?:il[əe] m[əe][şs][ğg]uls|[üu]z[əe]rind[əe] i[şs]l[əe]yirs)\\p{L}*",
     "nerelisin|nas[ıi]ls[ıi]n|откуда ты|как дела|where are you from|how are you|what are you working on",
+    "n[əe] var,? n[əe] yox|u[ğg]urlar|nice to meet you|tan[ıi][şs] olaq",
     // "Ask if you have a question."
     "sual\\p{L}* (?:olsa|varsa|olarsa)(?:,? [çc][əe]kinm\\p{L}*)?(?:,? (?:yaz|soru[şs]|ver)\\p{L}*)?",
     "(?:feel free to )?ask|if you have (?:any |a )?questions?",
     // Who and when.
-    "haz[ıi]rda|indi|s[əe]n|siz|ham[ıi]n[ıi]z|ham[ıi]ya|dostlar|aram[ıi]za|serverimiz[əe]|everyone|all|now|these days|currently",
+    "haz[ıi]rda|indi|s[əe]n|siz|ham[ıi]n[ıi]z|ham[ıi]ya|dostlar|everyone|all|now|these days|currently",
+    TO_US,
+    // To whom.
+    "qarda[şs]\\p{L}*|dostum|bro|b[əe]y|xan[ıi]m|m[üu][əe]llim",
   ].join("|"),
   "giu",
 );
+/** Capitalised at the start of a sentence, these look like names. */
+const NOT_A_NAME = words(
+  "b[əe]li|h[əe]|yox|xeyr|olar|var|yes|no|sure|да|нет",
+  "iu",
+);
+
+/** Whether someone is welcomed, which is more than saying hello. */
+export function welcomes(content: string): boolean {
+  return words(WELCOME, "iu").test(bareText(content));
+}
+
 /** A link, code or a figure is an answer, however short. */
 const HAS_SUBSTANCE = /https?:\/\/|`|<#|\p{N}/u;
 
@@ -66,15 +89,26 @@ export function onlyGreets(content: string): boolean {
   if (HAS_SUBSTANCE.test(content.replace(/<(?:@[!&]?|a?:\w+:)\d+>/g, ""))) {
     return false;
   }
-  if (text.replace(/^[^\p{L}]+/u, "").search(GREETING) !== 0) return false;
-  const rest = text.replace(GREETING, " ").replace(SMALL_TALK, " ");
+  // "Ali, welcome!"
+  const said = text
+    .replace(/^[^\p{L}]+/u, "")
+    .replace(
+      new RegExp(`^\\p{Lu}\\p{L}*,? (?=(?:${WELCOME})(?!\\p{L}))`, "iu"),
+      "",
+    );
+  if (said.search(GREETING) !== 0) return false;
+  const rest = said.replace(GREETING, " ").replace(SMALL_TALK, " ");
   const [name, ...more] = rest.match(/\p{L}+/gu) ?? [];
   if (!name) return true;
-  if (more.length > 0 || !/^\p{Lu}/u.test(name)) return false;
-  // "Welcome, Ali!" and "Hi Ali!", but neither "Welcome! Yes" nor "Hi, yes".
-  const before = `${GREETING.source}|${SMALL_TALK.source}`;
-  const comma = words(WELCOME, "iu").test(text) ? ",?" : "";
-  return new RegExp(`(?:${before})${comma} ${name}(?!\\p{L})`, "iu").test(text);
+  if (more.length > 0 || NOT_A_NAME.test(name)) return false;
+  // "Welcome, Ali!", "welcome ali" and "Hi Ali!", but neither "Welcome! Yes"
+  // nor "Hi, yes" or "Hi! Now Postgres".
+  const follows = (list: string, between: string) =>
+    words(`(?:${list})${between}${name}`, "iu").test(said);
+  if (follows(WELCOME, " ")) return true;
+  const isCapitalised = /^\p{Lu}/u.test(name);
+  const comma = welcomes(content) ? ",? " : " ";
+  return isCapitalised && follows(`${GREETING.source}|${TO_US}`, comma);
 }
 
 const SOLVED =

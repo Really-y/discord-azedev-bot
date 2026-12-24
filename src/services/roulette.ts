@@ -287,7 +287,12 @@ async function announcePairs(
     const lines = pairs.map(pairLine);
     const leftOver = i === groups.length - 1 ? sittingOut : null;
     if (leftOver) {
-      lines.push("", tCoffee(lang, "sitting_out", { user: mention(leftOver) }));
+      lines.push(
+        "",
+        tCoffee(lang, kind === "late" ? "sitting_out_late" : "sitting_out", {
+          user: mention(leftOver),
+        }),
+      );
     }
     await channel.send({
       content: lines.join("\n"),
@@ -413,10 +418,13 @@ export async function runLateRound(client: Client): Promise<boolean> {
   if (!channel) return false;
   const lang = await getLang();
   const week = isoWeek(dayKey());
-  if ((await db.coffeePair.count({ where: { week, threadId: null } })) === 0) {
-    await createPairs(week);
-  }
-  await announcePairs(channel, week, lang, null, "late");
+  const unannounced = await db.coffeePair.count({
+    where: { week, threadId: null },
+  });
+  await createPairs(week);
+  // Whoever is still left over was told so yesterday, if anything was posted.
+  const leftOver = unannounced > 0 ? await findLeftOver(week) : null;
+  await announcePairs(channel, week, lang, leftOver, "late");
   await notifyPairs(channel, week, lang);
   return true;
 }

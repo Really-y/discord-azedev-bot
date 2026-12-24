@@ -13,6 +13,8 @@ const az = {
     "Coffee Roulette hər cümə iştirakçılardan təsadüfi cütlər seçir. Hər cüt üçün ayrıca gizli mövzu (thread) açılır və söhbətə başlamaq üçün 3 sual verilir. 15-20 dəqiqə kifayətdir: yazışma, zəng və ya üz-üzə görüş.\n\nYalnız özü qoşulanlar seçilir. Cütlər bu kanalda elan olunur, istədiyin vaxt çıxa bilərsən.",
   sitting_out:
     "{user}, bu həftə iştirakçıların sayı tək oldu, ona görə sənə həmsöhbət düşmədi. Sabah saat 12:00-a qədər kimsə qoşulsa, onunla cüt ola bilərsən. Alınmasa, gələn həftə birinci növbə sənindir.",
+  sitting_out_late:
+    "{user}, bu həftə iştirakçıların sayı tək oldu, ona görə sənə həmsöhbət düşmədi. Gələn həftə birinci növbə sənindir.",
   button_done: "Görüşdük",
   button_leave: "Coffee Roulette-dən çıx",
   button_join: "Qoşul",
@@ -74,6 +76,8 @@ const en: Record<keyof typeof az, string> = {
     "Every Friday Coffee Roulette draws random pairs from those who joined. Each pair gets a private thread and 3 questions to start with. 15-20 minutes is enough: by text, on a call or in person.\n\nOnly people who joined are drawn. Pairs are announced in this channel, and you can leave at any time.",
   sitting_out:
     "{user}, we had an odd number of people this week, so you have no partner. If someone joins before 12:00 tomorrow, you may be paired with them. If not, you are first in line next week.",
+  sitting_out_late:
+    "{user}, we had an odd number of people this week, so you have no partner. You are first in line next week.",
   button_done: "We met",
   button_leave: "Leave Coffee Roulette",
   button_join: "Join",
