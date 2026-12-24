@@ -548,6 +548,17 @@ describe("confirming", () => {
   });
 });
 
+it("answers calmly when the pair is deleted while someone confirms", async () => {
+  const [a] = [await addUser(), await addUser()];
+  await round();
+  await db.$executeRawUnsafe('CREATE TRIGGER gone AFTER UPDATE ON "CoffeePair" BEGIN DELETE FROM "CoffeePair" WHERE id = NEW.id; END');
+  try {
+    expect(await confirmMeeting(a.discordId, WEEK)).toEqual({ status: "not_member" });
+  } finally {
+    await db.$executeRawUnsafe("DROP TRIGGER gone");
+  }
+});
+
 describe("Sunday reminder", () => {
   it("writes only to whoever has not confirmed, inside the thread", async () => {
     const [a, b] = [await addUser(), await addUser()];

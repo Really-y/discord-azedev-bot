@@ -541,10 +541,10 @@ export async function confirmMeeting(
   }
 
   // The partner may have completed it between the two updates.
-  const { completedAt } = await db.coffeePair.findUniqueOrThrow({
-    where: { id: pair.id },
-  });
-  if (completedAt) return { status: "already_complete" };
+  const now = await db.coffeePair.findUnique({ where: { id: pair.id } });
+  // One of the two has just deleted their data, and the pair with it.
+  if (!now) return { status: "not_member" };
+  if (now.completedAt) return { status: "already_complete" };
   const partner = isUser1 ? pair.user2 : pair.user1;
   return {
     status: "waiting",
