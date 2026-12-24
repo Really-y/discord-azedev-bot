@@ -258,10 +258,7 @@ async function manageAdmins(
   const target = interaction.options.getUser("user");
   const unchanged = (
     reason:
-      | "admins_user_missing"
-      | "admins_bot"
-      | "admins_env"
-      | "admins_not_listed",
+      "admins_user_missing" | "admins_bot" | "admins_env" | "admins_not_listed",
   ) =>
     warningEmbed(
       tAdmin(lang, "admins_failed_title"),
