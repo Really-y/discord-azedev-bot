@@ -91,11 +91,14 @@ async function replyWithError(
     ],
     flags: MessageFlags.Ephemeral,
   } as const;
-  const responded = interaction.deferred || interaction.replied;
+  const { deferred, replied, ephemeral } = interaction;
+  // "Thinking…" would stay under another message. After `deferUpdate` there is
+  // none, and `ephemeral` is still null.
+  const isThinking = deferred && !replied && ephemeral !== null;
   try {
-    await (responded
-      ? interaction.followUp(payload)
-      : interaction.reply(payload));
+    if (isThinking) await interaction.editReply({ embeds: payload.embeds });
+    else if (deferred || replied) await interaction.followUp(payload);
+    else await interaction.reply(payload);
   } catch (error) {
     // The interaction expired or was already answered; nothing left to do.
     logger.debug("Could not report interaction error", {

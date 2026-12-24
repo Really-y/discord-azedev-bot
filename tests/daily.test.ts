@@ -384,6 +384,22 @@ describe("answering", () => {
     expect(await balance(id)).toHaveLength(1);
   });
 
+  it("counts an answer sent while the member deletes their data", async () => {
+    const env = await posted();
+    const discordId = newId();
+    await db.user.create({ data: { discordId, username: "", helpTopics: "gone" } });
+    await db.$executeRaw`CREATE TRIGGER gone AFTER UPDATE ON User BEGIN DELETE FROM User WHERE helpTopics = 'gone'; END`;
+    try {
+      const { interaction, run } = submit(env, env.question.id, discordId, "Uzun bir cavab");
+      await run();
+      expect(interaction.text()).toContain("Cavabın paylaşıldı");
+    } finally {
+      await db.$executeRaw`DROP TRIGGER gone`;
+    }
+    expect(await db.dailyParticipation.count({ where: { user: { discordId } } })).toBe(1);
+    expect(await balance(discordId)).toHaveLength(1);
+  });
+
   it("does not post an answer twice when it cannot be noted", async () => {
     const env = await posted();
     await db.$executeRaw`CREATE TRIGGER no_posts BEFORE INSERT ON MemberPost BEGIN SELECT RAISE(ABORT, 'disk is full'); END`;

@@ -566,6 +566,22 @@ export async function claimAnswer(
   discordId: string,
   username: string,
 ): Promise<ClaimResult> {
+  const claim = () => tryToClaim(question, discordId, username);
+  return claim().catch((error: unknown) => {
+    const code =
+      error instanceof Prisma.PrismaClientKnownRequestError && error.code;
+    if (code === "P2002") return "already";
+    // Their data was deleted a moment ago: once more, as after the deletion.
+    if (code === "P2003" || code === "P2025") return claim();
+    throw error;
+  });
+}
+
+async function tryToClaim(
+  question: Pick<DailyQuestion, "id" | "date">,
+  discordId: string,
+  username: string,
+): Promise<ClaimResult> {
   if (await isOptedOut(discordId)) return "untracked";
   if (!(await isOpen(question))) return "closed";
 
@@ -577,20 +593,10 @@ export async function claimAnswer(
     where: { userId_questionId: answer },
   });
   if (answered) return "already";
-  try {
-    await db.dailyParticipation.create({
-      data: { ...answer, response: "", createdAt: new Date() },
-    });
-    return "claimed";
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      return "already";
-    }
-    throw error;
-  }
+  await db.dailyParticipation.create({
+    data: { ...answer, response: "", createdAt: new Date() },
+  });
+  return "claimed";
 }
 
 /**

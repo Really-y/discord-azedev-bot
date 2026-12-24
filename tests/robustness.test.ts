@@ -4,6 +4,8 @@ import { runCommunityGoal } from "../src/cron/communityGoal.js";
 import { onceAWeek } from "../src/cron/onceAWeek.js";
 import { runPulse } from "../src/cron/pulse.js";
 import { runVoiceTick } from "../src/cron/voiceActivity.js";
+import { getSlashCommand } from "../src/commands/index.js";
+import { interactionCreateEvent } from "../src/events/interactionCreate.js";
 import { guildMemberAddEvent } from "../src/events/guildMemberAdd.js";
 import { ensureGoal } from "../src/services/communityGoal.js";
 import { db } from "../src/services/database.js";
@@ -247,4 +249,27 @@ it("gives level roles to members who come back or were there before the role", a
   above = 1;
   await guildMemberAddEvent.execute(back as never);
   expect(back.roles.add).toHaveBeenCalledWith("role5");
+});
+
+it("reports a failure where the member is looking", async () => {
+  const command = vi.spyOn(getSlashCommand("help")!, "execute").mockRejectedValue(new Error("broken"));
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const failed = async (state: object) => {
+    const calls: string[] = [];
+    const answer = (name: string) => async () => void calls.push(name);
+    await interactionCreateEvent.execute({
+      commandName: "help", isChatInputCommand: () => true, inGuild: () => true, isRepliable: () => true,
+      deferred: false, replied: false, ephemeral: null, ...state,
+      reply: answer("reply"), editReply: answer("editReply"), followUp: answer("followUp"),
+    } as never);
+    return calls;
+  };
+  expect(await failed({})).toEqual(["reply"]);
+  // Otherwise "thinking…" would stay.
+  expect(await failed({ deferred: true, ephemeral: true })).toEqual(["editReply"]);
+  expect(await failed({ deferred: true, ephemeral: false })).toEqual(["editReply"]);
+  // The message with the button is not to be overwritten.
+  expect(await failed({ deferred: true })).toEqual(["followUp"]);
+  expect(await failed({ deferred: true, replied: true, ephemeral: true })).toEqual(["followUp"]);
+  command.mockRestore();
 });
