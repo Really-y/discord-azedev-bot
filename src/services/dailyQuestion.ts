@@ -14,7 +14,7 @@ import { noteMemberPost } from "./memberPosts.js";
 import { ensureUser } from "./points.js";
 import { isOptedOut } from "./progress.js";
 import { fetchSendable } from "./setup.js";
-import { pulseQuestion } from "./pulse.js";
+import { notePulseAsked, pulseQuestion } from "./pulse.js";
 import {
   getChannelIds,
   getDailyHour,
@@ -113,9 +113,9 @@ export function questionButtons(
 async function chooseQuestion(
   lang: Lang,
   day: string,
-): Promise<{ question: string; createdBy: string }> {
+): Promise<{ question: string; createdBy: string; pulseId?: string }> {
   const followUp = await pulseQuestion(lang);
-  if (followUp) return followUp;
+  if (followUp) return { ...followUp, createdBy: "poll" };
   const rows = await db.dailyQuestion.findMany({
     orderBy: { date: "desc" },
     take: RECENT_FOR_FALLBACK,
@@ -255,7 +255,7 @@ async function postLocked(
   if (!channel) return { status: "no_channel" };
 
   const [lang, pingRoleId] = await Promise.all([getLang(), getPingRoleId()]);
-  const { question, createdBy } = await chooseQuestion(lang, day);
+  const { question, createdBy, pulseId } = await chooseQuestion(lang, day);
   // A new ID even when replacing, so buttons on the old message stop working.
   const id = randomUUID();
   // A replacement does not notify people a second time.
@@ -304,6 +304,7 @@ async function postLocked(
     await removePost(client, post);
     throw error;
   }
+  if (pulseId) await notePulseAsked(pulseId);
   logger.info("Daily question posted", { day, createdBy });
   return {
     status: "posted",

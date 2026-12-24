@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "./database.js";
 
 /**
@@ -7,7 +8,10 @@ import { db } from "./database.js";
  */
 export type PostKind = "intro" | "answer" | "question" | "alert" | "message";
 
-const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const KEEP_MS = 30 * DAY_MS;
+/** No longer than the list of unanswered messages itself. */
+const KEEP_CALLS_MS = 7 * DAY_MS;
 
 /** Remembers whose post this is. Does nothing for members who opted out. */
 export async function noteMemberPost(
@@ -34,15 +38,26 @@ export async function noteMemberPost(
   });
 }
 
-export async function findMemberPost(
-  messageId: string,
-): Promise<{ discordId: string; kind: PostKind } | null> {
+export async function findMemberPost(messageId: string): Promise<{
+  discordId: string;
+  kind: PostKind;
+  /** For a call that is still open: the message it is about. */
+  callFor: string | null;
+} | null> {
   const post = await db.memberPost.findUnique({
     where: { messageId },
-    select: { kind: true, user: { select: { discordId: true } } },
+    select: {
+      kind: true,
+      callFor: true,
+      user: { select: { discordId: true } },
+    },
   });
   return (
-    post && { discordId: post.user.discordId, kind: post.kind as PostKind }
+    post && {
+      discordId: post.user.discordId,
+      kind: post.kind as PostKind,
+      callFor: post.callFor,
+    }
   );
 }
 
@@ -55,8 +70,24 @@ export async function claimPostReply(messageId: string): Promise<boolean> {
   return count === 1;
 }
 
+/**
+ * Forgets which messages these calls were about. Replies to the call itself
+ * still reach the member.
+ */
+export async function forgetCalls(
+  where: Prisma.MemberPostWhereInput,
+): Promise<void> {
+  await db.memberPost.updateMany({
+    where: { ...where, NOT: { callFor: null } },
+    data: { callFor: null, channelId: null },
+  });
+}
+
 /** Replies this late are rare, and nobody waits for them any more. */
 export async function forgetOldPosts(): Promise<void> {
+  await forgetCalls({
+    createdAt: { lt: new Date(Date.now() - KEEP_CALLS_MS) },
+  });
   await db.memberPost.deleteMany({
     where: { createdAt: { lt: new Date(Date.now() - KEEP_MS) } },
   });

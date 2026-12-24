@@ -156,6 +156,11 @@ it("gives level roles to members who come back or were there before the role", a
   await member(late.id, 5);
   await member(fakeId(), 2);
 
+  // A role would let them skip the rules of the server.
+  Object.assign(late, { pending: true });
+  await syncAllRoles(guild as never);
+  expect(late.roles.add).not.toHaveBeenCalled();
+  Object.assign(late, { pending: false });
   await syncAllRoles(guild as never);
   expect(late.roles.add).toHaveBeenCalledWith("role5");
   expect(back.roles.add).not.toHaveBeenCalled();

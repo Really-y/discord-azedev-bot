@@ -175,18 +175,29 @@ async function describePulse(pulse: Pulse): Promise<ClosedPulse | null> {
   };
 }
 
+const ASKED_KEY = "PULSE_ASKED";
+
 /**
  * A question about what the last poll measured, for the day after its result.
- * `createdBy` tells that it was asked already.
+ * Once posted it must be noted, also in case an admin replaces it.
  */
 export async function pulseQuestion(
   lang: Lang,
-): Promise<{ question: string; createdBy: string } | null> {
+): Promise<{ question: string; pulseId: string } | null> {
   const pulse = await lastClosedPulse(new Date(Date.now() - FOLLOW_UP_MS));
   if (!pulse?.result) return null;
-  const createdBy = `pulse:${pulse.id}`;
-  if (await db.dailyQuestion.count({ where: { createdBy } })) return null;
-  return { question: tPulse(lang, `follow_${pulse.dimension}`), createdBy };
+  const asked = await db.setting.findUnique({ where: { key: ASKED_KEY } });
+  if (asked?.value === pulse.id) return null;
+  const question = tPulse(lang, `follow_${pulse.dimension}`);
+  return { question, pulseId: pulse.id };
+}
+
+export async function notePulseAsked(pulseId: string): Promise<void> {
+  await db.setting.upsert({
+    where: { key: ASKED_KEY },
+    update: { value: pulseId },
+    create: { key: ASKED_KEY, value: pulseId },
+  });
 }
 
 /** The latest pulse, unless it closed so long ago that it says little about now. */

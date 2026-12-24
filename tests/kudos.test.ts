@@ -40,10 +40,20 @@ it("shows recorded thanks even when Discord no longer takes the reply", async ()
     userId: giver.id, username: giver.username, channel,
     guild: fakeGuild([fakeMember(giver), fakeMember(target)]), options: { user: target },
   });
-  interaction.reply = vi.fn(async () => { throw new Error("Unknown interaction"); }) as never;
+  interaction.reply = vi.fn(async () => { throw Object.assign(new Error("Unknown interaction"), { code: 10062 }); }) as never;
   await thanksSlashCommand.execute(interaction as never);
   expect(channel.sent[0]).toMatchObject({ content: `<@${target.id}>`, allowedMentions: { users: [target.id] } });
   expect((await today(target.id))?.thanksReceived).toBe(1);
+
+  // The first try got through, only its answer was lost: not posted again.
+  const third = fakeUser();
+  const again = fakeInteraction({
+    userId: giver.id, username: giver.username, channel,
+    guild: fakeGuild([fakeMember(giver), fakeMember(third)]), options: { user: third },
+  });
+  again.reply = vi.fn(async () => { throw Object.assign(new Error("Already acknowledged"), { code: 40060 }); }) as never;
+  await expect(thanksSlashCommand.execute(again as never)).rejects.toThrow("Already acknowledged");
+  expect(channel.sent).toHaveLength(1);
 });
 
 describe("thanks rules", () => {

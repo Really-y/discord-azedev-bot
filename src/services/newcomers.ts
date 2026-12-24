@@ -272,9 +272,16 @@ export async function noteIntro(input: {
     where: { ...owner, repliedAt: null },
     data: { createdAt: new Date() },
   });
-  await db.newcomerWatch.updateMany({
-    where: owner,
+  const watch = await db.newcomerWatch.findFirst({ where: owner });
+  if (!watch) return;
+  await db.newcomerWatch.update({
+    where: { userId: watch.userId },
     data: { channelId, messageId },
+  });
+  // An alert about their first message is now one about the introduction.
+  await db.memberPost.updateMany({
+    where: { callFor: watch.messageId },
+    data: { callFor: messageId },
   });
 }
 

@@ -17,8 +17,7 @@ export const guildMemberAddEvent = {
       joinedAt: member.joinedAt ?? new Date(),
     });
     if (firstVisit) await postWelcome(member);
-    // A role would let them skip the rules of the server.
-    else if (!member.pending) await restoreRole(member.guild, member.id);
+    else await restoreRole(member.guild, member.id);
   },
 };
 

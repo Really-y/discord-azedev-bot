@@ -96,8 +96,11 @@ export async function passOnReply(
   const originalId = repliedMessageId(message) ?? "";
   if (!(await needsNotice(target, originalId)) || target.via === "own") return;
   try {
+    const post = await findMemberPost(originalId);
+    const isIntro =
+      post?.callFor && (await findMemberPost(post.callFor))?.kind === "intro";
     const notice = await message.reply({
-      content: tReplies(await getLang(), target.via, {
+      content: tReplies(await getLang(), isIntro ? "intro" : target.via, {
         user: `<@${target.discordId}>`,
         replier: `<@${message.author.id}>`,
       }),

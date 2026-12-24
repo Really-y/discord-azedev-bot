@@ -95,7 +95,7 @@ const az = {
     "Admin hesabatı kanalını yalnız administratorlar və bot görür. Başqalarına girişi kanalın öz tənzimləmələrindən verə bilərsən.",
 
   setup_hidden_note:
-    "ℹ️ Serverdə botun görmədiyi gizli kanallar var. Bot onların adını və hansı rolun onları açdığını bilmir. Rol seçəndə yoxla ki, o rol gizli kanal açmasın. Hesabat üçün gizli kanalın varsa, bota orada baxmaq icazəsi ver və onu `/ayar channel` ilə seç.",
+    "ℹ️ Serverdə botun görmədiyi gizli kanallar var. Bot onların adını və hansı rolun onları açdığını bilmir. Rol seçəndə yoxla ki, o rol gizli kanal açmasın. Hesabat üçün gizli kanalın varsa, bota həmin kanalı görmək və orada yazmaq icazəsi ver (**View Channel**, **Send Messages**, **Embed Links**), sonra onu `/ayar channel` ilə seç.",
   setup_created_note:
     "Oxşar kanalın və ya rolun artıq varsa, onu `/ayar channel` və ya `/ayar role` ilə seç. Sonra botun yaratdığını silə bilərsən.",
   setup_next: [
@@ -264,7 +264,7 @@ const en: Record<keyof typeof az, string> = {
     "Only administrators and the bot can see the admin report channel. Give others access in the channel's own settings.",
 
   setup_hidden_note:
-    "ℹ️ This server has hidden channels that the bot cannot see. It does not know their names or which roles open them. When you choose a role, check that it opens no hidden channel. If you have a private channel for reports, let the bot view it and choose it with `/ayar channel`.",
+    "ℹ️ This server has hidden channels that the bot cannot see. It does not know their names or which roles open them. When you choose a role, check that it opens no hidden channel. If you have a private channel for reports, let the bot see it and write there (**View Channel**, **Send Messages**, **Embed Links**), then choose it with `/ayar channel`.",
   setup_created_note:
     "If you already have a channel or role like one of the new ones, choose yours with `/ayar channel` or `/ayar role`, then delete the bot's.",
   setup_next: [

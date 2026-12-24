@@ -10,6 +10,7 @@ import {
   summarisePulse,
 } from "../src/domain/pulse.js";
 import { db } from "../src/services/database.js";
+import { postDailyQuestion } from "../src/services/dailyQuestion.js";
 import { pulseQuestion } from "../src/services/pulse.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { fakeChannel, fakeId, fakeInteraction } from "./helpers/discord.js";
@@ -170,9 +171,17 @@ describe("weekly pulse", () => {
     vi.setSystemTime(Date.now() + 22 * 3_600_000);
     const next = (await pulseQuestion("az"))!;
     expect(next.question).toMatch(/^\p{Lu}.*\?/u);
-    await db.dailyQuestion.create({ data: { ...next, date: new Date() } });
-    expect(await pulseQuestion("az")).toBeNull();
     await db.dailyQuestion.deleteMany();
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, channel.id);
+    await postDailyQuestion(client());
+    expect((await db.dailyQuestion.findFirstOrThrow()).question).toBe(next.question);
+    // An admin who replaces it does not want it back.
+    for (let i = 0; i < 2; i++) {
+      await postDailyQuestion(client(), { replace: true });
+      expect((await db.dailyQuestion.findFirstOrThrow()).question).not.toBe(next.question);
+    }
+    await db.dailyQuestion.deleteMany();
+    await db.setting.deleteMany({ where: { key: "PULSE_ASKED" } });
     vi.setSystemTime(Date.now() + 2 * DAY);
     expect(await pulseQuestion("az")).toBeNull();
     await setSetting(SETTING_KEYS.dailyQuestionChannelId, "");

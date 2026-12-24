@@ -1,25 +1,29 @@
 import type { Client } from "discord.js";
 import { db } from "./database.js";
+import { forgetCalls } from "./memberPosts.js";
 import { getLang } from "./settings.js";
 import { tHelpers } from "../i18n/helpers.js";
 import { logger } from "../utils/logger.js";
 
 /**
- * Marks the bot's calls about these messages as answered, so that nobody comes
- * too late for nothing and the channel does not look full of open questions.
+ * Marks the bot's calls about these messages, or with these IDs, as answered.
+ * Otherwise people come too late for nothing and the channel looks full of open
+ * questions.
  */
 export async function closeCalls(
   client: Client,
   messageIds: string[],
 ): Promise<void> {
+  if (messageIds.length === 0) return;
+  const ids = { in: messageIds };
   const calls = await db.memberPost.findMany({
-    where: { callFor: { in: messageIds } },
+    where: {
+      OR: [{ callFor: ids }, { messageId: ids, NOT: { callFor: null } }],
+    },
   });
   if (calls.length === 0) return;
-  // Replies to the call still reach the member; it only needs no more edits.
-  await db.memberPost.updateMany({
-    where: { messageId: { in: calls.map(({ messageId }) => messageId) } },
-    data: { callFor: null },
+  await forgetCalls({
+    messageId: { in: calls.map(({ messageId }) => messageId) },
   });
   const note = tHelpers(await getLang(), "answered");
   for (const { channelId, messageId } of calls) {

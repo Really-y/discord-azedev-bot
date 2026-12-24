@@ -43,6 +43,11 @@ export async function roleForLevel(level: number): Promise<string | null> {
   return null;
 }
 
+/** Not before they accept the rules of the server: a role would skip that. */
+function isDue(member: GuildMember, roleId: string): boolean {
+  return !member.pending && !member.roles.cache.has(roleId);
+}
+
 export async function syncRoles(
   guild: Guild,
   discordId: string,
@@ -51,7 +56,7 @@ export async function syncRoles(
   const roleId = await roleForLevel(level);
   if (!roleId) return;
   const member = await guild.members.fetch(discordId).catch(() => null);
-  if (!member || member.roles.cache.has(roleId)) return;
+  if (!member || !isDue(member, roleId)) return;
   if (await mayAssign(guild, roleId)) await assignRole(member, roleId, level);
 }
 
@@ -73,7 +78,7 @@ export async function syncAllRoles(guild: Guild): Promise<void> {
   for (const { discordId, level } of users) {
     const roleId = await roleForLevel(level);
     const member = await guild.members.fetch(discordId).catch(() => null);
-    if (!roleId || !member || member.roles.cache.has(roleId)) continue;
+    if (!roleId || !member || !isDue(member, roleId)) continue;
     if (!allowed.has(roleId)) {
       allowed.set(roleId, await mayAssign(guild, roleId));
     }

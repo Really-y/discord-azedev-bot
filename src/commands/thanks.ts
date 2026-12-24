@@ -1,4 +1,8 @@
-import { MessageFlags, SlashCommandBuilder } from "discord.js";
+import {
+  MessageFlags,
+  RESTJSONErrorCodes,
+  SlashCommandBuilder,
+} from "discord.js";
 import type {
   ChatInputCommandInteraction,
   EmbedBuilder,
@@ -27,7 +31,6 @@ import type { ProgressEvent } from "../services/progress.js";
 import { getLang } from "../services/settings.js";
 import type { PrefixCommand, SlashCommand } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
-import { logger } from "../utils/logger.js";
 import { plainText } from "../utils/text.js";
 
 type Accepted = Extract<ThanksResult, { status: "ok" }>;
@@ -191,6 +194,14 @@ export const thanksCommand: PrefixCommand = {
   },
 };
 
+function isExpired(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    error.code === RESTJSONErrorCodes.UnknownInteraction
+  );
+}
+
 export const thanksSlashCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("thanks")
@@ -245,12 +256,10 @@ export const thanksSlashCommand: SlashCommand = {
       embeds: [embed],
       allowedMentions: { users: [target.id] },
     };
-    // The thanks are recorded, so they must be seen even if Discord gave up
-    // waiting for the answer. Answering first would hide the mention.
     await interaction.reply(message).catch(async (error: unknown) => {
-      logger.warn("Thanks: could not reply to the command", {
-        error: error instanceof Error ? error.message : String(error),
-      });
+      // Discord gave up waiting. The thanks are recorded, so they must be seen.
+      // Answering in time and adding the text later might not notify anyone.
+      if (!isExpired(error)) throw error;
       if (interaction.channel?.isSendable()) {
         await interaction.channel.send(message);
       }

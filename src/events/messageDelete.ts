@@ -1,10 +1,12 @@
 import { Events } from "discord.js";
 import type { Collection, Message, PartialMessage } from "discord.js";
+import { forgetCalls } from "../services/memberPosts.js";
 import { forgetFirstMessages } from "../services/newcomers.js";
 import { forgetWaiting } from "../services/waitingMessages.js";
 
 async function forgetMessages(messageIds: string[]): Promise<void> {
   await forgetWaiting(messageIds);
+  await forgetCalls({ callFor: { in: messageIds } });
   await forgetFirstMessages(messageIds);
 }
 

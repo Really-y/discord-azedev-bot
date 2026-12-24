@@ -125,10 +125,8 @@ describe("first message", () => {
     const id = fakeId();
     await db.user.create({ data: { discordId: id, username: "n", firstMessageAt: new Date(0), xp: 5000, level: 8 } });
     await setSetting(SETTING_KEYS.activMemberRoleId, "77");
-    const restore = vi.spyOn(gamification, "restoreRole").mockResolvedValue(undefined);
     const member = Object.assign(fakeMember(fakeUser(id)), { pending: true });
-    await join(member);
-    expect(restore).not.toHaveBeenCalled();
+    const restore = vi.spyOn(gamification, "restoreRole").mockResolvedValue(undefined);
     const update = (before: boolean, after: boolean) =>
       guildMemberUpdateEvent.execute({ pending: before } as never, { ...member, pending: after } as never);
     await update(true, true);
@@ -233,7 +231,7 @@ describe("introduction", () => {
     expect(day.messages).toBe(1);
     const watch = (await watchOf(member.id))!;
     expect(watch.channelId).toBe(channel.id);
-    expect(await findMemberPost(watch.messageId)).toEqual({ discordId: member.id, kind: "intro" });
+    expect(await findMemberPost(watch.messageId)).toMatchObject({ discordId: member.id, kind: "intro" });
     expect(await db.waitingMessage.count({ where: { messageId: watch.messageId } })).toBe(1);
   });
 
