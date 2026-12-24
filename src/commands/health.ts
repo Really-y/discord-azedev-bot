@@ -34,7 +34,7 @@ import { isPulseDimension, pulseLevel } from "../domain/pulse.js";
 import { tHealth } from "../i18n/health.js";
 import { tPulse } from "../i18n/pulse.js";
 import type { Lang } from "../i18n/translate.js";
-import { loadCommunityHealth, thanksSince } from "../services/health.js";
+import { loadCommunityHealth } from "../services/health.js";
 import { isBotAdmin } from "../services/permissions.js";
 import { findOverlooked, MAX_OVERLOOKED } from "../services/waitingMessages.js";
 import { topicLabel, topicsWithoutHelper } from "../services/helpers.js";
@@ -61,8 +61,6 @@ export interface HealthView {
   dailyHour: number;
   /** Links to messages that nobody has answered for a day. */
   overlooked: { url: string; isNewcomer: boolean; helpersAsked: boolean }[];
-  /** Thanks since the step to thank more was given; 0 when it is another one. */
-  thanksSoFar: number;
   /** What they ask about and nobody has offered to help with. */
   uncoveredTopics: HelpTopic[];
 }
@@ -292,13 +290,14 @@ function stepLines(
       : tHealth(lang, `${way}_${key}`, places);
   const hint = key === "daily_question" ? hourHint(lang, view) : "";
   const done = tHealth(lang, `done_${key}`, places);
-  const { thanksSoFar } = view;
+  // From the second week on, all of the last seven days came after the step.
+  const thanks = week > 1 ? view.report.weekly.thanksGiven?.now : undefined;
   const soFar =
-    key === "helping" && thanksSoFar
+    key === "helping" && thanks !== undefined
       ? tHealth(
           lang,
-          thanksSoFar < STEP_THANKS ? "thanks_so_far" : "thanks_reached",
-          { count: thanksSoFar },
+          thanks < STEP_THANKS ? "thanks_so_far" : "thanks_reached",
+          { count: thanks },
         )
       : "";
   return {
@@ -384,11 +383,13 @@ function dropText(lang: Lang, report: HealthReport): string | null {
 
 function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
   const { report } = view;
+  const drops = dropText(lang, report);
   if (view.overlooked.length > 0) {
     return brandEmbed(
       tHealth(lang, "step_title"),
       [
         tHealth(lang, "waiting_step"),
+        ...(drops ? ["", drops] : []),
         ...laterLines(lang, view.plan.later),
         ...strengthLines(lang, report),
       ].join("\n"),
@@ -406,11 +407,10 @@ function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
     );
   }
   return brandEmbed(
-    tHealth(lang, weekDrops(report).length > 0 ? "step_title" : "fine_title"),
-    [
-      dropText(lang, report) ?? tHealth(lang, "fine_body"),
-      ...strengthLines(lang, report),
-    ].join("\n"),
+    tHealth(lang, drops ? "step_title" : "fine_title"),
+    [drops ?? tHealth(lang, "fine_body"), ...strengthLines(lang, report)].join(
+      "\n",
+    ),
   );
 }
 
@@ -568,15 +568,9 @@ export async function loadHealthView(guild: Guild): Promise<HealthView | null> {
         weekly: { ...health.report.weekly, dailyAnswers: null },
       };
   const plan = planWeek(report, health.given, dayKey(), isAnswerUrgent);
-  // Not while a single member could be told from the total.
-  const thanked =
-    plan.step?.key === "helping" && report.weekly.thanksGiven
-      ? plan.given.find(({ key }) => key === "helping")
-      : undefined;
   return {
     report,
     plan,
-    thanksSoFar: thanked ? await thanksSince(thanked.day) : 0,
     places: {
       welcome: channels.welcome,
       community: channels.community,

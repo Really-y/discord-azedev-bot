@@ -1,6 +1,6 @@
 import type { Guild } from "discord.js";
 import { db } from "./database.js";
-import { roleForLevel, syncRoles } from "./gamification.js";
+import { syncRoles } from "./gamification.js";
 import type { ProgressEvent } from "./progress.js";
 import type { AchievementKey } from "../domain/achievements.js";
 import type { QuestKey } from "../domain/quests.js";
@@ -79,26 +79,31 @@ export function publicEvents(events: ProgressEvent[]): ProgressEvent[] {
   );
 }
 
-/** Applies level roles. Call after every `track` that may award XP. */
+/**
+ * Applies level roles. Call after every `track` that may award XP. Returns the
+ * role the member has for a new level.
+ */
 export async function applyLevelRoles(
   guild: Guild,
   discordId: string,
   events: ProgressEvent[],
-): Promise<void> {
+): Promise<string | null> {
   const levelUp = events.find((event) => event.type === "level_up");
-  if (levelUp) await syncRoles(guild, discordId, levelUp.level);
+  return levelUp ? syncRoles(guild, discordId, levelUp.level) : null;
 }
 
 /** What the member is congratulated on. */
-async function celebrationTitle(
+function celebrationTitle(
   discordId: string,
   events: ProgressEvent[],
+  role: string | null,
   lang: Lang,
-): Promise<string> {
+): string {
   const user = `<@${discordId}>`;
-  const levelUp = events.find((event) => event.type === "level_up");
-  if (!levelUp) return tProgress(lang, "celebration_help", { user });
-  const role = await roleForLevel(levelUp.level);
+  if (!events.some(({ type }) => type === "level_up")) {
+    return tProgress(lang, "celebration_help", { user });
+  }
+  // They may not have it yet: the rules are not accepted, or it is out of reach.
   return role
     ? tProgress(lang, "celebration_role", { user, role: `<@&${role}>` })
     : tProgress(lang, "celebration_level", { user });
@@ -112,7 +117,7 @@ export async function celebrate(
   events: ProgressEvent[],
   lang: Lang,
 ): Promise<void> {
-  await applyLevelRoles(guild, discordId, events);
+  const role = await applyLevelRoles(guild, discordId, events);
   const visible = publicEvents(events);
   if (visible.length === 0) return;
 
@@ -125,7 +130,7 @@ export async function celebrate(
   const embed = brandEmbed(
     "🎉",
     [
-      await celebrationTitle(discordId, visible, lang),
+      celebrationTitle(discordId, visible, role, lang),
       ...progressLines(visible, lang),
     ].join("\n"),
   );

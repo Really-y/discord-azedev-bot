@@ -41,14 +41,14 @@ const GREETING = words(
 /** What goes with a greeting and says nothing about anybody's question. */
 const SMALL_TALK = words(
   [
-    "haral[ıi]\\p{L}*|haradans[ıi]\\p{L}*|hans[ıi] [şs][əe]h[əe]rd[əe]n\\p{L}*|nec[əe]s[əei]\\p{L}*",
+    "(?:[öo]z[üu]n )?(?:haral[ıi]|haradans[ıi])\\p{L}*|hans[ıi] [şs][əe]h[əe]rd[əe](?:n\\p{L}*| ya[şs]ay[ıi]rs\\p{L}*)|nec[əe]s[əei]\\p{L}*",
     "n[əe] (?:il[əe] m[əe][şs][ğg]uls|[üu]z[əe]rind[əe] i[şs]l[əe]yirs)\\p{L}*",
     "nerelisin|nas[ıi]ls[ıi]n|откуда ты|как дела|where are you from|how are you|what are you working on",
     // "Ask if you have a question."
-    "sual\\p{L}* (?:olsa|varsa|olarsa)(?:,? [çc][əe]kinm[əe])?(?:,? (?:yaz|soru[şs]|ver)\\p{L}*)?",
+    "sual\\p{L}* (?:olsa|varsa|olarsa)(?:,? [çc][əe]kinm\\p{L}*)?(?:,? (?:yaz|soru[şs]|ver)\\p{L}*)?",
     "(?:feel free to )?ask|if you have (?:any |a )?questions?",
     // Who and when.
-    "haz[ıi]rda|indi|s[əe]n|siz|ham[ıi]n[ıi]z|ham[ıi]ya|dostlar|aram[ıi]za|serverimiz[əe]|everyone|all|now",
+    "haz[ıi]rda|indi|s[əe]n|siz|ham[ıi]n[ıi]z|ham[ıi]ya|dostlar|aram[ıi]za|serverimiz[əe]|everyone|all|now|these days|currently",
   ].join("|"),
   "giu",
 );
@@ -61,7 +61,8 @@ const HAS_SUBSTANCE = /https?:\/\/|`|<#|\p{N}/u;
  * the opposite.
  */
 export function onlyGreets(content: string): boolean {
-  const text = bareText(content);
+  // Without this, "İ" is no "i" to a regular expression.
+  const text = bareText(content).replace(/İ/g, "I");
   if (HAS_SUBSTANCE.test(content.replace(/<(?:@[!&]?|a?:\w+:)\d+>/g, ""))) {
     return false;
   }
@@ -69,12 +70,11 @@ export function onlyGreets(content: string): boolean {
   const rest = text.replace(GREETING, " ").replace(SMALL_TALK, " ");
   const [name, ...more] = rest.match(/\p{L}+/gu) ?? [];
   if (!name) return true;
-  // "Welcome, Ali!", but not "Welcome! Yes"
-  return (
-    more.length === 0 &&
-    /^\p{Lu}/u.test(name) &&
-    words(`(?:${WELCOME}),? ${name}`, "iu").test(text)
-  );
+  if (more.length > 0 || !/^\p{Lu}/u.test(name)) return false;
+  // "Welcome, Ali!" and "Hi Ali!", but neither "Welcome! Yes" nor "Hi, yes".
+  const before = `${GREETING.source}|${SMALL_TALK.source}`;
+  const comma = words(WELCOME, "iu").test(text) ? ",?" : "";
+  return new RegExp(`(?:${before})${comma} ${name}(?!\\p{L})`, "iu").test(text);
 }
 
 const SOLVED =

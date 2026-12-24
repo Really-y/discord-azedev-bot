@@ -284,6 +284,16 @@ describe("weekly round", () => {
     expect(env.threads).toHaveLength(2);
   });
 
+  it("still tells whoever is left over when the first announcement fails", async () => {
+    const users = await Promise.all(Array.from({ length: 3 }, () => addUser()));
+    await createPairs(WEEK);
+    const pair = await db.coffeePair.findFirstOrThrow();
+    const left = users.find(({ id }) => id !== pair.user1Id && id !== pair.user2Id)!;
+    const { channel } = await round();
+    expect(channel.sent[0].allowedMentions).toEqual({ parse: [], users: [left.discordId] });
+    expect(channel.sent[0].content).toContain(`<@${left.discordId}>`);
+  });
+
   it("retries after a failed announcement", async () => {
     await Promise.all(Array.from({ length: 2 }, () => addUser()));
     const env = setup();

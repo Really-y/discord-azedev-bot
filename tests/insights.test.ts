@@ -69,6 +69,13 @@ describe("insights report", () => {
     expect(collectSignals(days)).toMatchObject({ activeDays: 5, thanksReceived: 1 });
   });
 
+  it("counts a day with a coffee meeting towards a step for more active days", () => {
+    const given = { dimension: "consistency", motivation: null, day: addDays(TODAY, -5), base: 0 } as const;
+    const report = ready(build({ rows: rows(6, undefined, 6), given, coffeeDays: [addDays(TODAY, -3), addDays(TODAY, -1)] }));
+    expect(report.signals).toMatchObject({ activeDays: 8, coffeeChats: 2 });
+    expect(report.progress).toMatchObject({ signal: "activeDays", count: 2 });
+  });
+
   it("needs five active days", () => {
     expect(build({ rows: [] })).toEqual({ status: "thin", activeDays: 0 });
     expect(build({ rows: rows(4) })).toEqual({ status: "thin", activeDays: 4 });

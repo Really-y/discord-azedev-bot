@@ -1,4 +1,4 @@
-import { isOwnAction } from "./metrics.js";
+import { emptyCounts, isOwnAction } from "./metrics.js";
 import type { MetricCounts } from "./metrics.js";
 import { isMotivationType } from "./motivation.js";
 import type { MotivationType } from "./motivation.js";
@@ -33,14 +33,18 @@ export const DIMENSIONS = [
 ] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
-export type ActivityDay = MetricCounts & { day: string };
+export type ActivityDay = MetricCounts & {
+  day: string;
+  /** Whoever only met someone that day was not absent. */
+  hadCoffee?: boolean;
+};
 
 /** What a step can ask for, counted per day. */
 const PER_DAY = {
   replies: (row) => row.replies,
   newcomerReplies: (row) => row.newcomerReplies,
   dailyAnswers: (row) => row.dailyAnswers,
-  activeDays: (row) => (isOwnAction(row) ? 1 : 0),
+  activeDays: (row) => (isOwnAction(row) || row.hadCoffee ? 1 : 0),
   // Channels beyond the first one that day: one busy channel is no variety.
   extraChannels: (row) => Math.max(0, row.channelsUsed - 1),
   questsCompleted: (row) => row.questsCompleted,
@@ -171,6 +175,18 @@ export function repliesInTen({ messages, replies }: Signals): number | null {
   return Math.min(10, Math.round((10 * replies) / messages));
 }
 
+function withCoffeeDays(
+  rows: readonly ActivityDay[],
+  coffeeDays: readonly string[],
+): ActivityDay[] {
+  const byDay = new Map(rows.map((row) => [row.day, row]));
+  for (const day of coffeeDays) {
+    const row = byDay.get(day) ?? { ...emptyCounts(), day };
+    byDay.set(day, { ...row, hadCoffee: true });
+  }
+  return [...byDay.values()];
+}
+
 export function collectSignals(
   rows: readonly ActivityDay[],
   coffeeDays: readonly string[] = [],
@@ -183,11 +199,6 @@ export function collectSignals(
   return {
     ...steps,
     coffeeChats: coffeeDays.length,
-    // Whoever only met someone that day was not absent.
-    activeDays: new Set([
-      ...rows.filter(isOwnAction).map(({ day }) => day),
-      ...coffeeDays,
-    ]).size,
     messages: sum((row) => row.messages),
     questionsAnswered: sum((row) => row.questionsAnswered),
     voiceMinutes: sum((row) => row.voiceMinutes),
@@ -283,17 +294,18 @@ export function buildInsights(input: {
   possible: Possibilities;
 }): InsightsReport {
   const { firstDay, today, motivation, possible } = input;
+  const allDays = withCoffeeDays(input.rows, input.coffeeDays ?? []);
   const previousStart = insightsFrom(today);
   const start = addDays(previousStart, WINDOW_DAYS);
 
   /** From `from` up to, not including, `to`. */
   const between = (from: string, to: string) =>
     collectSignals(
-      input.rows.filter(({ day }) => day >= from && day < to),
+      allDays.filter(({ day }) => day >= from && day < to),
       input.coffeeDays?.filter((day) => day >= from && day < to),
     );
   const tomorrow = addDays(today, 1);
-  const rows = input.rows.filter(({ day }) => day >= start && day <= today);
+  const rows = allDays.filter(({ day }) => day >= start && day <= today);
   const signals = between(start, tomorrow);
   if (signals.activeDays < MIN_ACTIVE_DAYS) {
     return { status: "thin", activeDays: signals.activeDays };
@@ -366,7 +378,7 @@ export function buildInsights(input: {
       ? {
           step: given,
           signal: stepSignal(given),
-          count: countSince(given, input.rows),
+          count: countSince(given, allDays),
         }
       : null,
     isStepNew: !isKept,

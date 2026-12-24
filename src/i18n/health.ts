@@ -220,8 +220,8 @@ const az = {
     "Sabit mövzunu növbəti həftə aparmaq üçün bir üzvlə razılaş ki, sən olmayanda da davam etsin.",
   done_stickiness: "Mövzu vaxtında açılıb və sonunda növbəti tarix yazılıb.",
 
-  thanks_so_far: "Addım veriləndən bəri: **{count}**.",
-  thanks_reached: "✅ Addım veriləndən bəri: **{count}**.",
+  thanks_so_far: "Son 7 gündə: **{count}**.",
+  thanks_reached: "✅ Son 7 gündə: **{count}**.",
   week_dailyAnswers: "Günün sualına cavab (7 gün)",
   week_thanksGiven: "Təşəkkür (7 gün)",
   with_week_before: "{now} (əvvəlki 7 gün: {before})",
@@ -456,8 +456,8 @@ const en: Record<keyof typeof az, string> = {
     "Agree with a member who will run next week's thread, so that it goes on without you.",
   done_stickiness: "The thread opened on time and ends with the next date.",
 
-  thanks_so_far: "Since the step was given: **{count}**.",
-  thanks_reached: "✅ Since the step was given: **{count}**.",
+  thanks_so_far: "In the last 7 days: **{count}**.",
+  thanks_reached: "✅ In the last 7 days: **{count}**.",
   week_dailyAnswers: "Answers to the daily question (7 days)",
   week_thanksGiven: "Thanks (7 days)",
   with_week_before: "{now} (the 7 days before: {before})",

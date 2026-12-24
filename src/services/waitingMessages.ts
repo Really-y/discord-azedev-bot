@@ -228,6 +228,14 @@ async function whatItAnswers(
   return { closed, greeted, answered };
 }
 
+async function isFromNewcomer({ author }: Message): Promise<boolean> {
+  const user = await db.user.findUnique({
+    where: { discordId: author.id },
+    select: { joinedAt: true, firstMessageAt: true },
+  });
+  return user !== null && isNewcomer(user);
+}
+
 const idOf = ({ messageId }: { messageId: string }) => messageId;
 
 /** First messages that ask nothing, and introductions. */
@@ -286,7 +294,9 @@ export async function closeWaiting(
   const mayBeAnswer =
     !repliedMessage &&
     !endsWithQuestion(message.content) &&
-    saysSomething(message);
+    saysSomething(message) &&
+    // Two newcomers saying hello are not welcoming each other.
+    !(greets && (await isFromNewcomer(message)));
   const nearby = mayBeAnswer
     ? await db.waitingMessage.findMany({
         where: { ...fromOthers(message), OR: justNow(), talkedAt: null },

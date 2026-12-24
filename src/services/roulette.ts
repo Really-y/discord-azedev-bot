@@ -143,6 +143,39 @@ async function findWaiting(
   );
 }
 
+/** Who takes part and has no pair in this week yet. */
+const findAvailable = (week: string) =>
+  db.user.findMany({
+    where: {
+      ...AVAILABLE,
+      lastActive: {
+        gte: new Date(Date.now() - ROULETTE_ACTIVE_WINDOW_DAYS * DAY_MS),
+      },
+      coffeePairsAsUser1: { none: { week } },
+      coffeePairsAsUser2: { none: { week } },
+    },
+    select: {
+      id: true,
+      discordId: true,
+      joinedAt: true,
+      firstMessageAt: true,
+      coffeeJoinedAt: true,
+    },
+  });
+
+/**
+ * Who was left over when these pairs were drawn, for when the bot stopped before
+ * it could say so.
+ */
+async function findLeftOver(week: string): Promise<string | null> {
+  const pair = await db.coffeePair.findFirst({ where: { week } });
+  if (!pair) return null;
+  const left = (await findAvailable(week)).filter(
+    ({ coffeeJoinedAt }) => !coffeeJoinedAt || coffeeJoinedAt <= pair.pairedAt,
+  );
+  return left.length === 1 ? left[0].discordId : null;
+}
+
 /**
  * Pairs everyone eligible who has no pair in `week` yet, and stores the new
  * pairs in one transaction.
@@ -155,21 +188,7 @@ export async function createPairs(
 ): Promise<{ created: number; sittingOut: string | null }> {
   const now = Date.now();
   const thisWeek = weekStart(dayKey());
-  const users = await db.user.findMany({
-    where: {
-      ...AVAILABLE,
-      lastActive: { gte: new Date(now - ROULETTE_ACTIVE_WINDOW_DAYS * DAY_MS) },
-      coffeePairsAsUser1: { none: { week } },
-      coffeePairsAsUser2: { none: { week } },
-    },
-    select: {
-      id: true,
-      discordId: true,
-      joinedAt: true,
-      firstMessageAt: true,
-      coffeeJoinedAt: true,
-    },
-  });
+  const users = await findAvailable(week);
   if (users.length < 2) return { created: 0, sittingOut: null };
 
   const history = await db.coffeePair.findMany({
@@ -442,7 +461,7 @@ export async function runCoffeeRound(client: Client): Promise<boolean> {
   }
   const lang = await getLang();
   const week = isoWeek(dayKey());
-  let sittingOut: string | null = null;
+  let sittingOut: string | null;
   if ((await db.coffeePair.count({ where: { week } })) === 0) {
     const round = await createPairs(week);
     if (round.created === 0) {
@@ -451,6 +470,8 @@ export async function runCoffeeRound(client: Client): Promise<boolean> {
       return true;
     }
     sittingOut = round.sittingOut;
+  } else {
+    sittingOut = await findLeftOver(week);
   }
   await announcePairs(channel, week, lang, sittingOut);
   await notifyPairs(channel, week, lang);

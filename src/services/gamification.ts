@@ -49,16 +49,19 @@ function isDue(member: GuildMember, roleId: string): boolean {
   return !member.pending && !member.roles.cache.has(roleId);
 }
 
+/** Returns the role for this level if the member has it now. */
 export async function syncRoles(
   guild: Guild,
   discordId: string,
   level: number,
-): Promise<void> {
+): Promise<string | null> {
   const roleId = await roleForLevel(level);
-  if (!roleId) return;
+  if (!roleId) return null;
   const member = await guild.members.fetch(discordId).catch(() => null);
-  if (!member || !isDue(member, roleId)) return;
-  if (await mayAssign(guild, roleId)) await assignRole(member, roleId, level);
+  if (!member) return null;
+  if (member.roles.cache.has(roleId)) return roleId;
+  if (!isDue(member, roleId) || !(await mayAssign(guild, roleId))) return null;
+  return (await assignRole(member, roleId, level)) ? roleId : null;
 }
 
 /**
@@ -114,15 +117,17 @@ async function assignRole(
   member: GuildMember,
   roleId: string,
   level: number,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await member.roles.add(roleId);
     logger.info(
       `Role ${roleId} assigned to ${member.user.tag} (level ${level})`,
     );
+    return true;
   } catch (error) {
     logger.error(`Failed to assign role ${roleId}`, {
       error: errorText(error),
     });
+    return false;
   }
 }

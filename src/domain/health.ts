@@ -657,10 +657,10 @@ export function weekDrops({
   const drops: WeekDrop[] = [];
   if (typeof lastWeekActive === "number") {
     const now = typeof weeklyActive === "number" ? weeklyActive : "few";
+    const most = now === "few" ? MIN_GROUP_SIZE - 1 : now;
     const isLess =
-      now === "few" ||
-      lastWeekActive - now >=
-        Math.max(DROP_PEOPLE, lastWeekActive * DROP_SHARE);
+      lastWeekActive - most >=
+      Math.max(DROP_PEOPLE, lastWeekActive * DROP_SHARE);
     if (isLess) drops.push({ key: "active", now, before: lastWeekActive });
   }
   for (const key of ["dailyAnswers", "thanksGiven"] as const) {
@@ -674,7 +674,9 @@ export function weekDrops({
 
 /** What is going well. */
 export function strengths(report: HealthReport): RuleFigure[] {
-  if (weekDrops(report).length > 0) return [];
+  const isNearlyEmpty =
+    report.weeklyActive === "few" && typeof report.lastWeekActive === "number";
+  if (isNearlyEmpty || weekDrops(report).length > 0) return [];
   return select(report, ({ better, good }, low, high) =>
     better === "higher"
       ? low >= good(report) && (low === high || low >= PRAISED_LIMIT)

@@ -191,6 +191,30 @@ it("hands out the role with the level, also to those who want no congratulations
   await celebrate(guild as never, { send }, member.id, [{ type: "level_up", level: 5 }], "az");
   expect(member.roles.add).toHaveBeenCalledTimes(1);
   expect(send).not.toHaveBeenCalled();
+
+  // Congratulations name only a role that the member really got.
+  await db.user.updateMany({ where: { discordId: member.id }, data: { levelUpNotices: true } });
+  const said = async (...events: Parameters<typeof celebrate>[3]) => {
+    send.mockClear();
+    await celebrate(guild as never, { send }, member.id, events, "az");
+    return JSON.stringify(send.mock.calls);
+  };
+  const level = { type: "level_up", level: 5 } as const;
+  const mentor = { type: "achievement", key: "mentor", emoji: "", points: 1 } as const;
+  expect(await said(level)).toContain("yeni rol qazandı: <@&r5>");
+  expect(await said(mentor)).toContain("başqalarına kömək edir");
+  expect(await said({ type: "level_up", level: 6 })).toBe("[]");
+  const { add } = member.roles;
+  Object.assign(member, { pending: true });
+  expect(await said(level, mentor)).toContain("yeni səviyyəyə çatdı");
+  Object.assign(member, { pending: false });
+  guild.members.me.roles.highest.comparePositionTo = () => -1;
+  expect(await said(level)).toContain("yeni səviyyəyə çatdı");
+  guild.members.me.roles.highest.comparePositionTo = () => 1;
+  member.roles.add = vi.fn(async () => { throw new Error("no"); }) as never;
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  expect(await said(level)).toContain("yeni səviyyəyə çatdı");
+  member.roles.add = add;
 });
 
 it("takes back the vote of someone whose data was already deleted", async () => {

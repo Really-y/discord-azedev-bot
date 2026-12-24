@@ -191,6 +191,14 @@ describe("messages waiting for an answer", () => {
       "Salam, xoş gəldin. Bəli", "Çox xoş görünür!", "Hoş görünüyor", "Hi! If you have a question about auth, read the NextAuth docs",
       "Salam! Sualın varsa, əvvəl sənədə bax, orada middleware bölməsi var",
     ]) expect(onlyGreets(answer), answer).toBe(false);
+    for (const greeting of [
+      "Salam Əli, xoş gəldin!", "Hi Ali, welcome!", "Hello Ali, welcome to the server!", "Xoş gəldin aramıza, Əli!", "Salam Əli!",
+      "Xoş gəldin! İndi nə üzərində işləyirsən?", "XOŞ GƏLDİN!", "Xoş gəldin! Özün haralısan?", "Xoş gəldin! Hansı şəhərdə yaşayırsan?",
+      "Xoş gəldin! Sualın olsa, çəkinmədən yaz.", "Welcome! What are you working on these days?",
+    ]) expect(onlyGreets(greeting), greeting).toBe(true);
+    for (const answer of ["Salam, Postgres", "Salam! Prisma", "Hello, Yes", "Xoş gəldin! İndeks", "Salam Əli, Prisma işlət"]) {
+      expect(onlyGreets(answer), answer).toBe(false);
+    }
   });
 
   it("keep a newcomer's question however they are greeted", async () => {
@@ -218,6 +226,21 @@ describe("messages waiting for an answer", () => {
         expect(await db.waitingMessage.count({ where: { messageId: asked.id } })).toBe(0);
       }
     }
+  });
+
+  it("are not over because another newcomer says hello too", async () => {
+    const channel = fakeChannel();
+    const [first, second, regular] = [fakeUser(), fakeUser(), fakeUser()];
+    const now = new Date();
+    for (const [{ id }, joinedAt] of [[first, now], [second, now], [regular, new Date("2025-01-01")]] as const) {
+      await db.user.create({ data: { discordId: id, username: "", joinedAt } });
+    }
+    await write({ author: first, channel, content: "Salam hamıya, mən Aysel, dizaynerəm" });
+    expect(await open()).toBe(1);
+    await write({ author: second, channel, content: "Salam" });
+    expect(await db.waitingMessage.count({ where: { talkedAt: null, user: { discordId: first.id } } })).toBe(1);
+    await write({ author: regular, channel, content: "Salam" });
+    expect(await db.waitingMessage.count({ where: { talkedAt: null, user: { discordId: first.id } } })).toBe(0);
   });
 
   it("are over with a hello to nobody in particular when nothing was asked", async () => {

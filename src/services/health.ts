@@ -1,4 +1,4 @@
-import { db, readNote, writeNote, VISIBLE_MEMBER } from "./database.js";
+import { db, readNote, writeNote } from "./database.js";
 import { memberSince } from "../domain/newcomers.js";
 import { lastClosedPulse } from "./pulse.js";
 import { HISTORY_DAYS, PERIOD_DAYS, buildHealth } from "../domain/health.js";
@@ -43,15 +43,6 @@ async function readJson<T>(key: string): Promise<T | null> {
 
 const writeJson = (key: string, content: unknown) =>
   writeNote(key, JSON.stringify(content));
-
-/** Thanks said from this day on, today included. */
-export async function thanksSince(day: string): Promise<number> {
-  const { _sum } = await db.dailyActivity.aggregate({
-    where: { day: { gte: day }, user: VISIBLE_MEMBER },
-    _sum: { thanksGiven: true },
-  });
-  return _sum.thanksGiven ?? 0;
-}
 
 export async function loadCommunityHealth(): Promise<CommunityHealth | null> {
   const report = await reportOfTheDay();

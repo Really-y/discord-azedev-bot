@@ -419,7 +419,7 @@ describe("the step for the week", () => {
 
 describe("the report as text", () => {
   const view = (report: HealthReport, given: GivenStep[] = [], extra: Partial<HealthView> = {}): HealthView => ({
-    report, plan: planWeek(report, given, TODAY), hasWeeklyReport: true, thanksSoFar: 0, dailyHour: 10, overlooked: [], uncoveredTopics: [],
+    report, plan: planWeek(report, given, TODAY), hasWeeklyReport: true, dailyHour: 10, overlooked: [], uncoveredTopics: [],
     places: { welcome: "11", community: "22", daily: "33", greeters: "44" }, ...extra,
   });
   const render = (lang: "az" | "en", input: HealthView) => healthEmbeds(lang, input).map((embed) => embed.toJSON());
@@ -472,13 +472,23 @@ describe("the report as text", () => {
     }
     expect(weekDrops({ ...healthy, weeklyActive: "few", lastWeekActive: 9 })).toEqual([{ key: "active", now: "few", before: 9 }]);
     expect(weekDrops({ ...healthy, weeklyActive: "few", lastWeekActive: "few" })).toEqual([]);
+    // One person fewer is no drop, though too few are left to praise anything.
+    expect(weekDrops({ ...excellent, weeklyActive: "few", lastWeekActive: 5 })).toEqual([]);
+    expect(strengths({ ...excellent, weeklyActive: "few", lastWeekActive: 5 })).toEqual([]);
+    // It is said as well while someone waits for an answer.
+    const [waiting] = render("en", view({ ...excellent, weekly }, [], { overlooked: [{ url: "u", isNewcomer: true, helpersAsked: false }] }));
+    expect(waiting.description).toContain("answers to the daily question 3 (before 16)");
   });
 
-  it("counts thanks from the day the step was given, and says when there are enough", () => {
-    const helping = (thanksSoFar: number) => render("en", view(problem("helping"), [], { thanksSoFar }))[0].description;
-    expect(helping(0)).not.toContain("Since the step");
-    expect(helping(2)).toContain("There are at least 3 new thank-yous. Since the step was given: **2**.");
-    expect(helping(3)).toContain("✅ Since the step was given: **3**.");
+  it("counts new thanks only once a whole week came after the step", () => {
+    const helping = (now: number, since: string) => {
+      const report = { ...problem("helping"), weekly: { dailyAnswers: null, thanksGiven: { now, before: 1 } } };
+      return render("en", view(report, [{ key: "helping", value: 0.1, day: since }]))[0].description;
+    };
+    expect(helping(3, TODAY)).not.toContain("In the last 7 days");
+    expect(helping(3, ago(6))).not.toContain("In the last 7 days");
+    expect(helping(2, ago(7))).toContain("There are at least 3 new thank-yous. In the last 7 days: **2**.");
+    expect(helping(3, ago(7))).toContain("✅ In the last 7 days: **3**.");
   });
 
   it("does not repeat the same text the next week", () => {
