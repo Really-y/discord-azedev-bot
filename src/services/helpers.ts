@@ -28,8 +28,6 @@ const MAX_WAIT_MS = 2 * DAY_MS;
 /** Someone who offered help and then went quiet should not be called back. */
 const RECENTLY_ACTIVE_MS = 14 * DAY_MS;
 
-/** A newcomer's introduction may reach someone who was asked earlier today. */
-const INTRO_GAP_MS = 4 * HOUR_MS;
 /**
  * After this many calls without answering anyone, a helper is asked once a week.
  * They may be busy, and a call that is ignored helps nobody. Two are asked at a
@@ -64,7 +62,6 @@ async function findChannel(
 async function availableHelpers(
   channel: GuildTextBasedChannel,
   authorId: string,
-  gapMs: number,
 ): Promise<(Helper & { discordId: string })[]> {
   const now = Date.now();
   const users = await db.user.findMany({
@@ -77,7 +74,7 @@ async function availableHelpers(
       OR: [
         { helpAskedAt: null },
         {
-          helpAskedAt: { lte: new Date(now - gapMs) },
+          helpAskedAt: { lte: new Date(now - DAY_MS) },
           helpMissed: { lt: MISSED_CALLS },
         },
         { helpAskedAt: { lte: new Date(now - PAUSE_MS) } },
@@ -122,13 +119,10 @@ async function askHelpers(
   const channel = await findChannel(client, question.channelId);
   if (!channel) return;
   const topics = parseTopics(question.topics);
-  const choose = async (gapMs: number) =>
-    chooseHelpers(
-      topics,
-      await availableHelpers(channel, question.userId, gapMs),
-    );
-  let helpers = await choose(DAY_MS);
-  if (helpers.length === 0 && isIntro) helpers = await choose(INTRO_GAP_MS);
+  const helpers = chooseHelpers(
+    topics,
+    await availableHelpers(channel, question.userId),
+  );
   // Tried again later: someone may offer help or be free tomorrow.
   if (helpers.length === 0) return;
 

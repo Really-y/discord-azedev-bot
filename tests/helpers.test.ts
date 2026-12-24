@@ -145,9 +145,9 @@ describe("asking for help", () => {
     expect(channel.sent[0].allowedMentions).toEqual({ users: [id], repliedUser: false });
   });
 
-  it("puts introductions first, also for someone who was asked earlier today", async () => {
+  it("puts introductions first", async () => {
     const { channel, run, helper, ask } = setup();
-    const id = await helper("data", { helpAskedAt: new Date(Date.now() - 5 * HOUR) });
+    const id = await helper("data");
     await ask();
     const newcomer = fakeUser();
     await db.user.create({ data: { discordId: newcomer.id, username: "" } });
