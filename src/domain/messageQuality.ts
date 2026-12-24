@@ -29,6 +29,22 @@ export function endsWithQuestion(content: string): boolean {
   return /\?[^\p{L}\p{N}]*$/u.test(bareText(withoutCode(content)));
 }
 
+const GREETING =
+  /(?<!\p{L})(?:salam(?:lar)?|(?:çox )?xoş g[əe]l\p{L}*|(?:çox )?xoş gör\p{L}*|hi|hello|hey|welcome)(?!\p{L})/giu;
+
+/**
+ * "Hi, welcome! Where are you from?" is kind, but it answers no question. True
+ * only when nothing else is said.
+ */
+export function onlyGreets(content: string): boolean {
+  const sentences = bareText(content).match(/[^.!?]+[.!?]*/g) ?? [];
+  const statements = sentences.filter((text) => !text.endsWith("?"));
+  return (
+    bareText(content).search(GREETING) === 0 &&
+    !/\p{L}/u.test(statements.join(" ").replace(GREETING, ""))
+  );
+}
+
 const SOLVED =
   /(?<!\p{L})(?:h[əe]ll oldu|h[əe]ll etdim|tapd[ıi]m|d[üu]z[əe]ldi|d[üu]z[əe]ltdim|al[ıi]nd[ıi]|solved|fixed)(?!\p{L})/iu;
 

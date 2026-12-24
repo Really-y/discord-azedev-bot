@@ -320,6 +320,34 @@ describe("asking for help", () => {
     expect(channel.sent).toHaveLength(0);
   });
 
+  it("does not call someone who may have answered without reply", async () => {
+    const { channel, run, helper, ask } = setup();
+    const [wrote, other] = [await helper("data"), await helper("data")];
+    const question = await ask();
+    const message = {
+      author: { id: wrote, bot: false }, content: "Mən sütunun seçiciliyinə baxıram", channelId: channel.id,
+      attachments: { size: 0 }, reference: null, mentions: { users: new Map() }, createdTimestamp: 1,
+    };
+    channel.messages.fetch = vi.fn(async () => new Collection([["1", message]]));
+    advance(HOUR);
+    await run();
+    expect(channel.sent[0].allowedMentions).toEqual({ users: [other], repliedUser: false });
+    // Someone who only asked something else there can still help.
+    await db.waitingMessage.updateMany({ data: { askedAt: null } });
+    await db.user.updateMany({ data: { helpAskedAt: null } });
+    Object.assign(message, { content: "Bəs MySQL-də bu necə olur?" });
+    await run();
+    expect(channel.sent[1].allowedMentions!.users).toHaveLength(2);
+    Object.assign(message, { content: "Mən sütunun seçiciliyinə baxıram" });
+    await db.user.updateMany({ data: { helpAskedAt: null } });
+    // With nobody left to call, the question stays on the list.
+    await db.waitingMessage.updateMany({ where: { messageId: question.id }, data: { askedAt: null } });
+    await db.user.update({ where: { discordId: other }, data: { helpTopics: null } });
+    await run();
+    expect(channel.sent).toHaveLength(2);
+    expect(await db.waitingMessage.count({ where: { askedAt: null } })).toBe(1);
+  });
+
   it("leaves out whoever cannot or should not be asked", async () => {
     const { channel, members, run, helper, ask } = setup();
     await helper("data", { trackingOptOut: true });

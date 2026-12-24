@@ -6,9 +6,9 @@ import {
 } from "discord.js";
 import type { Client, GuildTextBasedChannel } from "discord.js";
 import type { Prisma } from "@prisma/client";
-import { answers, findAnswer } from "./answers.js";
+import { answers, findAnswer, whoMayHaveAnswered } from "./answers.js";
 import { db, VISIBLE_MEMBER } from "./database.js";
-import { noteMemberPost } from "./memberPosts.js";
+import { findIntros, noteMemberPost } from "./memberPosts.js";
 import { getLang } from "./settings.js";
 import { sameQuestion } from "./waitingMessages.js";
 import {
@@ -136,20 +136,23 @@ async function askHelpers(
   const channel = await findChannel(client, question.channelId);
   if (!channel) return;
   const topics = parseTopics(question.topics);
-  const helpers = chooseHelpers(
-    topics,
-    await availableHelpers(channel, question.userId),
-  );
+  const available = await availableHelpers(channel, question.userId);
   // Tried again later: someone may offer help or be free tomorrow.
-  if (helpers.length === 0) return;
+  if (chooseHelpers(topics, available).length === 0) return;
 
-  const askedAt = new Date();
   const { messageId, channelId, userId, user } = question;
   const { discordId } = user;
   if (await findAnswer(channel, { messageId, discordId }, answers)) {
     await db.waitingMessage.deleteMany({ where: sameQuestion(question) });
     return;
   }
+  const answered = await whoMayHaveAnswered(channel, { messageId, discordId });
+  const helpers = chooseHelpers(
+    topics,
+    available.filter((helper) => !answered.has(helper.discordId)),
+  );
+  if (helpers.length === 0) return;
+  const askedAt = new Date();
   // With the earlier parts of a question that was split over several messages.
   const claimed = await db.waitingMessage.updateMany({
     where: { channelId, userId, askedAt: null, talkedAt: null },
@@ -225,21 +228,22 @@ async function dueQuestions(): Promise<
   const due = [...latest.values()].filter(
     ({ createdAt }) => now - createdAt.getTime() >= MIN_WAIT_MS,
   );
-  const messageIds = due.map(({ messageId }) => messageId);
   const [intros, reminded] = await Promise.all([
-    db.memberPost.findMany({
-      where: { messageId: { in: messageIds }, kind: "intro" },
-    }),
+    findIntros(due),
     // The greeters were just told that they will not be reminded again.
     db.newcomerWatch.findMany({
-      where: { messageId: { in: messageIds }, remindedAt: { not: null } },
+      where: {
+        messageId: { in: due.map(({ messageId }) => messageId) },
+        remindedAt: { not: null },
+      },
     }),
   ]);
-  const isIn = (list: { messageId: string }[], { messageId }: Question) =>
-    list.some((entry) => entry.messageId === messageId);
   return due
-    .filter((question) => !isIn(reminded, question))
-    .map((question) => ({ question, isIntro: isIn(intros, question) }))
+    .filter(
+      ({ messageId }) =>
+        !reminded.some((watch) => watch.messageId === messageId),
+    )
+    .map((question) => ({ question, isIntro: intros.has(question.messageId) }))
     .sort((a, b) => Number(b.isIntro) - Number(a.isIntro));
 }
 

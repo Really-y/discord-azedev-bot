@@ -1,5 +1,9 @@
 import type { GuildTextBasedChannel, Message } from "discord.js";
-import { endsWithQuestion, isMeaningful } from "../domain/messageQuality.js";
+import {
+  endsWithQuestion,
+  isMeaningful,
+  onlyGreets,
+} from "../domain/messageQuality.js";
 
 interface Asked {
   messageId: string;
@@ -28,6 +32,7 @@ export function answers(message: Message, asked: Asked): boolean {
   if (!isFromSomeoneElse(message, asked)) return false;
   const { content, attachments, mentions } = message;
   if (!isMeaningful(content) && attachments.size === 0) return false;
+  if (onlyGreets(content)) return false;
   const repliedTo = message.reference?.messageId;
   if (repliedTo) return repliedTo === asked.messageId;
   // A thread has the ID of the message it was started from.
@@ -35,15 +40,11 @@ export function answers(message: Message, asked: Asked): boolean {
   return mentions.users.has(asked.discordId) && !endsWithQuestion(content);
 }
 
-/**
- * When someone first answered this message without the bot noticing, for example
- * while it was offline. Looks in the channel and in the thread of the message.
- */
-export async function findAnswer(
+/** What was written after a message, in the channel and in its own thread. */
+async function messagesSince(
   channel: GuildTextBasedChannel,
   asked: Asked,
-  isAnswer: typeof answers,
-): Promise<Date | null> {
+): Promise<Message[]> {
   const thread =
     "threads" in channel ? channel.threads.cache.get(asked.messageId) : null;
   const pages = await Promise.all(
@@ -53,8 +54,63 @@ export async function findAnswer(
         .catch(() => null),
     ),
   );
-  const times = pages
-    .flatMap((page) => [...(page?.values() ?? [])])
+  return pages.flatMap((page) => [...(page?.values() ?? [])]);
+}
+
+/**
+ * What others wrote there since that may be an answer or a question of their
+ * own: many people do not use "reply". The earliest comes first.
+ */
+async function talkSince(
+  channel: GuildTextBasedChannel,
+  asked: Asked,
+): Promise<Message[]> {
+  return (await messagesSince(channel, asked))
+    .filter(
+      (message) =>
+        isFromSomeoneElse(message, asked) &&
+        (!message.reference || answers(message, asked)) &&
+        (isMeaningful(message.content) || message.attachments.size > 0),
+    )
+    .sort((a, b) => a.createdTimestamp - b.createdTimestamp);
+}
+
+/** Members who may have answered already: they are not asked to answer. */
+export async function whoMayHaveAnswered(
+  channel: GuildTextBasedChannel,
+  asked: Asked,
+): Promise<Set<string>> {
+  const talk = await talkSince(channel, asked);
+  return new Set(
+    talk
+      .filter(({ content }) => !endsWithQuestion(content))
+      .map(({ author }) => author.id),
+  );
+}
+
+/**
+ * Whether the next thing someone else said may be the answer. Good enough for
+ * not calling a question unanswered in public, too vague for taking it off the
+ * list.
+ */
+export async function mayBeAnswered(
+  channel: GuildTextBasedChannel,
+  asked: Asked,
+): Promise<boolean> {
+  const [next] = await talkSince(channel, asked);
+  return next !== undefined && !endsWithQuestion(next.content);
+}
+
+/**
+ * When someone first answered this message without the bot noticing, for example
+ * while it was offline.
+ */
+export async function findAnswer(
+  channel: GuildTextBasedChannel,
+  asked: Asked,
+  isAnswer: typeof answers,
+): Promise<Date | null> {
+  const times = (await messagesSince(channel, asked))
     .filter((message) => isAnswer(message, asked))
     .map(({ createdTimestamp }) => createdTimestamp);
   return times.length > 0 ? new Date(Math.min(...times)) : null;

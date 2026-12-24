@@ -258,6 +258,23 @@ describe("/insights", () => {
     await db.dailyQuestion.deleteMany();
   });
 
+  it("does not ask a beginner for an answer they have already given", async () => {
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, "6");
+    const userId = await seed(2, {});
+    const user = (await db.user.findUnique({ where: { discordId: userId } }))!;
+    const question = await db.dailyQuestion.create({
+      data: { question: "Hansı editoru işlədirsən?", date: new Date(`${TODAY}T00:00:00Z`), messageId: "5", channelId: "6", createdBy: "ai" },
+    });
+    expect((await open(userId)).text()).toContain("Günün sualına cavab ver.");
+    await db.dailyParticipation.create({ data: { questionId: question.id, userId: user.id, response: "" } });
+    const text = (await open(userId)).text();
+    expect(text).not.toContain("Günün sualı");
+    expect(text).toContain("İndi nə üzərində işlədiyini");
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, "");
+    await db.dailyParticipation.deleteMany();
+    await db.dailyQuestion.deleteMany();
+  });
+
   it("says who someone is here: whom they helped, how they write, whom they met", async () => {
     const userId = await seed(10, {}, { messages: 5, replies: 3, questionsAnswered: 1 });
     const me = (await db.user.findUnique({ where: { discordId: userId } }))!;
@@ -273,7 +290,7 @@ describe("/insights", () => {
     const text = (await open(userId)).text();
     expect(text).toContain("Coffee Roulette görüşü: **2**");
     expect(text).toContain("hər 10 mesajından cavab olanı: təxminən **6**");
-    expect(text).toContain("cavab gözləyən suala sən cavab vermisən: **10** dəfə");
+    expect(text).toContain("cavab gözləyən suallara verdiyin cavab: **10**");
     expect(text).not.toContain("başqa kanalda da yazmağın");
   });
 
@@ -295,7 +312,7 @@ describe("/insights", () => {
   });
 
   it("has another idea each week for someone who does everything", async () => {
-    const all = { messages: 3, replies: 2, newcomerReplies: 1, dailyAnswers: 1, channelsUsed: 3, questsCompleted: 1 };
+    const all = { messages: 3, replies: 2, newcomerReplies: 1, dailyAnswers: 1, channelsUsed: 3, questsCompleted: 1, questionsAnswered: 1 };
     const userId = await seed(0, {});
     const me = (await db.user.findUnique({ where: { discordId: userId } }))!;
     await db.dailyActivity.createMany({ data: rows(60, all, -40).map((r) => ({ ...r, userId: me.id })) });
@@ -306,6 +323,14 @@ describe("/insights", () => {
       steps.add(fields.find((field) => field.name.includes("Bir kiçik addım"))!.value);
     }
     expect(steps.size).toBe(6);
+    const backToQuestion = [...steps].filter((step) => step.includes("Alındımı"));
+    expect(backToQuestion).toHaveLength(1);
+    // There is nothing to go back to for someone who has not answered any.
+    await db.dailyActivity.updateMany({ data: { questionsAnswered: 0 } });
+    for (let week = 0; week < 6; week++) {
+      vi.setSystemTime(new Date(`${addDays("2026-07-08", 7 * week)}T08:00:00Z`));
+      expect((await open(userId)).text()).not.toContain("Alındımı");
+    }
   });
 
   it("remembers its step for next time, and forgets it with the consent", async () => {

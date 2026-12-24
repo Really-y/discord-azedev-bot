@@ -114,8 +114,10 @@ function comparisonText(lang: Lang, { before, weeks }: ReadyReport): string {
 }
 
 /** Who does everything regularly gets another idea each week. */
-function balancedStep(): 0 | 1 | 2 | 3 | 4 | 5 {
-  return (weekNumber(dayKey()) % 6) as 0 | 1 | 2 | 3 | 4 | 5;
+function balancedStep({ signals }: ReadyReport): 0 | 1 | 2 | 3 | 4 | 5 {
+  const idea = (weekNumber(dayKey()) % 6) as 0 | 1 | 2 | 3 | 4 | 5;
+  // Going back to a question takes one that they have answered.
+  return idea === 3 && signals.questionsAnswered === 0 ? 1 : idea;
 }
 
 type StepName = Dimension | `${Dimension}_${MotivationType}`;
@@ -188,7 +190,7 @@ function reportEmbed(
     value: [
       step
         ? stepText(lang, step)
-        : tInsights(lang, `step_balanced_${balancedStep()}`),
+        : tInsights(lang, `step_balanced_${balancedStep(report)}`),
       ...(target ? [target.text] : []),
       ...(!isStepNew && progress ? [progress] : []),
       ...(motivation ? [] : [tInsights(lang, "quiz_hint")]),
@@ -304,7 +306,7 @@ async function lookAround(
   const { step } = report;
   const isOwnChoice = step
     ? SELF_DIRECTED.includes(stepName(step))
-    : balancedStep() !== 0;
+    : balancedStep(report) !== 0;
   const [target, health] = await Promise.all([
     isOwnChoice
       ? null
@@ -354,7 +356,7 @@ export async function showInsights(
         ? "start_silent"
         : motivation
           ? (`start_${motivation}` as const)
-          : result.possible.hasDailyQuestion
+          : target?.questionId
             ? "start"
             : "start_no_question";
     const embed = infoEmbed(

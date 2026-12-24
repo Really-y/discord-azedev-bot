@@ -1,3 +1,4 @@
+import { ChannelType } from "discord.js";
 import type { Message } from "discord.js";
 import { claimDailyAnswer } from "./dailyQuestion.js";
 import { noteHelperAnswered } from "./helpers.js";
@@ -103,15 +104,20 @@ export async function processMessage(
   const counts = !repeated && now - entry.lastCountedAt >= COUNT_SPACING_MS;
   entry.lastText = text;
 
-  const isFirst = await noteFirstMessage({
-    discordId,
-    username,
-    joinedAt: message.member?.joinedAt ?? null,
-    channelId,
-    messageId: message.id,
-  });
+  // What two people write to each other in private is for nobody else to answer.
+  const isPrivate = message.channel.type === ChannelType.PrivateThread;
+  const isFirst =
+    !isPrivate &&
+    (await noteFirstMessage({
+      discordId,
+      username,
+      joinedAt: message.member?.joinedAt ?? null,
+      channelId,
+      messageId: message.id,
+    }));
 
-  const isQuestion = !isAnswer && !repeated && asksEveryone(message);
+  const isQuestion =
+    !isPrivate && !isAnswer && !repeated && asksEveryone(message);
   if (isFirst || isQuestion) {
     await addWaiting(discordId, {
       channelId,

@@ -353,6 +353,15 @@ describe("greeter alerts", () => {
     expect(channel.sent[0].allowedMentions).toEqual({ roles: [GREETERS], repliedUser: false });
   });
 
+  it("says when the first message is a question", async () => {
+    const id = fakeId();
+    const { messageId } = await firstMessage(id, new Date(), { channelId: channel.id }).then(async () => (await watchOf(id))!);
+    await addWaiting(id, { channelId: channel.id, messageId, topics: ["career"] });
+    advance(21 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent[0].content).toContain("ilk mesajında sual verib");
+  });
+
   it("does nothing without a greeter role, after a reply, or after leaving", async () => {
     const [quiet, answered, left] = [fakeId(), fakeId(), fakeId()];
     for (const id of [quiet, answered, left]) await firstMessage(id, new Date(), { channelId: channel.id });

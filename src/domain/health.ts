@@ -109,6 +109,12 @@ export interface HealthInput {
   pulse: PulseFigure | null;
 }
 
+/** `before` is null without records of that week. */
+export interface WeekPair {
+  now: number;
+  before: number | null;
+}
+
 export interface HealthReport {
   /** Complete days of data. */
   historyDays: number;
@@ -133,6 +139,8 @@ export interface HealthReport {
   thanksPerActive: Figure;
   /** Share of the members active in 28 days who answered a daily question. */
   dailyParticipation: Figure;
+  /** Answers and thanks in the last week and the one before, for all members. */
+  weekly: Record<"dailyAnswers" | "thanksGiven", WeekPair | null>;
   pulse: PulseFigure | null;
   /** Messages by hour, or null when there are too few to show a pattern. */
   hours: number[] | null;
@@ -267,6 +275,7 @@ function weeklyFigures(
   | "stickiness"
   | "thanksPerActive"
   | "dailyParticipation"
+  | "weekly"
 > {
   const people = (rows: readonly ActiveDay[]) =>
     new Set(rows.map((row) => row.userId)).size;
@@ -293,7 +302,20 @@ function weeklyFigures(
     return people(recent) < MIN_GROUP_SIZE ? "few" : figure();
   };
 
+  const pair = (metric: "dailyAnswers" | "thanksGiven"): WeekPair | null => {
+    const total = (ago: number) => sum(week(ago).map((row) => row[metric]));
+    if (historyDays < WEEK || people(week(0)) < MIN_GROUP_SIZE) return null;
+    return {
+      now: total(0),
+      before: historyDays < 2 * WEEK ? null : total(1),
+    };
+  };
+
   return {
+    weekly: {
+      dailyAnswers: pair("dailyAnswers"),
+      thanksGiven: pair("thanksGiven"),
+    },
     weeklyActive: groupSize(people(week(0))),
     lastWeekActive:
       historyDays < 2 * WEEK ? "early" : groupSize(people(week(1))),

@@ -10,7 +10,10 @@ import {
 import { findAnswer, greets } from "../services/answers.js";
 import { closeCalls } from "../services/calls.js";
 import { noteMemberPost } from "../services/memberPosts.js";
-import { forgetWaiting } from "../services/waitingMessages.js";
+import {
+  forgetWaiting,
+  isWaitingQuestion,
+} from "../services/waitingMessages.js";
 import type { WaitingNewcomer } from "../services/newcomers.js";
 import { getGreeterRoleId, getLang } from "../services/settings.js";
 import { logger } from "../utils/logger.js";
@@ -61,7 +64,11 @@ async function alertGreeters(
   const alert = {
     content: tOnboarding(
       await getLang(),
-      kind === "alertedAt" ? "alert" : "alert_again",
+      kind === "remindedAt"
+        ? "alert_again"
+        : (await isWaitingQuestion(newcomer.messageId))
+          ? "alert_question"
+          : "alert",
       { role: roleId },
     ),
     // Fails when the message was deleted, and then there is nothing to answer.

@@ -1,8 +1,8 @@
-import { PermissionsBitField } from "discord.js";
+import { Collection, PermissionsBitField } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leaderboardCommand } from "../src/commands/leaderboard.js";
 import { leaderboardComponents } from "../src/components/leaderboard.js";
-import { recapEmbed, runWeeklyRecap } from "../src/cron/weeklyRecap.js";
+import { recapEmbed, runWeeklyRecap, stillOpen } from "../src/cron/weeklyRecap.js";
 import {
   podium,
   rankScores,
@@ -11,10 +11,11 @@ import {
 import { db } from "../src/services/database.js";
 import { forgetBoards, getBoard, REFUND_PREFIX } from "../src/services/leaderboard.js";
 import { deleteMemberData } from "../src/services/memberData.js";
+import { noteMemberPost } from "../src/services/memberPosts.js";
 import { awardPoints, deductPoints } from "../src/services/points.js";
 import { getWeekRecap } from "../src/services/recap.js";
 import { setSetting, SETTING_KEYS } from "../src/services/settings.js";
-import { fakeChannel, fakeInteraction } from "./helpers/discord.js";
+import { fakeChannel, fakeGuild, fakeInteraction } from "./helpers/discord.js";
 
 beforeEach(async () => {
   // Wednesday
@@ -227,6 +228,35 @@ describe("weekly recap", () => {
     const discreet = await getWeekRecap("1", "2026-07-12");
     expect(discreet.active).toBe(5);
     expect(JSON.stringify(recapEmbed(discreet, [], "az"))).not.toMatch(/<@(c|up)>/);
+  });
+
+  it("lists as unanswered only what nobody seems to have answered, and no introduction", async () => {
+    vi.setSystemTime(sunday);
+    for (const id of ["a", "b", "c", "d", "e"]) await member(id, { activity: { messages: 1 } });
+    const userId = (await db.user.findUniqueOrThrow({ where: { discordId: "a" } })).id;
+    const createdAt = new Date("2026-07-11T09:00:00Z");
+    const said = (content: string, extra: object = {}) => ({
+      author: { id: "b", bot: false }, content, attachments: { size: 0 }, reference: null,
+      mentions: { users: new Map() }, createdTimestamp: 1, ...extra,
+    });
+    const after: Record<string, object[]> = {
+      open: [], intro: [],
+      answered: [said("Sonra bəs mənim sualım necə oldu?", { createdTimestamp: 5 }), said("Yaz, yoxsa çoxu bağlayıb gedir")],
+      another: [said("Bəs Postgres necədir, kim işlədib?"), said("Mən işlətmişəm", { createdTimestamp: 2 })],
+      elsewhere: [said("Razıyam səninlə", { reference: { messageId: "other" } })],
+    };
+    const channels = Object.entries(after).map(([id, messages]) => {
+      const place = fakeChannel(id);
+      place.messages.fetch = async () => new Collection(messages.map((message, i) => [String(i), message]));
+      return [id, place] as const;
+    });
+    const guild: any = { ...fakeGuild(), channels: { cache: new Map(channels), fetch: async (id: string) => new Map(channels).get(id) } };
+    for (const id of Object.keys(after)) {
+      await db.waitingMessage.create({ data: { messageId: `m-${id}`, channelId: id, userId, createdAt } });
+    }
+    await noteMemberPost("a", "m-intro", "intro");
+    expect((await stillOpen(guild)).map(({ channelId }) => channelId).sort()).toEqual(["another", "elsewhere", "open"]);
+    await db.waitingMessage.deleteMany();
   });
 
   it("links the question that most members answered, and hides a goal out of reach", async () => {

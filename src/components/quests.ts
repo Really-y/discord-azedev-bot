@@ -74,12 +74,16 @@ export async function waitingLines(
   if (!interaction.inCachedGuild()) return [];
   const waiting = await findWaiting(interaction.member);
   if (waiting.length === 0) return [];
-  const links = waiting.map(({ channelId, messageId, createdAt, shared }) => {
+  const links = waiting.map((entry) => {
+    const { channelId, messageId, createdAt, shared } = entry;
     const line = tQuestsUi(lang, "waiting_line", {
       channel: channelId,
       url: messageUrl(interaction.guildId, channelId, messageId),
       when: time(createdAt, TimestampStyles.RelativeTime),
     });
+    if (entry.isNewcomer) {
+      return `${line} · ${tQuestsUi(lang, "waiting_newcomer")}`;
+    }
     if (shared.length === 0) return line;
     const topic = topicLabel(shared[0], lang);
     return `${line} · ${tQuestsUi(lang, "waiting_topic", { topic })}`;

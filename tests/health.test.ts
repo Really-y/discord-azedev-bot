@@ -173,6 +173,18 @@ describe("community health figures", () => {
     expect(answered(1).dailyParticipation).toEqual(answered(4).dailyParticipation);
   });
 
+  it("counts this week's answers and thanks next to the week before", () => {
+    const { members, activity } = group(6, [2, 9], { dailyAnswers: 1, thanksGiven: 2 });
+    const rows = activity.filter(({ day, userId }) => day !== ago(2) || userId !== "m0");
+    const { weekly } = build({ members, activity: rows });
+    expect(weekly.dailyAnswers!.before).toBe(6);
+    expect(weekly.thanksGiven!.before).toBe(12);
+    expect(weekly.thanksGiven!.now).toBe(2 * weekly.dailyAnswers!.now);
+    expect(build({ members, activity, dataStart: ago(13) }).weekly.dailyAnswers).toEqual({ now: 6, before: null });
+    expect(build({ members, activity, dataStart: ago(6) }).weekly.dailyAnswers).toBeNull();
+    expect(build(group(4, [2], { dailyAnswers: 1 })).weekly.dailyAnswers).toBeNull();
+  });
+
   it("finds the best posting window, also across midnight", () => {
     const hours = [[22, 5], [23, 30], [0, 30], [12, 32]].map(([hour, messages]) => ({ hour, messages }));
     expect(build({ ...group(5, [1]), hours }).bestHour).toBe(22);
@@ -438,7 +450,7 @@ describe("the report as text", () => {
       "**How:** Write one sentence about yourself in <#11> and pin it: “I'm …, currently working on …”.",
       "**Done when:** The sample is pinned and everyone who joined this week was greeted.",
       "",
-      "**For later:** Ask which topic is missing; Be the one who thanks people for helping",
+      "**For later:** Ask which topic is missing; Get more people thanked for helping",
     ].join("\n"));
     expect(figures.title).toBe("🩺 Figures");
   });
@@ -450,7 +462,7 @@ describe("the report as text", () => {
     expect(step.description).toContain("Greet everyone who joined this week by name in <#11>");
     expect(step.description).not.toMatch(/pin it|stay silent/);
     expect(step.fields).toEqual([{
-      name: "🔁 Last week's step: Write a sample introduction for newcomers",
+      name: "🔁 Tracking this week's step: Write a sample introduction for newcomers",
       value: "Wrote a first message after joining (30 days): then **30%**. Too early to compare; that can be done from July 27.",
     }]);
   });
@@ -509,7 +521,7 @@ describe("the report as text", () => {
     const [step, figures] = render("en", view({ ...problem("daily_question"), ...lively }, [], { overlooked: [{ url, isNewcomer: false, helpersAsked: true }, { url: "u", isNewcomer: true, helpersAsked: false }] }));
     expect(step.fields?.[0]).toEqual({
       name: "💬 Waiting for an answer for more than a day",
-      value: `One sentence is enough. Reply yourself or pass it on to someone who knows:\n• ${url} · helpers were called, no answer yet\n• 🌱 u · new member, start here`,
+      value: `One sentence is enough. Reply yourself or pass it on to someone who knows. If somebody answered without using “Reply”, the bot may not know:\n• ${url} · helpers were called, no reply yet\n• 🌱 u · new member, start here`,
     });
     expect(step.description).toContain("The daily question goes out at 10:00 now. For a livelier time: `/ayar daily-hour hour:19`.");
     expect(JSON.stringify(figures)).toContain("hour:19");

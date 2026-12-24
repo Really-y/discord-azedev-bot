@@ -52,7 +52,10 @@ describe("progress display", () => {
     const { closestAchievements } = await import("../src/domain/achievements.js");
     const { emptyCounts } = await import("../src/domain/metrics.js");
     const stats = { totals: emptyCounts(), longestStreak: 0, level: 1, coffeeChats: 0 };
-    expect(closestAchievements(stats, new Set(), 1)[0].achievement.target).toBe(1);
+    expect(closestAchievements(stats, 0, new Set(), 1)[0].achievement.target).toBe(1);
+    // A streak that has ended is no progress towards the next one.
+    const streaks = closestAchievements({ ...stats, longestStreak: 3 }, 1, new Set(), 99).filter(({ achievement }) => achievement.key.endsWith("_streak"));
+    expect(streaks.map(({ current }) => current)).toEqual([1, 1]);
   });
 });
 

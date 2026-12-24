@@ -37,13 +37,13 @@ const az = {
   reply_share: "hər 10 mesajından cavab olanı: təxminən **{count}**",
   fact_coffeeChats: "Coffee Roulette görüşü: **{count}**",
   fact_messages: "mesaj: **{count}**",
-  fact_questionsAnswered:
-    "cavab gözləyən suala sən cavab vermisən: **{count}** dəfə",
+  fact_questionsAnswered: "cavab gözləyən suallara verdiyin cavab: **{count}**",
   fact_newcomerReplies: "yeni üzvlərə cavab: **{count}**",
   fact_thanksReceived: "aldığın təşəkkür: **{count}**",
   fact_dailyAnswers: "günün sualına cavab: **{count}**",
   fact_activeDays: "aktiv gün: **{count}**",
-  fact_extraChannels: "eyni gün başqa kanalda da yazmağın: **{count}** dəfə",
+  fact_extraChannels:
+    "bir gündə birdən çox kanalda yazdığın hallar: **{count}**",
   fact_questsCompleted: "bitirdiyin tapşırıq: **{count}**",
 
   enjoy_title: "🧭 Nəyi seçmisən, nə edirsən",
@@ -54,9 +54,9 @@ const az = {
   enjoy_achiever:
     "`/quiz` ilə aydın hədəfi seçmisən. Burada bitirdiyin tapşırıq: **{questsCompleted}**. Tapşırıqların bir hissəsi adi yazışma zamanı özü tamamlanır.",
   enjoy_explorer:
-    "`/quiz` ilə yeni mövzuları seçmisən. Burada eyni gün başqa kanalda da yazmağın: **{extraChannels}** dəfə.",
+    "`/quiz` ilə yeni mövzuları seçmisən. Burada bir gündə birdən çox kanalda yazdığın hallar: **{extraChannels}**.",
   enjoy_yes: "Saylara görə, bunu burada artıq edirsən.",
-  enjoy_no: "İstəsən, bunu burada daha çox edə bilərsən.",
+  enjoy_no: "İstəsən, burada bunun üçün imkan var.",
 
   step_title: "👣 Bir kiçik addım",
   last_step_title: "↩️ Keçən dəfəki addım",
@@ -86,7 +86,7 @@ const az = {
   step_connection_connector:
     "Çoxdan yazışmadığın bir üzvün mesajına cavab ver və bir sual əlavə et.",
   step_connection_achiever:
-    "Bu həftə üçün bir hədəf: 3 fərqli üzvə cavab yaz (reply).",
+    "Qarşıdakı günlər üçün bir hədəf: 3 fərqli üzvə cavab yaz (reply).",
   step_connection_explorer:
     "Maraqlı link paylaşan üzvdən onu harada tapdığını soruş.",
 
@@ -128,14 +128,14 @@ const az = {
   step_balanced_2:
     "Bu həftə həll etdiyin bir problemi iki cümlə ilə yaz: nə işləmirdi və səbəb nə idi.",
   step_balanced_3:
-    "Bu həftə cavab verdiyin bir suala qayıt və soruş: “Alındımı?”",
+    "Son vaxtlar cavab verdiyin bir suala qayıt və soruş: “Alındımı?”",
   step_balanced_4:
     "Səsli kanalda 15 dəqiqəlik söhbət üçün vaxt təklif et və mövzunu əvvəlcədən yaz.",
   step_balanced_5:
     "Bu həftə birinə təşəkkür yaz və səbəbini də de: nəyi asanlaşdırdı?",
 
   start_silent: "Bəyəndiyin bir mesaja reaksiya ver. Yazmaq məcburi deyil.",
-  start: "Günün sualına bir cümlə ilə cavab ver. Başlamaq üçün bu bəs edir.",
+  start: "Günün sualına cavab ver. Bir cümlə bəs edir.",
   start_no_question: "İndi nə üzərində işlədiyini bir cümlə ilə yaz.",
   start_helper: "Bir kanal aç, cavabsız qalan bir suala qısa cavab yaz.",
   start_connector: "Özünü bir cümlə ilə təqdim et və başqasına bir sual ver.",
@@ -289,7 +289,7 @@ const en: Record<keyof typeof az, string> = {
     "This week, thank someone and say why: what did they make easier?",
 
   start_silent: "React to a message you like. You don't have to write.",
-  start: "Answer the daily question in one sentence. That is enough to start.",
+  start: "Answer the daily question. One sentence is enough.",
   start_no_question: "Write in one sentence what you are working on now.",
   start_helper:
     "Open a channel and write a short reply to an unanswered question.",

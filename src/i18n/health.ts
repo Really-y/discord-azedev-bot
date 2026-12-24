@@ -26,11 +26,11 @@ const az = {
     "Bu həftə heç bir göstərici xüsusi diqqət tələb etmir. Ən çox yaxşılaşma imkanı burada görünür:",
   waiting_title: "💬 Bir gündən çoxdur cavab gözləyirlər",
   waiting_body:
-    "Bir cümlə də bəs edir. Özün cavab yaz və ya bilən birinə göndər:",
+    "Bir cümlə də bəs edir. Özün cavab yaz və ya bilən birinə göndər. Kimsə “Reply” basmadan cavab yazıbsa, bot bunu bilməyə bilər:",
   waiting_step:
     "**Cavab gözləyən mesajlara cavab yaz**\n**Niyə:** cavab alanlar daha tez-tez yenidən yazır.\n**Hədəf:** aşağıdakı mesajların hər birinin ən azı bir cavabı var.",
   waiting_newcomer: "• 🌱 {url} · yeni üzv, bundan başla",
-  waiting_asked: "köməkçi çağırılıb, cavab hələ yoxdur",
+  waiting_asked: "köməkçi çağırılıb, “Reply” ilə cavab yoxdur",
   waiting_more: "Bunlardan başqa daha {count} mesaj cavab gözləyir.",
   uncovered:
     "Bu mövzularda köməkçi yoxdur: {topics}. Bilən bir üzvə `/preferences` ilə mövzu seçməyi təklif et.",
@@ -203,7 +203,8 @@ const az = {
     "2 üzvlə razılaş: {daily} kanalında ilk cavabı növbə ilə onlar yazsın. Sual maraqsızdırsa və hələ cavab yoxdursa, `/daily trigger` ilə dəyiş.",
   done_daily_question: "5 gün dalbadal hər sualın ən azı 3 cavabı var.",
 
-  label_stickiness: "Həftəlik aktiv üzvlərdən orta hesabla bir gündə gələnlər",
+  label_stickiness:
+    "Orta hesabla bir gündə gələnlər (həftəlik aktiv üzvlər arasında)",
   reason_stickiness:
     "Sabit gün olanda üzv nə vaxt qayıdacağını əvvəlcədən bilir.",
   step_stickiness: "Həftənin bir gününə sabit mövzu təyin et",
@@ -213,15 +214,19 @@ const az = {
     "Sabit mövzunu növbəti həftə aparmaq üçün bir üzvlə razılaş ki, sən olmayanda da davam etsin.",
   done_stickiness: "Mövzu vaxtında açılıb və sonunda növbəti tarix yazılıb.",
 
-  label_helping: "Bir aktiv üzvə həftədə düşən təşəkkür",
+  week_dailyAnswers: "Günün sualına cavab (7 gün)",
+  week_thanksGiven: "Təşəkkür (7 gün)",
+  with_week_before: "{now} (əvvəlki 7 gün: {before})",
+  label_helping: "Hər 10 aktiv üzvə həftədə düşən təşəkkür",
   reason_helping:
     "Köməyinin işə yaradığını görən adam yenə kömək etməyə meylli olur.",
-  step_helping: "Kömək edənlərə özün təşəkkür et",
+  step_helping: "Köməyə görə təşəkkürləri artır",
   how_helping:
     "Bu həftə həll olunan 3 sual tap və kömək edənə `/thanks` yaz. Səbəbini bir cümlə ilə de: “Deploy xətasını tapdı”.",
   alt_helping:
     "Sualı həll olunan 3 nəfərə xatırlat: kömək edən mesaja cavab olaraq `!təşəkkür` yazsın.",
-  done_helping: "Ən azı 3 yeni təşəkkür var və səbəbi yazılıb.",
+  done_helping:
+    "Ən azı 3 yeni təşəkkür var. Sayı aşağıda, “Təşəkkür (7 gün)” sətrindədir.",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -245,11 +250,11 @@ const en: Record<keyof typeof az, string> = {
     "No figure needs special attention this week. The most room to improve seems to be here:",
   waiting_title: "💬 Waiting for an answer for more than a day",
   waiting_body:
-    "One sentence is enough. Reply yourself or pass it on to someone who knows:",
+    "One sentence is enough. Reply yourself or pass it on to someone who knows. If somebody answered without using “Reply”, the bot may not know:",
   waiting_step:
     "**Answer the messages that are waiting**\n**Why:** people who get an answer write again more often.\n**Done when:** each message below has at least one answer.",
   waiting_newcomer: "• 🌱 {url} · new member, start here",
-  waiting_asked: "helpers were called, no answer yet",
+  waiting_asked: "helpers were called, no reply yet",
   waiting_more: "More waiting besides these: {count}.",
   uncovered:
     "Nobody has offered to help with: {topics}. Suggest to a member who knows it that they pick topics in `/preferences`.",
@@ -438,15 +443,19 @@ const en: Record<keyof typeof az, string> = {
     "Agree with a member who will run next week's thread, so that it goes on without you.",
   done_stickiness: "The thread opened on time and ends with the next date.",
 
-  label_helping: "Thanks per active member per week",
+  week_dailyAnswers: "Answers to the daily question (7 days)",
+  week_thanksGiven: "Thanks (7 days)",
+  with_week_before: "{now} (the 7 days before: {before})",
+  label_helping: "Thanks per 10 active members per week",
   reason_helping:
     "People who can see that their help was useful are more inclined to help again.",
-  step_helping: "Be the one who thanks people for helping",
+  step_helping: "Get more people thanked for helping",
   how_helping:
     "Find 3 questions solved this week and use `/thanks` for whoever helped. Say why in one sentence: “Found the deploy bug”.",
   alt_helping:
     "Remind 3 people whose question was solved: they can reply `!thanks` to the message that helped.",
-  done_helping: "There are at least 3 new thank-yous with a reason.",
+  done_helping:
+    "There are at least 3 new thank-yous. The count is below, under “Thanks (7 days)”.",
 };
 
 export const tHealth = createTranslator({ az, en });

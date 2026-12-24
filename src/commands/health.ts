@@ -72,7 +72,6 @@ const minutes: Format = (value, lang) =>
   value < 90
     ? tHealth(lang, "minutes", { value: Math.round(value) })
     : tHealth(lang, "hours", { value: formatAverage(lang, value / 60) });
-const average: Format = (value, lang) => formatAverage(lang, value);
 
 const FORMATS: Record<RuleKey, Format> = {
   weekly_drop: count,
@@ -86,7 +85,8 @@ const FORMATS: Record<RuleKey, Format> = {
   cooling: percent,
   daily_question: percent,
   stickiness: percent,
-  helping: average,
+  // Nobody gives a tenth of a thank-you.
+  helping: (value, lang) => formatAverage(lang, 10 * value),
 };
 
 /** Limits are shown in words: as a percentage they would give the group size away. */
@@ -167,6 +167,15 @@ function figureFields(lang: Lang, view: HealthView): APIEmbedField[] {
       ? null
       : showNow(lang, report, { key, value: figure }),
   ];
+  /** What a step can be seen to change within a week. */
+  const weekLine = (key: keyof HealthReport["weekly"]): Line[] => {
+    const pair = report.weekly[key];
+    if (!pair) return [];
+    const { now, before } = pair;
+    const name = tHealth(lang, `week_${key}`);
+    if (before === null) return [[name, String(now)]];
+    return [[name, tHealth(lang, "with_week_before", { now, before })]];
+  };
   const groups: [title: string, lines: Line[]][] = [
     [
       tHealth(lang, "activity_title"),
@@ -188,7 +197,9 @@ function figureFields(lang: Lang, view: HealthView): APIEmbedField[] {
       tHealth(lang, "participation_title"),
       [
         line("daily_question", report.dailyParticipation),
+        ...weekLine("dailyAnswers"),
         line("helping", report.thanksPerActive),
+        ...weekLine("thanksGiven"),
         line("concentration", report.concentration),
         line("pulse_low", report.pulse?.average ?? "few"),
       ],
@@ -366,9 +377,11 @@ function followUpField(
   lang: Lang,
   report: HealthReport,
   { key, weeks, then, now, reading, compareFrom, settled }: FollowUp,
+  /** It is still this week's step, not one from before. */
+  isCurrent: boolean,
 ): APIEmbedField {
   const title =
-    weeks === 0
+    weeks === 0 || isCurrent
       ? "follow_title_0"
       : weeks === 1
         ? "follow_title_1"
@@ -467,7 +480,7 @@ export function healthEmbeds(
     stepEmbed(lang, view).addFields(
       ...waitingFields(lang, view),
       ...plan.followUps.map((followUp) =>
-        followUpField(lang, report, followUp),
+        followUpField(lang, report, followUp, followUp.key === plan.step?.key),
       ),
     ),
     infoEmbed(tHealth(lang, "figures_title"), intro.join("\n"))
@@ -508,7 +521,11 @@ export async function loadHealthView(guild: Guild): Promise<HealthView | null> {
   // Nobody can answer a question that is not posted.
   const report: HealthReport = channels.dailyQuestion
     ? health.report
-    : { ...health.report, dailyParticipation: "few" };
+    : {
+        ...health.report,
+        dailyParticipation: "few",
+        weekly: { ...health.report.weekly, dailyAnswers: null },
+      };
   return {
     report,
     plan: planWeek(report, health.given, dayKey(), isAnswerUrgent),

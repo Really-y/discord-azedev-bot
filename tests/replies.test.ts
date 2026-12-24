@@ -155,10 +155,33 @@ describe("messages waiting for an answer", () => {
     const quick = fakeMessage({ author, channel: fakeChannel(), content: "Redis nə vaxt lazım olur?😊" });
     await processMessage(quick as never);
     expect((await db.waitingMessage.findFirstOrThrow({ where: { talkedAt: null } })).messageId).toBe(quick.id);
-    await write({ repliedUser: author, referenceId: quick.id });
+    await write({ repliedUser: author, referenceId: quick.id, content: "Sorğular yavaşlayanda" });
     await db.waitingMessage.create({ data: { messageId: second.id, channelId: channel.id, user: { connect: { discordId: author.id } } } });
     await write({ channel: fakeChannel(second.id), content: "Bax belə" });
     expect(await open()).toBe(0);
+  });
+
+  it("keep a question that somebody only said hello to", async () => {
+    const author = fakeUser();
+    const channel = fakeChannel();
+    const asked = await write({ author, channel, content: QUESTION, joinedAt: new Date() });
+    await write({ channel, repliedUser: author, referenceId: asked.id, content: "Salam, xoş gördük! Hansı şəhərdənsən?" });
+    expect(await open()).toBe(1);
+    // The newcomer has been greeted all the same.
+    expect((await db.newcomerWatch.findFirstOrThrow({ where: { user: { discordId: author.id } } })).repliedAt).not.toBeNull();
+    await write({ channel, repliedUser: author, referenceId: asked.id, content: "Salam! Mən işlətmişəm, yaxşı işləyir" });
+    expect(await open()).toBe(0);
+  });
+
+  it("leave out what two people write to each other in a private thread", async () => {
+    const author = fakeUser();
+    const thread = Object.assign(fakeChannel(), { type: ChannelType.PrivateThread });
+    await write({ author, channel: thread, content: "Salam! Bu axşam 20:00 sənə uyğundur?", joinedAt: new Date() });
+    expect(await open()).toBe(0);
+    expect(await db.newcomerWatch.count({ where: { user: { discordId: author.id } } })).toBe(0);
+    // Their first message to everyone is still ahead.
+    const hello = await write({ author, content: "Salam hamıya, mən də buradayam", joinedAt: new Date() });
+    expect((await db.newcomerWatch.findFirstOrThrow({ where: { user: { discordId: author.id } } })).messageId).toBe(hello.id);
   });
 
   it("survive talk that has nothing to do with them", async () => {

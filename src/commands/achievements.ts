@@ -2,7 +2,9 @@ import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import { lookUpMember, replyWithoutMember } from "./profile.js";
 import { ACHIEVEMENTS, closestAchievements } from "../domain/achievements.js";
 import type { AchievementKey } from "../domain/achievements.js";
+import type { User } from "@prisma/client";
 import { progressBar } from "../domain/bars.js";
+import { visibleStreak } from "../domain/streak.js";
 import { tAchievement, tAchievementHint } from "../i18n/achievements.js";
 import { tProfile } from "../i18n/profile.js";
 import type { Lang } from "../i18n/translate.js";
@@ -10,18 +12,24 @@ import { db } from "../services/database.js";
 import { getAchievementStats } from "../services/progress.js";
 import { getLang } from "../services/settings.js";
 import { plainText } from "../utils/text.js";
+import { dayKey } from "../utils/time.js";
 import type { SlashCommand } from "../types/index.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
 
 const CLOSEST_COUNT = 3;
 
 async function closestText(
-  userId: string,
+  member: User,
   owned: ReadonlySet<string>,
   lang: Lang,
 ): Promise<string> {
-  const stats = await getAchievementStats(userId);
-  const closest = closestAchievements(stats, owned, CLOSEST_COUNT);
+  const stats = await getAchievementStats(member.id);
+  const closest = closestAchievements(
+    stats,
+    visibleStreak(member, dayKey()),
+    owned,
+    CLOSEST_COUNT,
+  );
   if (closest.length === 0) return tProfile(lang, "all_earned");
   return closest
     .map(({ achievement, current }) => {
@@ -85,7 +93,7 @@ export const achievementsCommand: SlashCommand = {
     if (isOwn) {
       embed.addFields({
         name: tProfile(lang, "closest"),
-        value: await closestText(found.member.id, owned, lang),
+        value: await closestText(found.member, owned, lang),
       });
     }
     await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });

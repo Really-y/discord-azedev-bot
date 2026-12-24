@@ -61,6 +61,19 @@ export async function findMemberPost(messageId: string): Promise<{
   );
 }
 
+/** Which of these messages are introductions that the bot posted. */
+export async function findIntros(
+  messages: readonly { messageId: string }[],
+): Promise<Set<string>> {
+  const posts = await db.memberPost.findMany({
+    where: {
+      kind: "intro",
+      messageId: { in: messages.map(({ messageId }) => messageId) },
+    },
+  });
+  return new Set(posts.map(({ messageId }) => messageId));
+}
+
 /** True for exactly one caller: the one with the first reply. */
 export async function claimPostReply(messageId: string): Promise<boolean> {
   const { count } = await db.memberPost.updateMany({

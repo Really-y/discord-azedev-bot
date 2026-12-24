@@ -1,3 +1,4 @@
+import { Collection } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coffeeComponents } from "../src/components/coffee.js";
 import { runCoffeeRoulette, runLateCoffee } from "../src/cron/coffeeRoulette.js";
@@ -560,6 +561,20 @@ describe("Sunday reminder", () => {
     await confirmMeeting(b.discordId, WEEK);
     await nudgePairs(client);
     expect(threads[0].sent).toHaveLength(2);
+  });
+
+  it("tells only the silent one when their partner has already written", async () => {
+    const [a, b] = [await addUser(), await addUser()];
+    const { client, threads } = await round();
+    const wrote = (...ids: string[]) =>
+      (threads[0].messages.fetch = async () => new Collection(ids.map((id, i) => [String(i), { author: { id } }])));
+    wrote("bot", a.discordId);
+    await nudgePairs(client);
+    expect(threads[0].sent[1].allowedMentions).toEqual({ users: [b.discordId] });
+    expect(threads[0].sent[1].content).toContain(`<@${b.discordId}>, <@${a.discordId}> burada sənə yazıb`);
+    wrote(a.discordId, b.discordId);
+    await nudgePairs(client);
+    expect(threads[0].sent[2].allowedMentions!.users).toHaveLength(2);
   });
 
   it("stays quiet for members who left the server or the programme, and for pairs without a thread", async () => {

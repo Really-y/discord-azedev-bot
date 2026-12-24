@@ -37,7 +37,7 @@ const az = {
   about_title: "Rahat başlanğıc",
   about_daily_name: "💬 Günün sualı",
   about_daily:
-    "Hər gün bir sual. Bir cümləlik cavab da kifayətdir. Kanal: <#{channel}>.",
+    "Demək olar ki, hər gün bir sual. Bir cümləlik cavab da kifayətdir. Kanal: <#{channel}>.",
   about_quests_name: "🎯 Gündəlik tapşırıqlar",
   about_quests:
     "Hər gün üç kiçik tapşırıq, məsələn, kiməsə cavab yazmaq. Baxmaq üçün: `/quests`",
@@ -49,6 +49,8 @@ const az = {
     "Sən açmasan, bot sənə şəxsi mesaj yazmır. Xatırlatmanı `/preferences` ilə aça bilərsən.",
   alert:
     "<@&{role}>, yeni üzvümüz ilk mesajını yazıb. Kim salam verib söhbəti davam etdirmək istəyir?",
+  alert_question:
+    "<@&{role}>, yeni üzvümüz ilk mesajında sual verib. Kim salam verib cavab yaza bilər? Cavabı bilmirsənsə, bilən birini çağır.",
   alert_again:
     "<@&{role}>, yeni üzvümüzə salam deməyə vaxtı olan var? Bir cümlə kifayətdir.",
 };
@@ -89,7 +91,7 @@ const en: Record<keyof typeof az, string> = {
   about_title: "Easy ways to start",
   about_daily_name: "💬 Daily question",
   about_daily:
-    "One question a day. A one-sentence answer is plenty. Find it in <#{channel}>.",
+    "A question almost every day. A one-sentence answer is plenty. Find it in <#{channel}>.",
   about_quests_name: "🎯 Daily quests",
   about_quests:
     "Three small quests a day, such as replying to someone. See yours: `/quests`",
@@ -101,6 +103,8 @@ const en: Record<keyof typeof az, string> = {
     "The bot never messages you privately unless you turn it on. You can turn reminders on with `/preferences`.",
   alert:
     "<@&{role}>, a new member has posted their first message. Who'd like to say hi and keep the conversation going?",
+  alert_question:
+    "<@&{role}>, a new member's first message is a question. Who can say hi and answer it? If you don't know, call someone who does.",
   alert_again:
     "<@&{role}>, does anyone have a moment to say hello to our new member? One sentence is enough.",
 };

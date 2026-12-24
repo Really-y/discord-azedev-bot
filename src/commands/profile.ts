@@ -45,7 +45,12 @@ function nearestGoalText(
   const level = levelProgress(member.xp);
   const streak = visibleStreak(member, dayKey());
   const milestone = nextMilestone(streak);
-  const achievements = closestAchievements(stats, owned, ACHIEVEMENTS.length);
+  const achievements = closestAchievements(
+    stats,
+    streak,
+    owned,
+    ACHIEVEMENTS.length,
+  );
   const started = achievements.filter(({ isStarted }) => isStarted);
   const goals = [
     // At the very start, the easiest one.

@@ -1,4 +1,4 @@
-import type { Client, EmbedBuilder } from "discord.js";
+import type { Client, EmbedBuilder, Guild } from "discord.js";
 import { onceAWeek } from "./onceAWeek.js";
 import { scheduleJob } from "./schedule.js";
 import { progressBar } from "../domain/bars.js";
@@ -6,11 +6,14 @@ import { MIN_GROUP_SIZE } from "../domain/health.js";
 import type { RankedScore } from "../domain/leaderboard.js";
 import { tLeaderboard } from "../i18n/leaderboard.js";
 import type { Lang } from "../i18n/translate.js";
+import { mayBeAnswered } from "../services/answers.js";
+import { findIntros } from "../services/memberPosts.js";
 import { getWeekRecap } from "../services/recap.js";
 import type { WeekRecap } from "../services/recap.js";
 import { getChannelIds, getLang } from "../services/settings.js";
 import { fetchSendable } from "../services/setup.js";
 import { findOverlooked, MAX_OVERLOOKED } from "../services/waitingMessages.js";
+import type { OverlookedMessage } from "../services/waitingMessages.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
 import { messageUrl } from "../utils/text.js";
@@ -96,6 +99,30 @@ export function runWeeklyRecap(client: Client): Promise<void> {
   return onceAWeek("weeklyRecap", () => postWeeklyRecap(client));
 }
 
+/** So many are looked at, each with a request to Discord. */
+const MAX_CHECKED = 10;
+
+/**
+ * Questions to show everyone as unanswered, without those that somebody may
+ * have answered. An introduction is not among them: that nobody has said hello
+ * is for the greeters and admins to know.
+ */
+export async function stillOpen(guild: Guild): Promise<OverlookedMessage[]> {
+  const overlooked = await findOverlooked(guild);
+  const intros = await findIntros(overlooked);
+  const open: OverlookedMessage[] = [];
+  for (const entry of overlooked.slice(0, MAX_CHECKED)) {
+    if (open.length === MAX_OVERLOOKED) break;
+    if (intros.has(entry.messageId)) continue;
+    const channel = await guild.channels
+      .fetch(entry.channelId)
+      .catch(() => null);
+    if (!channel?.isTextBased()) continue;
+    if (!(await mayBeAnswered(channel, entry))) open.push(entry);
+  }
+  return open;
+}
+
 async function postWeeklyRecap(client: Client): Promise<boolean> {
   const { leaderboard } = await getChannelIds();
   if (!leaderboard) return false;
@@ -110,13 +137,11 @@ async function postWeeklyRecap(client: Client): Promise<boolean> {
     logger.info("weeklyRecap: too few active members, skipping");
     return false;
   }
-  const open = await findOverlooked(channel.guild);
-  const links = open
-    .slice(0, MAX_OVERLOOKED)
-    .map(
-      ({ channelId, messageId }) =>
-        `• ${messageUrl(channel.guildId, channelId, messageId)}`,
-    );
+  const open = await stillOpen(channel.guild);
+  const links = open.map(
+    ({ channelId, messageId }) =>
+      `• ${messageUrl(channel.guildId, channelId, messageId)}`,
+  );
   await channel.send({
     embeds: [recapEmbed(recap, links, await getLang())],
     allowedMentions: { parse: [] },

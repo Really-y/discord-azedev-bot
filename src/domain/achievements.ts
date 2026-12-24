@@ -178,7 +178,9 @@ const NOTHING_YET: AchievementStats = {
  * tells whether they have done anything for it yet.
  */
 export function closestAchievements(
-  stats: AchievementStats,
+  earned: AchievementStats,
+  /** The streak going on now: a longer one starts from there, not from the past. */
+  currentStreak: number,
   owned: ReadonlySet<string>,
   limit: number,
 ): {
@@ -186,6 +188,7 @@ export function closestAchievements(
   current: number;
   isStarted: boolean;
 }[] {
+  const stats = { ...earned, longestStreak: currentStreak };
   /** 0 = nothing done yet: everyone starts at level 1, which is no progress. */
   const progress = ({ value, target }: AchievementDefinition) => {
     const start = value(NOTHING_YET);

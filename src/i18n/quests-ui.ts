@@ -8,6 +8,7 @@ const az = {
   renews: "Yeni tapşırıqlar gecə 00:00-da gəlir (təxminən {hours} saat sonra)",
   waiting: "💬 **Cavab gözləyən mesajlar**",
   waiting_line: "<#{channel}> · [mesaja bax]({url}) · {when}",
+  waiting_newcomer: "🌱 yeni üzvdən",
   waiting_topic: "sənin mövzun: {topic}",
   offer_help:
     "-# Köməyinə görə sənə təşəkkür ediblər. `/preferences` ilə mövzularını seçsən, cavabsız qalan uyğun suallarda bot səni çağırar.",
@@ -35,6 +36,7 @@ const en: Record<keyof typeof az, string> = {
   renews: "New quests arrive at midnight, 00:00 (in about {hours} h)",
   waiting: "💬 **Messages waiting for an answer**",
   waiting_line: "<#{channel}> · [see the message]({url}) · {when}",
+  waiting_newcomer: "🌱 from a new member",
   waiting_topic: "your topic: {topic}",
   offer_help:
     "-# People have thanked you for helping. Choose your topics in `/preferences` and the bot will call you when a matching question stays unanswered.",

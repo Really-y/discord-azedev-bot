@@ -12,6 +12,7 @@ import {
   endsWithQuestion,
   isMeaningful,
   looksLikeQuestion,
+  onlyGreets,
   saysSolved,
   saysThanks,
 } from "../domain/messageQuality.js";
@@ -65,6 +66,14 @@ export async function addWaiting(
       topics: joinTopics(topics),
     },
   });
+}
+
+/** Whether what waits here is a question on a topic the bot knows. */
+export async function isWaitingQuestion(messageId: string): Promise<boolean> {
+  const found = await db.waitingMessage.findFirst({
+    where: { messageId, topics: { not: null } },
+  });
+  return found !== null;
 }
 
 /** Whether the message asks everyone, not someone in particular. */
@@ -135,7 +144,11 @@ async function whatItAnswers(
   const closed: Prisma.WaitingMessageWhereInput[] = [];
   /** First messages of newcomers who are greeted by this message. */
   const greeted: string[] = [];
-  if (answered && target?.via === "alert") {
+  // "Hi, where are you from?" leaves a newcomer's question open.
+  const isOpenStill = onlyGreets(content) && Boolean(answered?.topics);
+  if (isOpenStill) {
+    // Nothing to close.
+  } else if (answered && target?.via === "alert") {
     closed.push({ messageId: answered.messageId });
   } else if (answered) {
     closed.push(sameQuestion(answered));
@@ -152,7 +165,7 @@ async function whatItAnswers(
     if (watch) greeted.push(watch.messageId);
     // A reply to something else they said answers only what is still fresh, and
     // one to a call for help only what the call was about.
-    if (target.via !== "question" && target.via !== "alert") {
+    if (!isOpenStill && target.via !== "question" && target.via !== "alert") {
       closed.push({
         channelId,
         user: { discordId: target.discordId },
@@ -336,6 +349,7 @@ export async function findWaiting(
 }
 
 export interface OverlookedMessage extends WaitingEntry {
+  discordId: string;
   isNewcomer: boolean;
   /** Members who offered help were called, without success so far. */
   helpersAsked: boolean;
@@ -360,6 +374,7 @@ export async function findOverlooked(
       channelId,
       messageId,
       createdAt,
+      discordId: user.discordId,
       isNewcomer: isNewcomer(user),
       helpersAsked: askedAt !== null,
       topics: parseTopics(topics),
@@ -368,7 +383,11 @@ export async function findOverlooked(
 }
 
 type WaitingRow = Prisma.WaitingMessageGetPayload<{
-  include: { user: { select: { joinedAt: true; firstMessageAt: true } } };
+  include: {
+    user: {
+      select: { discordId: true; joinedAt: true; firstMessageAt: true };
+    };
+  };
 }>;
 
 /** Messages that have waited for at least `waitMs`, the latest first. */
@@ -384,6 +403,10 @@ function listWaiting(waitMs: number, exceptOf = ""): Promise<WaitingRow[]> {
       user: { ...VISIBLE_MEMBER, discordId: { not: exceptOf } },
     },
     orderBy: { createdAt: "desc" },
-    include: { user: { select: { joinedAt: true, firstMessageAt: true } } },
+    include: {
+      user: {
+        select: { discordId: true, joinedAt: true, firstMessageAt: true },
+      },
+    },
   });
 }

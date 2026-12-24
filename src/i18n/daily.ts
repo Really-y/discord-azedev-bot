@@ -25,8 +25,7 @@ const az = {
     "Bu sual köhnə olduğu üçün xal yazılmır. Bugünkü sual: `/daily view`",
   answered_untracked:
     "Fəaliyyətinin qeydini dayandırmısan, ona görə xal yazılmadı.",
-  answered_fellow:
-    "💬 {user} də cavab yazıb: [bax]({url}). Razısan, yoxsa səndə başqa cürdür?",
+  answered_fellow: "💬 {user} də cavab yazıb: [bax]({url}). Səndə necədir?",
   answered_first:
     "İlk cavab səninkidir. Kimsə ona cavab yazsa, bildiriş alacaqsan.",
   too_short_title: "Cavab çox qısadır",

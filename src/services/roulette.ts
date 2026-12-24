@@ -5,7 +5,12 @@ import {
   ChannelType,
   ThreadAutoArchiveDuration,
 } from "discord.js";
-import type { Client, SendableChannels, TextChannel } from "discord.js";
+import type {
+  AnyThreadChannel,
+  Client,
+  SendableChannels,
+  TextChannel,
+} from "discord.js";
 import type { Prisma } from "@prisma/client";
 import { VISIBLE_MEMBER, db, readNote, writeNote } from "./database.js";
 import { getChannelIds, getLang } from "./settings.js";
@@ -549,6 +554,19 @@ export async function confirmMeeting(
   };
 }
 
+/** The one of the two who has written there, when the other has not. */
+async function whoWaits(
+  thread: AnyThreadChannel,
+  pair: string[],
+): Promise<string | null> {
+  const messages = await thread.messages
+    .fetch({ limit: 100 })
+    .catch(() => null);
+  const writers = new Set(messages?.map(({ author }) => author.id));
+  const wrote = pair.filter((id) => writers.has(id));
+  return wrote.length === 1 ? wrote[0] : null;
+}
+
 /**
  * Reminds pairs in their own thread. Runs once, on the round's Sunday. A pair is
  * left alone when either of the two is no longer available.
@@ -581,11 +599,19 @@ export async function nudgePairs(client: Client): Promise<void> {
     ];
     if (missing.length === 0) continue;
     const until = pair.pairedAt.getTime() + CONFIRM_DAYS * DAY_MS;
+    const waiting =
+      missing.length === 2 ? await whoWaits(thread, missing) : null;
+    const users = waiting ? missing.filter((id) => id !== waiting) : missing;
     const text = tCoffee(
       lang,
-      missing.length === 1 ? "nudge_one" : "nudge_both",
+      waiting
+        ? "nudge_answer"
+        : missing.length === 1
+          ? "nudge_one"
+          : "nudge_both",
       {
-        users: missing.map(mention).join(", "),
+        users: users.map(mention).join(", "),
+        partner: waiting ? mention(waiting) : "",
         date: `<t:${Math.floor(until / 1000)}:D>`,
       },
     );
@@ -593,7 +619,7 @@ export async function nudgePairs(client: Client): Promise<void> {
       await thread.send({
         content: text,
         components: [coffeeButtons(week, lang)],
-        allowedMentions: { users: missing },
+        allowedMentions: { users },
       });
     } catch (error) {
       logger.warn("Coffee roulette: could not remind a pair", {
