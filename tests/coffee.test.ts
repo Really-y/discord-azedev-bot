@@ -294,6 +294,17 @@ describe("weekly round", () => {
     expect(channel.sent[0].content).toContain(`<@${left.discordId}>`);
   });
 
+  it("tells whoever is left over on Saturday when nobody was drawn on Friday", async () => {
+    const env = await round();
+    const late = await Promise.all(Array.from({ length: 3 }, () => addUser()));
+    vi.setSystemTime(new Date(FRIDAY.getTime() + 24 * 3_600_000));
+    await runLateRound(env.client as never);
+    const pair = await db.coffeePair.findFirstOrThrow();
+    const left = late.find(({ id }) => id !== pair.user1Id && id !== pair.user2Id)!;
+    expect(env.channel.sent.at(-1)!.allowedMentions).toEqual({ parse: [], users: [left.discordId] });
+    expect(env.channel.sent.at(-1)!.content).toContain("Gələn həftə birinci növbə sənindir");
+  });
+
   it("catches up on Saturday when nothing could be posted on Friday", async () => {
     for (const extra of [1, 2]) {
       await db.coffeePair.deleteMany();

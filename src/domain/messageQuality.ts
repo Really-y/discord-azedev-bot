@@ -34,7 +34,7 @@ const words = (list: string, flags: string) =>
 
 const TO_US = "aram[ıi]za|serverimiz[əe]|server[əe]";
 /** Said to someone who is new. */
-const WELCOME = `(?:(?:${TO_US}) )?(?:[çc]ox )?(?:xo[şs]|ho[şs]) ?g[əe]l\\p{L}*|welcome(?: (?:aboard|to (?:the|our) (?:server|club|community)))?|добро пожаловать`;
+const WELCOME = `(?:(?:${TO_US}) )?(?:[çc]ox )?(?:xo[şs]|ho[şs]) ?g[əe]l(?!mi[şs][əe]m|dik)\\p{L}*|welcome(?: (?:aboard|to (?:the|our) (?:server|club|community)))?|добро пожаловать`;
 const GREETING = words(
   [
     WELCOME,
@@ -66,13 +66,14 @@ const SMALL_TALK = words(
 );
 /** Capitalised at the start of a sentence, these look like names. */
 const NOT_A_NAME = words(
-  "b[əe]li|h[əe]|yox|xeyr|olar|var|yes|no|sure|да|нет",
+  "b[əe]li|h[əe]|yox|xeyr|olar|oldu|var|[əe]lb[əe]tt[əe]|d[üu]zd[üu]r|m[üu]mk[üu]nd[üu]r|yes|no|sure|ok|okay|absolutely|definitely|да|нет|конечно",
   "iu",
 );
 
 /** Whether someone is welcomed, which is more than saying hello. */
 export function welcomes(content: string): boolean {
-  return words(WELCOME, "iu").test(bareText(content));
+  // "Thanks for the warm welcome!" comes from the one who was welcomed.
+  return !saysThanks(content) && words(WELCOME, "iu").test(bareText(content));
 }
 
 /** A link, code or a figure is an answer, however short. */

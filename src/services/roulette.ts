@@ -421,9 +421,11 @@ export async function runLateRound(client: Client): Promise<boolean> {
   const unannounced = await db.coffeePair.count({
     where: { week, threadId: null },
   });
-  await createPairs(week);
-  // Whoever is still left over was told so yesterday, if anything was posted.
-  const leftOver = unannounced > 0 ? await findLeftOver(week) : null;
+  const { sittingOut } = await createPairs(week);
+  // When nobody was drawn now, whoever is left over was told so yesterday, if
+  // anything could be posted then.
+  const leftOver =
+    sittingOut ?? (unannounced > 0 ? await findLeftOver(week) : null);
   await announcePairs(channel, week, lang, leftOver, "late");
   await notifyPairs(channel, week, lang);
   return true;

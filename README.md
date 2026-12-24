@@ -93,7 +93,7 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
 
 ```bash
 mkdir -p ~/azedev-backup
-echo "VACUUM INTO '$HOME/azedev-backup/$(date +%F).db'" | npx prisma db execute --stdin --schema prisma/schema.prisma
+echo "VACUUM INTO '$HOME/azedev-backup/$(date +%F-%H%M).db'" | npx prisma db execute --stdin --schema prisma/schema.prisma
 ```
 
 Həftədə bir dəfə kifayətdir. Faylı başqa kompüterə də köçür və köhnə nüsxələri sil: `/mydata delete` onlara çatmır.
