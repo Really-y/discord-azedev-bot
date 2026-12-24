@@ -30,6 +30,13 @@ const az = {
   view_channels: "Kanallar",
   view_roles: "Rollar",
   view_daily_hour: "Günün sualının vaxtı",
+  view_ai: "AI",
+  ai_off:
+    "Açar yoxdur, bot hazır suallardan istifadə edir. Açar `.env` faylına yazılır.",
+  ai_unused: "Açar var, bot işə düşəndən bəri hələ istifadə olunmayıb.",
+  ai_works: "İşləyir.",
+  ai_failing:
+    "⚠️ Son cəhd alınmadı, bot hazır suallardan istifadə edir. `.env` faylındakı açarı və model adını yoxla, səbəb logda yazılıb.",
   view_language: "Dil",
   not_set: "təyin olunmayıb",
   turned_off: "söndürülüb",
@@ -191,6 +198,13 @@ const en: Record<keyof typeof az, string> = {
   view_channels: "Channels",
   view_roles: "Roles",
   view_daily_hour: "Daily question time",
+  view_ai: "AI",
+  ai_off:
+    "No key, so the bot uses its built-in questions. A key goes into the `.env` file.",
+  ai_unused: "There is a key, not used yet since the bot started.",
+  ai_works: "Works.",
+  ai_failing:
+    "⚠️ The last try failed, so the bot uses its built-in questions. Check the key and the model name in the `.env` file. The log has the reason.",
   view_language: "Language",
   not_set: "not set",
   turned_off: "turned off",

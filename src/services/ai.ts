@@ -50,6 +50,15 @@ export function hasAi(): boolean {
   return Boolean(process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY);
 }
 
+let lastDelivered: boolean | null = null;
+
+/** For admins: a wrong key or a retired model otherwise shows only in the log. */
+export function aiStatus(): "off" | "unused" | "works" | "failing" {
+  if (!hasAi()) return "off";
+  if (lastDelivered === null) return "unused";
+  return lastDelivered ? "works" : "failing";
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout;
   const timeout = new Promise<never>((_, reject) => {
@@ -109,14 +118,19 @@ export async function generateText(
   ].filter(({ key }) => key);
   for (const { provider, call } of attempts) {
     try {
-      return await call(prompt, lang);
+      const text = await call(prompt, lang);
+      lastDelivered = true;
+      return text;
     } catch (error) {
       logger.warn(`AI provider ${provider} failed`, {
         error: error instanceof Error ? error.message : String(error),
       });
     }
   }
-  if (attempts.length > 0) logger.error("All AI providers failed");
+  if (attempts.length > 0) {
+    lastDelivered = false;
+    logger.error("All AI providers failed");
+  }
   return null;
 }
 

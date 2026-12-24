@@ -7,6 +7,7 @@ import {
 import type { ChatInputCommandInteraction, EmbedBuilder } from "discord.js";
 import { tAdmin } from "../i18n/admin.js";
 import type { Lang } from "../i18n/translate.js";
+import { aiStatus } from "../services/ai.js";
 import { syncAllRoles } from "../services/gamification.js";
 import { isBotAdmin, mayOffer } from "../services/permissions.js";
 import {
@@ -113,6 +114,7 @@ async function view(interaction: Command, lang: Lang): Promise<EmbedBuilder> {
       name: tAdmin(lang, "view_language"),
       value: tAdmin(lang, "language_name"),
     },
+    { name: tAdmin(lang, "view_ai"), value: tAdmin(lang, `ai_${aiStatus()}`) },
   );
 }
 
