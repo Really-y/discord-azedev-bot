@@ -9,7 +9,7 @@ import { logger } from "../utils/logger.js";
 import { errorText } from "../utils/errorText.js";
 
 /** "!play" is for some other bot, while "!!! Salam" is just a message. */
-const LOOKS_LIKE_COMMAND = new RegExp(`^${PREFIX}\\p{L}`, "u");
+const LOOKS_LIKE_COMMAND = new RegExp(`^${PREFIX}[\\p{L}\\p{N}]`, "u");
 
 function parsePrefixCommand(
   content: string,

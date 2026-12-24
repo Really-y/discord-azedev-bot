@@ -482,15 +482,24 @@ export async function postAnswer(
             failIfNotExists: false,
           }
         : undefined;
-    try {
-      const { id } = await channel.send({ ...payload, reply });
-      await noteMemberPost(discordId, id, "answer");
-      return channel.id;
-    } catch (error) {
-      logger.warn("Daily question: could not post an answer", {
-        error: errorText(error),
+    const post = await channel
+      .send({ ...payload, reply })
+      .catch((error: unknown) => {
+        logger.warn("Daily question: could not post an answer", {
+          error: errorText(error),
+        });
+        return null;
       });
-    }
+    if (!post) continue;
+    // Once posted it must not be posted again, noted or not.
+    await noteMemberPost(discordId, post.id, "answer").catch(
+      (error: unknown) => {
+        logger.error("Daily question: could not note an answer", {
+          error: errorText(error),
+        });
+      },
+    );
+    return channel.id;
   }
   return null;
 }

@@ -595,8 +595,8 @@ describe("/health", () => {
     await db.newcomerWatch.create({
       data: { user: { connect: { discordId: "h0" } }, channelId: "c", messageId: "m", createdAt: new Date(), repliedAt: new Date() },
     });
-    // "Few" would become a number with five of them.
-    for (const discordId of ids(5, "o")) {
+    // "Few" would become a number with ten of them.
+    for (const discordId of ids(10, "o")) {
       const user = { create: { discordId, username: "", trackingOptOut: true } };
       await db.newcomerWatch.create({ data: { user, channelId: "c", messageId: "m", createdAt: dayKeyToDate(ago(3)), repliedAt: new Date() } });
     }

@@ -384,6 +384,17 @@ describe("answering", () => {
     expect(await balance(id)).toHaveLength(1);
   });
 
+  it("does not post an answer twice when it cannot be noted", async () => {
+    const env = await posted();
+    await db.$executeRaw`CREATE TRIGGER no_posts BEFORE INSERT ON MemberPost BEGIN SELECT RAISE(ABORT, 'disk is full'); END`;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const before = env.channel.sent.length;
+    await submit(env, env.question.id, newId(), "Uzun bir cavab").run();
+    await db.$executeRaw`DROP TRIGGER no_posts`;
+    expect(env.thread.sent).toHaveLength(1);
+    expect(env.channel.sent).toHaveLength(before);
+  });
+
   it("pays for yesterday's question but not for older ones", async () => {
     const env = await posted();
     vi.setSystemTime(Date.now() + DAY);
@@ -479,7 +490,10 @@ describe("answering", () => {
     expect(gone.interaction.last().embeds[0].description).toMatch(/dəyişdirilib.*Uzun bir cavab/s);
     const noise = submit(env, env.question.id, newId(), "aaaaaaaaaaaaaa");
     await noise.run();
-    expect(noise.interaction.last().embeds[0].title).toContain("çox qısadır");
+    expect(noise.interaction.last().embeds[0].description).toContain("Bir neçə söz də əlavə et");
+    const link = submit(env, env.question.id, newId(), "https://example.com/my-project");
+    await link.run();
+    expect(link.interaction.last().embeds[0].description).toContain("https://example.com/my-project");
     expect(env.thread.sent).toHaveLength(0);
   });
 });

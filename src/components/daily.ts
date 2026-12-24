@@ -128,12 +128,20 @@ async function postRefusal(
   interaction: ModalSubmitInteraction,
   question: DailyQuestion | null,
   places: string[],
+  text: string,
 ): Promise<
-  "refused_gone" | "refused_old" | "refused_muted" | "refused_limit" | null
+  | "refused_gone"
+  | "refused_old"
+  | "refused_muted"
+  | "refused_wordless"
+  | "refused_limit"
+  | null
 > {
   if (!question) return "refused_gone";
   if (!(await isOpen(question))) return "refused_old";
   if (places.length === 0) return "refused_muted";
+  // Written by hand it would not count either.
+  if (!isMeaningful(text)) return "refused_wordless";
   return reservePost(question.id, interaction.user.id) ? null : "refused_limit";
 }
 
@@ -147,7 +155,7 @@ async function submitAnswer(
   const text = interaction.fields.getTextInputValue("answer").trim();
 
   // Discord checks the length too, but counts surrounding spaces.
-  if (text.length < MIN_ANSWER_LENGTH || !isMeaningful(text)) {
+  if (text.length < MIN_ANSWER_LENGTH) {
     await interaction.editReply({
       embeds: [
         warningEmbed(
@@ -160,7 +168,7 @@ async function submitAnswer(
   }
   const question = await getQuestion(questionId);
   const places = question ? writablePlaces(interaction, question) : [];
-  const refusal = await postRefusal(interaction, question, places);
+  const refusal = await postRefusal(interaction, question, places, text);
   if (!question || refusal) {
     await interaction.editReply({
       embeds: [

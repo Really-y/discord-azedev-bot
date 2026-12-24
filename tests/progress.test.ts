@@ -173,6 +173,7 @@ describe("messages", () => {
       return db.dailyActivity.count({ where: { user: { discordId: author.id } } });
     };
     expect(await written("!play bir az musiqi olsun")).toBe(0);
+    expect(await written("!8ball sabah hava yaxşı olacaq")).toBe(0);
     expect(await written("!!! Salam, React ilə kömək lazımdır")).toBe(1);
     expect(await written("Salam, React ilə kömək lazımdır")).toBe(1);
   });
