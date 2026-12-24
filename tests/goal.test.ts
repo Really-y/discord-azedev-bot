@@ -90,6 +90,27 @@ describe("weekly run", () => {
     expect(await db.communityGoal.count()).toBe(0);
   });
 
+  it("asks to greet newcomers only while there are some, not those who came back", async () => {
+    const metricWith = async (joined: string, firstMessageAt: Date | null) => {
+      await db.communityGoal.deleteMany();
+      await db.user.deleteMany();
+      await db.communityGoal.create({
+        data: { week: "2026-W27", metric: "dailyAnswers", target: 10, startDay: "2026-06-29", endDay: "2026-07-05" },
+      });
+      for (let i = 0; i < 12; i++) {
+        await db.user.create({ data: { discordId: `n${i}`, username: "", joinedAt: new Date(`${joined}T10:00:00Z`), firstMessageAt } });
+      }
+      at("2026-07-06", "10:30");
+      await setup().tick();
+      return (await db.communityGoal.findUniqueOrThrow({ where: { week: "2026-W28" } })).metric;
+    };
+    expect(await metricWith("2026-07-04", null)).toBe("newcomerReplies");
+    expect(await metricWith("2026-07-04", new Date("2026-07-05T10:00:00Z"))).toBe("newcomerReplies");
+    // Back on the server, but known from before.
+    expect(await metricWith("2026-07-04", new Date("2025-07-05T10:00:00Z"))).toBe("replies");
+    expect(await metricWith("2026-01-04", null)).toBe("replies");
+  });
+
   it("posts once, edits only on change, and pays everyone once", async () => {
     await previousGoal();
     const { channel, edit, tick } = setup();

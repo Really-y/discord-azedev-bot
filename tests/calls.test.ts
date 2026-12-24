@@ -168,6 +168,15 @@ it("still notices the answer after others have chatted", async () => {
   expect(await db.waitingMessage.findUnique({ where: { messageId: question.id } })).toBeNull();
 });
 
+it("takes what a helper writes for the answer only within half an hour of the call", async () => {
+  await callHelpers().then(async ({ helper }) => {
+    advance(31 * MINUTE);
+    await say(helper, CHATTER);
+  });
+  expect(edits).toEqual([]);
+  expect([await listed(), await openCalls()]).toEqual([1, 1]);
+});
+
 it("still notices that the author found it, or an answer in a thread, after others have chatted", async () => {
   const { question } = await callHelpers();
   await say(fakeUser(), CHATTER);
