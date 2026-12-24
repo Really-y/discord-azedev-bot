@@ -6,7 +6,7 @@ import { runCommunityGoal } from "../cron/communityGoal.js";
 import { catchUpDailyQuestion } from "../services/dailyQuestion.js";
 import { syncAllRoles } from "../services/gamification.js";
 import { homeGuildId, resolveHomeGuild } from "../services/homeGuild.js";
-import { cleanUp } from "../services/housekeeping.js";
+import { cleanUpIfMissed } from "../services/housekeeping.js";
 import { syncMembership } from "../services/newcomers.js";
 import { getLang } from "../services/settings.js";
 import { ensureSetup } from "../services/setup.js";
@@ -20,7 +20,7 @@ export const readyEvent = {
     logger.info(`Logged in as ${client.user.tag}`);
 
     await catchUp("home server", () => resolveHomeGuild(client));
-    await catchUp("clean-up", cleanUp);
+    await catchUp("clean-up", cleanUpIfMissed);
 
     // Known commands keep working even when this fails.
     await catchUp("command registration", () => registerCommands(client));
@@ -38,6 +38,9 @@ export const readyEvent = {
 
     if (home) logger.info(`Startup complete: serving ${home.name}`);
     else reportNoHome(client);
+
+    // Last: one request per missing role, which can take a long time.
+    if (home) await prepareLevelRoles(home);
   },
 };
 
@@ -74,7 +77,10 @@ export async function prepareGuild(guild: Guild): Promise<void> {
   await catchUp("membership", async () =>
     syncMembership(await guild.members.fetch()),
   );
-  await catchUp("level roles", () => syncAllRoles(guild));
+}
+
+export function prepareLevelRoles(guild: Guild): Promise<void> {
+  return catchUp("level roles", () => syncAllRoles(guild));
 }
 
 /** Creates only the original channels and roles; the rest waits for /ayar setup. */

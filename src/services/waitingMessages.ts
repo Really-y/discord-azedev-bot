@@ -91,7 +91,8 @@ export async function closeWaiting(
   target: ReplyTarget | null,
 ): Promise<{ isAnswer: boolean; helped: string | null }> {
   const { channelId, author, content } = message;
-  const others = { channelId, user: { discordId: { not: author.id } } };
+  // "NOT IN (one member)" is an index lookup; "<> author" reads every member.
+  const others = { channelId, NOT: { user: { discordId: author.id } } };
   const recently = { gte: new Date(Date.now() - SAME_TALK_MS) };
   const recent = [{ createdAt: recently }, { askedAt: recently }];
   const repliedMessage = repliedMessageId(message);
@@ -99,7 +100,7 @@ export async function closeWaiting(
   const answered = await db.waitingMessage.findFirst({
     where: {
       messageId: { in: [channelId, repliedMessage ?? channelId] },
-      user: others.user,
+      NOT: others.NOT,
     },
   });
   const closed: Prisma.WaitingMessageWhereInput[] = [];

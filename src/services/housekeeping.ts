@@ -4,6 +4,14 @@ import { forgetOldPosts } from "./memberPosts.js";
 import { forgetOldWaiting } from "./waitingMessages.js";
 import { dayKey, localMoment } from "../utils/time.js";
 
+const KEY = "LAST_RUN:housekeeping";
+
+/** At startup: rewriting the file stops all writes, so not a second time a day. */
+export async function cleanUpIfMissed(): Promise<void> {
+  const last = await db.setting.findUnique({ where: { key: KEY } });
+  if (last?.value !== dayKey()) await cleanUp();
+}
+
 /**
  * Removes what may no longer be kept. Thanks carry a fingerprint of the giver
  * that is only needed on the day itself. SQLite leaves deleted rows readable in
@@ -20,4 +28,10 @@ export async function cleanUp(): Promise<void> {
   await forgetOldPosts();
   await forgetOldWaiting();
   await db.$executeRaw`VACUUM`;
+  const value = dayKey();
+  await db.setting.upsert({
+    where: { key: KEY },
+    update: { value },
+    create: { key: KEY, value },
+  });
 }

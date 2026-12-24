@@ -120,8 +120,33 @@ async function streaks(today: string): Promise<Score[]> {
   }));
 }
 
+const KEEP_BOARD_MS = 60_000;
+type Board = Promise<RankedScore[]>;
+/** All-time boards read the whole history, so members share one for a minute. */
+const allTime = new Map<LeaderboardCategory, { at: number; board: Board }>();
+
+/** For when a member may no longer be shown. */
+export function forgetBoards(): void {
+  allTime.clear();
+}
+
 /** The complete board, best first. Streaks are always the current ones. */
-export async function getBoard(
+export function getBoard(
+  period: LeaderboardPeriod,
+  category: LeaderboardCategory,
+): Board {
+  if (period !== "all" || category === "streak") {
+    return computeBoard(period, category);
+  }
+  const kept = allTime.get(category);
+  if (kept && Date.now() - kept.at < KEEP_BOARD_MS) return kept.board;
+  const board = computeBoard(period, category);
+  allTime.set(category, { at: Date.now(), board });
+  board.catch(() => allTime.delete(category));
+  return board;
+}
+
+async function computeBoard(
   period: LeaderboardPeriod,
   category: LeaderboardCategory,
 ): Promise<RankedScore[]> {

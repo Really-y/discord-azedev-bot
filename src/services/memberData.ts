@@ -1,4 +1,5 @@
 import { db } from "./database.js";
+import { forgetBoards } from "./leaderboard.js";
 import { forgetNewcomer, INTRO_ENTRY } from "./newcomers.js";
 import { ensureUser } from "./points.js";
 import { withMemberLock } from "./progress.js";
@@ -144,6 +145,7 @@ export function deleteMemberData(discordId: string): Promise<boolean> {
     }
     await withdrawVote(discordId);
     forgetNewcomer(discordId);
+    forgetBoards();
     return true;
   });
 }

@@ -130,7 +130,7 @@ skips overlapping runs.
 | `helpers` | every 10 min, 09–22 | `WaitingMessage.askedAt`; introductions first, each helper once in 24 hours, once a week after four calls without a reply to anyone |
 | `inactivityReminder` | daily 18:00 | `lastReminderAt`, at most two per absence |
 | `voiceActivity` | every 5 min | Needs at least two people who can hear each other |
-| `housekeeping` | daily 04:20 and at startup | Safe to repeat |
+| `housekeeping` | daily 04:20, at startup only if that was missed | Safe to repeat; `VACUUM` stops all writes for a few seconds |
 
 Before logging in, the bot checks that every table exists and can be written, and
 exits otherwise. It keeps trying while Discord is unreachable. On SIGTERM it
@@ -139,6 +139,12 @@ starts nothing new and waits up to 10 seconds for running jobs and events
 
 At startup the bot registers commands, creates missing core channels and roles,
 updates who has left, and posts today's question and goal if they are missing.
+Missing level roles come last: they take one request each.
+
+A load test with 10,000 invented members and 18 months of history found SQLite
+and one process to be enough. The slowest read is the all-time board, so
+everyone shares one result for a minute (`services/leaderboard.ts`). Near 30,000
+members, an index on `Transaction(type, userId, description, amount)` helps next.
 
 ## 6. Data
 

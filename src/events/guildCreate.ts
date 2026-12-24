@@ -1,6 +1,6 @@
 import { Events } from "discord.js";
 import type { Guild } from "discord.js";
-import { prepareGuild } from "./ready.js";
+import { prepareGuild, prepareLevelRoles } from "./ready.js";
 import {
   homeGuildId,
   isHomeGuild,
@@ -12,7 +12,11 @@ export const guildCreateEvent = {
   name: Events.GuildCreate,
   async execute(guild: Guild): Promise<void> {
     if (!homeGuildId()) await resolveHomeGuild(guild.client);
-    if (isHomeGuild(guild.id)) await prepareGuild(guild);
-    else logger.warn(`Added to ${guild.id}, which is not served`);
+    if (!isHomeGuild(guild.id)) {
+      logger.warn(`Added to ${guild.id}, which is not served`);
+      return;
+    }
+    await prepareGuild(guild);
+    await prepareLevelRoles(guild);
   },
 };

@@ -6,7 +6,7 @@ import { guildMemberAddEvent } from "../src/events/guildMemberAdd.js";
 import { ensureGoal } from "../src/services/communityGoal.js";
 import { db } from "../src/services/database.js";
 import { syncAllRoles } from "../src/services/gamification.js";
-import { cleanUp } from "../src/services/housekeeping.js";
+import { cleanUp, cleanUpIfMissed } from "../src/services/housekeeping.js";
 import { noteReplyTo, recordJoin } from "../src/services/newcomers.js";
 import { track } from "../src/services/progress.js";
 import {
@@ -83,6 +83,19 @@ it("forgets who thanked whom the following night, however late it was", async ()
   await cleanUp();
   const rows = await db.transaction.findMany({ orderBy: { createdAt: "asc" } });
   expect(rows.map((row) => row.description)).toEqual(["Thanks received", "Thanks received #abc"]);
+});
+
+it("cleans up at startup only when the night's run was missed", async () => {
+  const rewrites = vi.spyOn(db, "$executeRaw");
+  at("2026-12-23T04:20:00");
+  await cleanUp();
+  at("2026-12-23T15:00:00");
+  await cleanUpIfMissed();
+  expect(rewrites).toHaveBeenCalledTimes(1);
+  at("2026-12-24T09:00:00");
+  await cleanUpIfMissed();
+  expect(rewrites).toHaveBeenCalledTimes(2);
+  rewrites.mockRestore();
 });
 
 it("posts a poll result once Discord is back, and only once", async () => {

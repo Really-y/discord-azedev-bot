@@ -8,7 +8,8 @@ import {
   standingOf,
 } from "../src/domain/leaderboard.js";
 import { db } from "../src/services/database.js";
-import { getBoard, REFUND_PREFIX } from "../src/services/leaderboard.js";
+import { forgetBoards, getBoard, REFUND_PREFIX } from "../src/services/leaderboard.js";
+import { deleteMemberData } from "../src/services/memberData.js";
 import { awardPoints, deductPoints } from "../src/services/points.js";
 import { getWeekRecap } from "../src/services/recap.js";
 import { setSetting, SETTING_KEYS } from "../src/services/settings.js";
@@ -101,6 +102,24 @@ describe("boards", () => {
     await deductPoints("buyer", 60, "Shop: x");
     await awardPoints("buyer", 60, `${REFUND_PREFIX}x`);
     expect((await getBoard("all", "points"))[0].score).toBe(100);
+  });
+});
+
+describe("the all-time board", () => {
+  it("is read once a minute for everyone, and at once after data was deleted", async () => {
+    forgetBoards();
+    const read = () => getBoard("all", "points");
+    const top = async () => (await read()).map(({ discordId }) => discordId);
+    await member("kept");
+    await awardPoints("kept", 5, "Quest: x");
+    const first = read();
+    expect(read()).toBe(first);
+    expect(await top()).toContain("kept");
+    await deleteMemberData("kept");
+    expect(await top()).not.toContain("kept");
+    const second = read();
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(read()).not.toBe(second);
   });
 });
 
