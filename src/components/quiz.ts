@@ -198,30 +198,24 @@ type ResultState = "saved" | "shared" | "not_saved";
 
 function resultView(
   lang: Lang,
+  type: MotivationType,
   answers: MotivationType[],
   state: ResultState,
 ): QuizView {
-  const { primary, secondary, counts } = scoreQuiz(answers);
-  const body = [tQuiz(lang, `about_${primary}`)];
-  if (secondary) {
-    body.push(
-      tQuiz(lang, "secondary", {
-        emoji: MOTIVATION_EMOJI[secondary],
-        type: tQuiz(lang, `type_${secondary}`),
-      }),
-    );
-  }
-  body.push(countsLine(lang, counts));
+  const body = [
+    tQuiz(lang, `about_${type}`),
+    countsLine(lang, scoreQuiz(answers).counts),
+  ];
   if (state === "shared") body.push(tQuiz(lang, "shared"));
 
   const embed = brandEmbed(
     tQuiz(lang, "result_title", {
-      emoji: MOTIVATION_EMOJI[primary],
-      type: tQuiz(lang, `type_${primary}`),
+      emoji: MOTIVATION_EMOJI[type],
+      type: tQuiz(lang, `type_${type}`),
     }),
     body.join("\n\n"),
   )
-    .addFields(waysField(lang, primary), {
+    .addFields(waysField(lang, type), {
       name: tQuiz(lang, "changes_title"),
       value: tQuiz(lang, state === "not_saved" ? "not_saved" : "changes_body"),
     })
@@ -254,9 +248,9 @@ async function shareResult(
   lang: Lang,
 ): Promise<void> {
   const { id: discordId } = interaction.user;
-  const { primary } = scoreQuiz(answers);
+  const { preferred } = scoreQuiz(answers);
   // Deleted, or replaced by a newer result in another message.
-  if ((await getMotivation(discordId)) !== primary) {
+  if (!preferred || (await getMotivation(discordId)) !== preferred) {
     return replyStale(interaction, lang);
   }
   const resultKey = `${interaction.message?.id}:${encodeAnswers(answers)}`;
@@ -269,7 +263,7 @@ async function shareResult(
   }
 
   await interaction.deferUpdate();
-  const posted = await postResult(interaction, primary, lang);
+  const posted = await postResult(interaction, preferred, lang);
   if (!posted) {
     releaseShare(discordId);
     await interaction.followUp({
@@ -278,7 +272,7 @@ async function shareResult(
     });
     return;
   }
-  await interaction.editReply(resultView(lang, answers, "shared"));
+  await interaction.editReply(resultView(lang, preferred, answers, "shared"));
 }
 
 async function postResult(
@@ -363,7 +357,7 @@ export const quizComponents: ComponentHandler = {
       }
       const saved = await saveMotivation(id, username, preferred);
       await interaction.update(
-        resultView(lang, answers, saved ? "saved" : "not_saved"),
+        resultView(lang, preferred, answers, saved ? "saved" : "not_saved"),
       );
       return;
     }

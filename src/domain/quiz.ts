@@ -24,16 +24,15 @@ const CODES: Record<MotivationType, string> = {
   explorer: "e",
 };
 
-/** Two of six answers happen by chance: less than this is no preference. */
-export const MIN_PREFERRED = 3;
+/**
+ * Three equal answers of six come up for most people who answer at random (65%),
+ * four for 15%. Whoever gets no result can still choose one themselves.
+ */
+export const MIN_PREFERRED = 4;
 
 export interface QuizResult {
   /** Null when no kind stands out. */
   preferred: MotivationType | null;
-  /** The kind picked most often, whether or not it stands out. */
-  primary: MotivationType;
-  /** Set only when it is nearly as strong as the primary type. */
-  secondary: MotivationType | null;
   counts: Record<MotivationType, number>;
 }
 
@@ -55,11 +54,7 @@ export function decodeAnswers(
     : null;
 }
 
-/**
- * Counts the answers. Ties go to the type picked in the latest question: the
- * last one asks directly how the member would spend an hour here. The rule
- * looks only at the answers, so no type is favoured by name.
- */
+/** Looks only at the answers, so no type is favoured by name. */
 export function scoreQuiz(answers: readonly MotivationType[]): QuizResult {
   const counts = Object.fromEntries(
     MOTIVATION_TYPES.map((type) => [
@@ -67,15 +62,8 @@ export function scoreQuiz(answers: readonly MotivationType[]): QuizResult {
       answers.filter((answer) => answer === type).length,
     ]),
   ) as Record<MotivationType, number>;
-  const [primary, second] = [...MOTIVATION_TYPES].sort(
-    (a, b) =>
-      counts[b] - counts[a] || answers.lastIndexOf(b) - answers.lastIndexOf(a),
+  const preferred = MOTIVATION_TYPES.find(
+    (type) => counts[type] >= MIN_PREFERRED,
   );
-  const close = counts[second] >= 2 && counts[primary] - counts[second] <= 1;
-  return {
-    preferred: counts[primary] >= MIN_PREFERRED ? primary : null,
-    primary,
-    secondary: close ? second : null,
-    counts,
-  };
+  return { preferred: preferred ?? null, counts };
 }

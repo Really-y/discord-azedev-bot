@@ -36,6 +36,10 @@ clichés and no guilt. Code, comments and commits are in English.
 | "Closest achievements" and small daily targets | Effort rises near a goal ([Kivetz, Urminsky & Zheng 2006](https://business.columbia.edu/faculty/research/goal-gradient-hypothesis-resurrected-purchase-acceleration-illusionary-goal)); shown for loyalty programmes |
 | Quests adapt to a chosen way of taking part, can be swapped, and are never required | Self-Determination Theory: autonomy, competence, relatedness. A framework, not a tested effect of quests |
 | Shared weekly goal slightly below a normal week, with one equal reward | A design judgement: ranking discourages those at the bottom, and so does a goal that fails every week |
+| `/quiz` names a way of taking part only when it comes up in four of six answers | Our calculation: at three, 65% of random answers would get a name, at four 15%. Everyone else may choose one themselves |
+| `/insights` shows earlier counts but draws no conclusion from them, and the AI does not see them | Our simulation: for members whose habits do not change, counts of two periods still often differ by half |
+| After a sudden drop, "up again" is not called a success of the step | Regression to the mean ([Barnett et al. 2005](https://pubmed.ncbi.nlm.nih.gov/15333621/)): what is unusually low is usually higher the next time anyway |
+| Few active writers and silent newcomers raise an alarm only when extreme | In four health forums 1% of the users wrote about three quarters of the content ([van Mierlo 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC3939180/)), and many people join only to read ([Preece et al. 2004](https://www.cis.uoguelph.ca/~nonnecke/research/CHB_Proof.pdf)). The exact limits are judgement |
 | Few public celebrations: new roles and help given | A design judgement: in a small server, announcing every step makes the bot the loudest member |
 
 These studies were done elsewhere. Whether they hold here is what `/health` and
@@ -183,7 +187,7 @@ itself and stores nothing about it: a repeated submission is recognised by the
 name and time of the events that Discord already has.
 
 Thresholds are set for 10 to 40 weekly active members: habits are averaged over
-four weeks, and a drop needs at least four people and 30% below the usual week.
+four weeks, and a drop needs at least five people and 30% below the usual week.
 
 ### Privacy rules
 

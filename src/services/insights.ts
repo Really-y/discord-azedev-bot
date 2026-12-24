@@ -121,29 +121,25 @@ export function claimReflection(discordId: string): number {
   return 0;
 }
 
-/** Contains the counts of the report and nothing else about the member. */
-export function reflectionPrompt(
-  signals: Signals,
-  before: Signals | null,
-  days: number,
-): string {
+/**
+ * Contains the counts of the report and nothing else about the member. Earlier
+ * counts are left out: they differ by chance alone, and an AI that sees two
+ * numbers tells a story about them.
+ */
+function reflectionPrompt(signals: Signals, days: number): string {
   const lines = Object.values(FACTS)
     .flat()
-    .map((signal) => {
-      const earlier = before ? ` (previous 28 days: ${before[signal]})` : "";
-      return `${AI_NAMES[signal]}: ${signals[signal]}${earlier}`;
-    });
+    .map((signal) => `${AI_NAMES[signal]}: ${signals[signal]}`);
   return [
     `Activity counts of one member of an online developer community over the last ${days} days.`,
     lines.join("\n"),
     "Write 2-3 short sentences addressed to the member informally (Azerbaijani: sən). Name one or two concrete numbers, say what they show about how this person takes part, and suggest one small thing they could try this week.",
-    "Do not guess mood, personality, health, motives or reasons. Do not compare with other people. Do not praise, blame or pressure. A drop is neutral. No greeting, no lists, no headings.",
+    "Do not guess mood, personality, health, motives or reasons. Do not compare with other people. Do not praise, blame or pressure. No greeting, no lists, no headings.",
   ].join("\n\n");
 }
 
 const AI_NAMES: Record<Signal, string> = {
   activeDays: "active days",
-  longestRun: "longest run of active days in a row",
   replies: "replies to others",
   newcomerReplies: "replies to newcomers",
   thanksReceived: "thanks received",
@@ -158,12 +154,9 @@ const AI_NAMES: Record<Signal, string> = {
 
 /** Null when no AI provider answers; the caller says so instead. */
 export async function generateReflection(
-  { signals, before, days }: ReadyReport,
+  { signals, days }: ReadyReport,
   lang: Lang,
 ): Promise<string | null> {
-  const text = await generateText(
-    reflectionPrompt(signals, before, days),
-    lang,
-  );
+  const text = await generateText(reflectionPrompt(signals, days), lang);
   return text ? text.slice(0, MAX_REFLECTION_LENGTH) : null;
 }

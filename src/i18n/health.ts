@@ -53,6 +53,8 @@ const az = {
   follow_then_now: "{label}: o vaxt **{then}**, indi **{now}**.",
   reading_early: "Müqayisə üçün hələ tezdir, ən tez tarix: {date}.",
   reading_better: "Yaxşılaşıb.",
+  reading_recovered:
+    "Yenidən artıb. Belə azalmadan sonra say çox vaxt heç bir addım atılmadan da qalxır, ona görə bunu addımın nəticəsi saymaq olmaz.",
   reading_worse: "Pisləşib.",
   reading_same: "Təxminən eynidir: belə fərq təsadüfi də ola bilər.",
   reading_unclear: "Dəqiq müqayisə üçün məlumat azdır.",
@@ -70,7 +72,7 @@ const az = {
     "⏳ {days} günlük məlumat var. Üzv qrupları 28 günə görə hesablanır, ona görə əsas və müntəzəm üzvlər hələ az görünə bilər.",
   no_data: "Hələ göstərilmir (məlumat azdır və ya qrup kiçikdir): {list}.",
   footer:
-    "Yalnız ümumi rəqəmlər. 5 nəfərdən kiçik qruplar gizlədilir. Fəaliyyətinin qeydini dayandıranlar daxil deyil, serverdən çıxanlar yalnız yeni üzv göstəricilərində sayılır.",
+    "Yalnız ümumi rəqəmlər. 5 nəfərdən kiçik qruplar gizlədilir. Fəaliyyətinin qeydini dayandıranlar daxil deyil, serverdən çıxanlar yalnız yeni üzv göstəricilərində sayılır. Diqqət hədləri təxminidir, elmi norma deyil.",
 
   figure: "{label}: **{value}**",
   under_five: "5 nəfərdən az",
@@ -103,7 +105,7 @@ const az = {
 
   label_weekly_drop: "Həftəlik aktiv üzv (7 gün)",
   reason_weekly_drop:
-    "Bu, adi dalğalanmadan böyük azalmadır. Bayram və ya imtahan həftəsidirsə, özü düzələ bilər.",
+    "Bu, adi həftədən xeyli azdır. Kiçik serverdə belə azalma təsadüfən də olur. Bayram və ya imtahan həftəsidirsə, özü düzələ bilər.",
   step_weekly_drop: "Bir saatlıq canlı görüş keçir",
   how_weekly_drop:
     "Aşağıdakı düymə ilə gün və saatı təyin et (ən canlı vaxt: {time}), sonra {community} kanalında elan et. Mövzu sadə olsun: “Nə üzərində işləyirəm”. Tanıdığın 3 üzvü şəxsən dəvət et.",
@@ -122,8 +124,7 @@ const az = {
 
   label_first_reply_time:
     "Yeni üzvün ilk cavabı gözlədiyi vaxt (median, 30 gün)",
-  reason_first_reply_time:
-    "Cavab gec gələndə yeni üzv çox vaxt artıq Discord-u bağlamış olur.",
+  reason_first_reply_time: "Tez cavab gələndə yeni üzv hələ onlayn ola bilər.",
   step_first_reply_time: "Qarşılayanlar arasında günü bölüşdür",
   how_first_reply_time:
     "{greeters} rolu olanlara şəxsən yaz və razılaş: biri gündüz, biri axşam baxsın.",
@@ -133,7 +134,8 @@ const az = {
     "Gündüz üçün bir, axşam üçün bir nəfər var, hər ikisi razıdır.",
 
   label_activation: "Qoşulandan sonra ilk mesajını yazanlar (30 gün)",
-  reason_activation: "Nə yazacağını bilməyən adam susur.",
+  reason_activation:
+    "Çoxuna oxumaq bəs edir, bu normaldır. Yazmaq istəyib çəkinənlərə isə nümunə kömək edə bilər.",
   step_activation: "Yeni üzvlər üçün nümunə təqdimat yaz",
   how_activation:
     "{welcome} kanalında özün haqqında bir cümlə yaz və mesajı bərkit (pin): “Mən …, indi … üzərində işləyirəm”.",
@@ -143,8 +145,7 @@ const az = {
     "Nümunə bərkidilib və bu həftə qoşulanların hamısına salam verilib.",
 
   label_retention: "İlk mesajını yazıb ikinci həftədə də gələn yeni üzvlər",
-  reason_retention:
-    "Adamı ikinci həftədə tanış ad və ya yarımçıq söhbət qaytarır.",
+  reason_retention: "Tanış ad və ya yarımçıq söhbət qayıtmağa səbəb ola bilər.",
   step_retention: "Yeni üzvlərin əvvəlki söhbətinə qayıt",
   how_retention:
     "{welcome} kanalında 1-2 həftə əvvəl yazmış 3 nəfəri tap və hər birinin mesajına cavab yaz: “O məsələ necə oldu?”",
@@ -175,18 +176,17 @@ const az = {
   done_pulse_low: "Bir iş görülüb və bunu {community} kanalında yazmısan.",
 
   label_concentration: "Ən aktiv {people} nəfərin mesaj payı",
-  reason_concentration: "Onlar ara verəndə kanallar susur.",
-  step_concentration: "Ən aktiv üzvlərdən sözü başqalarına verməyi xahiş et",
+  reason_concentration: "Onlar ara versə, kanallar sakitləşə bilər.",
+  step_concentration: "Az yazan üzvləri söhbətə qat",
   how_concentration:
-    "Ən çox yazan üzvlərə şəxsən yaz: cavab verməzdən əvvəl kanalda “Bunu başqa kim sınayıb?” deyə soruşsunlar.",
+    "Ən çox yazan üzvlərə təşəkkür et və xahiş et: cavab yazandan sonra mövzunu bilən başqa bir üzvü də adı ilə söhbətə çağırsınlar.",
   alt_concentration:
     "Bu həftə 3 sualı həmin mövzunu bilən, amma az yazan üzvə ünvanla: “Səncə, necə etmək olar?”",
-  done_concentration:
-    "Bu həftə ən azı 3 mövzuda ilk cavabı başqa üzvlər yazıb.",
+  done_concentration: "Bu həftə ən azı 3 mövzuya az yazan üzv də qoşulub.",
 
   label_cooling: "Əvvəl aktiv olub son 14 gündə gəlməyənlər",
   reason_cooling:
-    "Onlar icmanı tanıyır, ona görə qayıtmaları yeni üzvün öyrəşməsindən asandır.",
+    "Onlar icmanı artıq tanıyır. Niyə gəlmədiklərini bu rəqəm göstərmir.",
   step_cooling: "Hansı mövzunun çatmadığını soruş",
   how_cooling:
     "{community} kanalında hamıya sual ver: “Burada hansı mövzu çatmır?” Ən çox səs yığan mövzunu bu həftə aç.",
@@ -273,6 +273,8 @@ const en: Record<keyof typeof az, string> = {
   follow_then_now: "{label}: then **{then}**, now **{now}**.",
   reading_early: "Too early to compare; that can be done from {date}.",
   reading_better: "Better.",
+  reading_recovered:
+    "Up again. After a drop like this the number often rises without any step, so this does not show that the step worked.",
   reading_worse: "Worse.",
   reading_same: "About the same: a difference this small can be chance.",
   reading_unclear: "Not enough data for an exact comparison.",
@@ -290,7 +292,7 @@ const en: Record<keyof typeof az, string> = {
     "⏳ There are {days} days of data. Member groups are based on 28 days, so core and regular members may still look few.",
   no_data: "Not shown yet (little data or a small group): {list}.",
   footer:
-    "Totals only. Groups under 5 people are hidden. Members who turned recording off are not included; those who left count only in the newcomer figures.",
+    "Totals only. Groups under 5 people are hidden. Members who turned recording off are not included; those who left count only in the newcomer figures. The limits for attention are rules of thumb, not scientific norms.",
 
   figure: "{label}: **{value}**",
   under_five: "fewer than 5 people",
@@ -323,7 +325,7 @@ const en: Record<keyof typeof az, string> = {
 
   label_weekly_drop: "Weekly active members (7 days)",
   reason_weekly_drop:
-    "This drop is larger than the usual ups and downs. In a holiday or exam week it may pass by itself.",
+    "This is well below a usual week. On a small server that also happens by chance. In a holiday or exam week it may pass by itself.",
   step_weekly_drop: "Hold a one-hour live session",
   how_weekly_drop:
     "Set a day and time with the button below (liveliest: {time}), then announce it in {community}. Keep the topic simple: “What I'm working on”. Invite 3 members you know in person.",
@@ -345,7 +347,7 @@ const en: Record<keyof typeof az, string> = {
   label_first_reply_time:
     "A newcomer's wait for the first reply (median, 30 days)",
   reason_first_reply_time:
-    "When the reply comes late, the newcomer has often already closed Discord.",
+    "With a quick reply, the newcomer may still be online.",
   step_first_reply_time: "Split the day between greeters",
   how_first_reply_time:
     "Message the people with {greeters} and agree: one looks in during the day, one in the evening.",
@@ -355,7 +357,8 @@ const en: Record<keyof typeof az, string> = {
     "There is one person for the day and one for the evening, and both agreed.",
 
   label_activation: "Wrote a first message after joining (30 days)",
-  reason_activation: "People who don't know what to write stay silent.",
+  reason_activation:
+    "For many, reading is enough, and that is fine. An example may help those who want to write but hesitate.",
   step_activation: "Write a sample introduction for newcomers",
   how_activation:
     "Write one sentence about yourself in {welcome} and pin it: “I'm …, currently working on …”.",
@@ -366,7 +369,7 @@ const en: Record<keyof typeof az, string> = {
 
   label_retention: "Came back in the second week after a first message",
   reason_retention:
-    "A familiar name or an unfinished conversation brings people back in week two.",
+    "A familiar name or an unfinished conversation can be a reason to come back.",
   step_retention: "Return to newcomers' earlier conversations",
   how_retention:
     "Find 3 people who wrote in {welcome} 1-2 weeks ago and reply to their message: “How did that turn out?”",
@@ -397,18 +400,18 @@ const en: Record<keyof typeof az, string> = {
   done_pulse_low: "One thing is done and you have said so in {community}.",
 
   label_concentration: "Share of messages from the {people} most active",
-  reason_concentration: "When they take a break, the channels go quiet.",
-  step_concentration: "Ask the most active members to pass the floor",
+  reason_concentration: "If they take a break, the channels may go quieter.",
+  step_concentration: "Draw quieter members in",
   how_concentration:
-    "Message the people who write most: before answering, they could ask in the channel “Who else has tried this?”",
+    "Thank the people who write most and ask them: after answering, bring in one more member who knows the topic, by name.",
   alt_concentration:
     "This week, direct 3 questions to a member who knows the topic but writes little: “How would you do it?”",
   done_concentration:
-    "In at least 3 threads this week, someone else wrote the first answer.",
+    "In at least 3 threads this week, a quieter member joined in.",
 
   label_cooling: "Were active before, absent for the last 14 days",
   reason_cooling:
-    "They already know the community, so coming back is easier than settling in as a newcomer.",
+    "They already know the community. This figure does not show why they are away.",
   step_cooling: "Ask which topic is missing",
   how_cooling:
     "Ask everyone in {community}: “Which topic do you miss here?” Open the one with the most votes this week.",

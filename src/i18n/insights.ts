@@ -20,11 +20,12 @@ const az = {
 
   report_title: "🔍 Son 28 günün icmalı",
   report_intro: "Yalnız sən görürsən.",
-  versus: "Mötərizədəki saylar öz əvvəlki 28 gününə aiddir.",
+  versus:
+    "Mötərizədəki saylar öz əvvəlki 28 gününə aiddir. Belə saylar özü də xeyli dəyişir, ona görə fərq hələ dəyişiklik demək deyil.",
   no_comparison:
     "Əvvəlki 28 gün üçün kifayət qədər məlumat yoxdur, ona görə müqayisə hələ göstərilmir.",
   last_weeks:
-    "Son 7 gün: {replies} cavab, {days} aktiv gün. Ondan əvvəlki 7 gün: {repliesBefore} cavab, {daysBefore} aktiv gün.",
+    "Dünənə qədərki 7 gün: {replies} cavab, {days} aktiv gün. Ondan əvvəlki 7 gün: {repliesBefore} cavab, {daysBefore} aktiv gün. Belə saylar həftədən həftəyə özü də xeyli dəyişir.",
   before: "(əvvəl {count})",
 
   dim_connection: "🤝 **Əlaqə**",
@@ -42,20 +43,19 @@ const az = {
   fact_thanksReceived: "aldığın təşəkkür: **{count}**",
   fact_dailyAnswers: "günün sualına cavab: **{count}**",
   fact_activeDays: "aktiv gün: **{count}**",
-  fact_longestRun: "ən çox ardıcıl aktiv gün: **{count}**",
   fact_extraChannels: "eyni gün başqa kanalda da yazmağın: **{count}** dəfə",
   fact_questsCompleted: "bitirdiyin tapşırıq: **{count}**",
 
   enjoy_title: "🧭 Nəyi seçmisən, nə edirsən",
   enjoy_helper:
-    "`/quiz` ilə kömək etməyi seçmisən. Burada yazdığın cavab: **{replies}**, yeni üzvlərə cavab: **{newcomerReplies}**.",
+    "`/quiz` ilə kömək etməyi seçmisən. Burada cavab gözləyən suallara cavabın: **{questionsAnswered}**, yeni üzvlərə cavab: **{newcomerReplies}**.",
   enjoy_connector:
     "`/quiz` ilə insanlarla söhbəti seçmisən. Burada yazdığın cavab: **{replies}**, səsli kanalda keçirdiyin dəqiqə: **{voiceMinutes}**.",
   enjoy_achiever:
-    "`/quiz` ilə aydın hədəfi seçmisən. Burada bitirdiyin tapşırıq: **{questsCompleted}**.",
+    "`/quiz` ilə aydın hədəfi seçmisən. Burada bitirdiyin tapşırıq: **{questsCompleted}**. Tapşırıqların bir hissəsi adi yazışma zamanı özü tamamlanır.",
   enjoy_explorer:
     "`/quiz` ilə yeni mövzuları seçmisən. Burada eyni gün başqa kanalda da yazmağın: **{extraChannels}** dəfə.",
-  enjoy_yes: "Yəni seçdiyinlə etdiyin üst-üstə düşür.",
+  enjoy_yes: "Saylara görə, bunu burada artıq edirsən.",
   enjoy_no: "İstəsən, bunu burada daha çox edə bilərsən.",
 
   step_title: "👣 Bir kiçik addım",
@@ -70,8 +70,7 @@ const az = {
   target_question: "Günün sualı: **{question}**",
   quiz_hint: "`/quiz` suallarına cavab versən, bu təklif sənə daha uyğun olar.",
   live_title: "🕘 Serverin ən canlı vaxtı",
-  live_body:
-    "**{from}–{to}**. Sualın varsa, o vaxt yaz: onu daha çox adam görür.",
+  live_body: "**{from}–{to}**. Son 28 gündə ən çox mesaj bu vaxt yazılıb.",
   rest_title: "🌿 Ara vermək olar",
   rest_body:
     "Demək olar ki, hər gün buradasan. İstədiyin vaxt ara ver: seriya üçün həftədə bir gün bəsdir, səviyyən və xalların isə yerində qalır.",
@@ -175,11 +174,12 @@ const en: Record<keyof typeof az, string> = {
 
   report_title: "🔍 Your last 28 days",
   report_intro: "Only you can see this.",
-  versus: "In brackets: your own previous 28 days.",
+  versus:
+    "The numbers in brackets are from your own previous 28 days. Counts like these vary a lot by themselves, so a difference is not yet a change.",
   no_comparison:
     "There is not enough data for your previous 28 days, so there is no comparison yet.",
   last_weeks:
-    "Last 7 days: {replies} replies, {days} active days. The 7 days before: {repliesBefore} replies, {daysBefore} active days.",
+    "The 7 days up to yesterday: {replies} replies, {days} active days. The 7 days before: {repliesBefore} replies, {daysBefore} active days. Counts like these vary a lot from week to week by themselves.",
   before: "(before: {count})",
 
   dim_connection: "🤝 **Connection**",
@@ -196,21 +196,20 @@ const en: Record<keyof typeof az, string> = {
   fact_thanksReceived: "thanks received: **{count}**",
   fact_dailyAnswers: "daily questions answered: **{count}**",
   fact_activeDays: "active days: **{count}**",
-  fact_longestRun: "most days in a row: **{count}**",
   fact_extraChannels:
     "also wrote in another channel the same day: **{count}** times",
   fact_questsCompleted: "quests finished: **{count}**",
 
   enjoy_title: "🧭 What you chose and what you do",
   enjoy_helper:
-    "With `/quiz` you chose helping. Replies you wrote here: **{replies}**, replies to newcomers: **{newcomerReplies}**.",
+    "With `/quiz` you chose helping. Here you answered waiting questions **{questionsAnswered}** times and newcomers **{newcomerReplies}** times.",
   enjoy_connector:
     "With `/quiz` you chose talking with people. Replies you wrote here: **{replies}**, minutes in voice: **{voiceMinutes}**.",
   enjoy_achiever:
-    "With `/quiz` you chose clear goals. Quests you finished here: **{questsCompleted}**.",
+    "With `/quiz` you chose clear goals. Quests you completed here: **{questsCompleted}**. Some of them complete by themselves while you chat.",
   enjoy_explorer:
     "With `/quiz` you chose new topics. You also wrote in another channel the same day: **{extraChannels}** times.",
-  enjoy_yes: "So what you chose and what you do match.",
+  enjoy_yes: "Going by the counts, you already do this here.",
   enjoy_no: "If you like, you can do more of it here.",
 
   step_title: "👣 One small step",
@@ -226,7 +225,7 @@ const en: Record<keyof typeof az, string> = {
   quiz_hint: "Take `/quiz` and this suggestion will fit you better.",
   live_title: "🕘 When the server is liveliest",
   live_body:
-    "**{from}–{to}**. If you have a question, post it then: more people see it.",
+    "**{from}–{to}**. Most messages of the last 28 days were written then.",
   rest_title: "🌿 A break is fine",
   rest_body:
     "You are here almost every day. Take a break whenever you like: one day a week keeps your streak, and your level and points stay.",

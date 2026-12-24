@@ -351,7 +351,7 @@ describe("greeter alerts", () => {
     for (let i = 0; i < 2; i++) await runNewcomerAlerts(client);
     expect(channel.sent).toHaveLength(3);
     expect(channel.sent[2]).toMatchObject({
-      content: expect.stringContaining("dünəndən cavab gözləyir"),
+      content: expect.stringContaining("salam deməyə vaxtı olan var"),
       allowedMentions: { roles: [GREETERS], repliedUser: false },
     });
     advance(24 * 60 * MINUTE);

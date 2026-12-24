@@ -1,3 +1,4 @@
+import { pulseNoise } from "./pulse.js";
 import { median } from "../utils/median.js";
 import { NEWCOMER_DAYS } from "../utils/constants.js";
 import { addDays, daysBetween } from "../utils/time.js";
@@ -430,13 +431,13 @@ interface Rule {
   /** At this value or better it is going well. */
   good: (report: HealthReport) => number;
   /** Smaller differences from the old value are often chance alone. */
-  noise: (then: number) => number;
+  noise: (then: number, report: HealthReport) => number;
   /** Days until a new value shares almost nothing with the old one. */
   wait: number;
 }
 
 /** A drop counts when it is large both in people and as a share. */
-const DROP_PEOPLE = 4;
+const DROP_PEOPLE = 5;
 const DROP_SHARE = 0.3;
 const PULSE_MIDDLE = 3;
 /**
@@ -493,8 +494,9 @@ const RULES: readonly Rule[] = [
     key: "activation",
     figure: (r) => r.activation,
     better: "higher",
-    attention: () => 0.3,
-    good: () => 0.6,
+    // Many join only to read.
+    attention: () => 0.2,
+    good: () => 0.5,
     noise: () => 0.25,
     wait: FOUR_WEEKS,
   },
@@ -513,16 +515,16 @@ const RULES: readonly Rule[] = [
     better: "higher",
     attention: (r) => PULSE_MIDDLE - PULSE_SHORTFALL / (r.pulse?.votes ?? 1),
     good: () => 4,
-    // Chance alone moves an average of ten answers by this much.
-    noise: () => 0.8,
+    noise: (_, r) => pulseNoise(r.pulse?.votes ?? 1, r.pulse?.votes ?? 1),
     wait: PULSE_CYCLE_DAYS,
   },
   {
     key: "concentration",
     figure: (r) => r.concentration,
     better: "lower",
-    attention: () => 0.7,
-    good: () => 0.45,
+    // A small part of the members writes most of it in healthy communities too.
+    attention: () => 0.85,
+    good: () => 0.6,
     noise: () => 0.1,
     wait: FOUR_WEEKS,
   },
@@ -768,12 +770,17 @@ function chooseStep(
  * Says what changed, never why. Limits are compared by their nearest ends, so
  * "better" holds whatever the hidden number is.
  */
-function read(rule: Rule, then: Value, now: Figure): Reading {
+function read(
+  rule: Rule,
+  then: Value,
+  now: Figure,
+  report: HealthReport,
+): Reading {
   if (typeof now === "string") return "unclear";
   const before = range(then);
   const after = range(now);
   // A little less, so that 35% against 20% is not lost to floating point.
-  const least = rule.noise(before.high) - 1e-9;
+  const least = rule.noise(before.high, report) - 1e-9;
   const up = after.low - before.high >= least;
   const down = before.low - after.high >= least;
   if (up || down) return up === (rule.better === "higher") ? "better" : "worse";
@@ -857,7 +864,7 @@ export function planWeek(
             ? "early"
             : otherQuestion
               ? "other_question"
-              : read(rule, step.value, now),
+              : read(rule, step.value, now, report),
           compareFrom: addDays(step.day, rule.wait),
           settled:
             !step.isOptional &&

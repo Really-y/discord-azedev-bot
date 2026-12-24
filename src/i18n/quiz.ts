@@ -20,11 +20,10 @@ const az = {
   result_title: "{emoji} {type}",
   mixed_title: "🧭 Cavablarında bir üsul üstün deyil",
   mixed_body:
-    "6 cavabında heç bir üsul 3 dəfə təkrarlanmayıb, ona görə konkret nəticə çıxmadı və yeni heç nə saxlanmadı. Bu da normaldır: çox adam bir neçə cür iştirak edir.",
+    "6 cavabında heç bir üsul ən azı 4 dəfə seçilməyib, ona görə konkret nəticə çıxmadı və yeni heç nə saxlanmadı. Bu da normaldır: çox adam bir neçə cür iştirak edir.",
   mixed_saved: "Əvvəl saxladığın seçim qalır: **{emoji} {type}**.",
   mixed_choose:
     "İstəsən, gündəlik tapşırıqların üçün birini özün seç. Seçimin saxlanacaq, `/quiz` ilə istənilən vaxt silə bilərsən.",
-  secondary: "Buna yaxın olan digər üsul: **{emoji} {type}**",
   counts: "Cavabların: {counts}",
   ways_title: "Bunları burada sınaya bilərsən",
   changes_title: "Nə dəyişir",
@@ -94,7 +93,7 @@ const az = {
   q1: "Həftəsonu serveri açırsan. İlk nəyə baxırsan?",
   q1_helper: "Cavabsız qalan sual varmı",
   q1_connector: "Kim buradadır və söhbət harada gedir",
-  q1_achiever: "Tapşırıqlarım və seriyam nə vəziyyətdədir",
+  q1_achiever: "Başladığım işdən nə qalıb",
   q1_explorer: "Kimsə yeni alət və ya maraqlı link atıbmı",
 
   q2: "Kimsə yazır: “Kodum işləmir, iki saatdır səbəbini tapmıram”. Sən nə edirsən?",
@@ -125,7 +124,7 @@ const az = {
   q6_helper: "Yeni başlayana ilişdiyi yeri izah edərdim",
   q6_connector: "Bir neçə üzvlə səsli söhbət edərdim",
   q6_achiever: "Özümə bir hədəf qoyub onu bitirərdim",
-  q6_explorer: "Heç açmadığım kanallara baxardım",
+  q6_explorer: "Yeni bir aləti sınayıb gördüyümü yazardım",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -147,11 +146,10 @@ const en: Record<keyof typeof az, string> = {
   result_title: "{emoji} {type}",
   mixed_title: "🧭 No single way stands out in your answers",
   mixed_body:
-    "No way of taking part came up 3 times in your 6 answers, so there is no clear result and nothing new was saved. That is normal: many people take part in several ways.",
+    "No way of taking part came up at least 4 times in your 6 answers, so there is no clear result and nothing new was saved. That is normal: many people take part in several ways.",
   mixed_saved: "What you saved before stays: **{emoji} {type}**.",
   mixed_choose:
     "If you like, choose one yourself for your daily quests. The choice is saved, and you can delete it with `/quiz` at any time.",
-  secondary: "Close second: **{emoji} {type}**",
   counts: "Your answers: {counts}",
   ways_title: "Things to try here",
   changes_title: "What changes",
@@ -221,7 +219,7 @@ const en: Record<keyof typeof az, string> = {
   q1: "It's the weekend and you open the server. What do you look at first?",
   q1_helper: "Whether any question is still unanswered",
   q1_connector: "Who is around and where people are talking",
-  q1_achiever: "How my quests and streak are doing",
+  q1_achiever: "What is left of something I started",
   q1_explorer: "Whether someone posted a new tool or link",
 
   q2: "Someone writes: “My code is broken and I've been stuck for two hours.” What do you do?",
@@ -252,7 +250,7 @@ const en: Record<keyof typeof az, string> = {
   q6_helper: "Explaining to a beginner where they got stuck",
   q6_connector: "Having a voice chat with a few members",
   q6_achiever: "Setting myself one goal and finishing it",
-  q6_explorer: "Looking around in channels I never open",
+  q6_explorer: "Trying a new tool and writing about it",
 };
 
 export const tQuiz = createTranslator({ az, en });

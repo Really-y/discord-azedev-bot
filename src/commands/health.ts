@@ -395,9 +395,14 @@ function followUpField(
     month: "long",
     timeZone: "UTC",
   }).format(dayKeyToDate(compareFrom));
-  const lines = [`${values} ${tHealth(lang, `reading_${reading}`, { date })}`];
+  // Whatever is unusually low is likelier to rise again anyway.
+  const isRecovery = key === "weekly_drop" && reading === "better";
+  const text = isRecovery
+    ? "reading_recovered"
+    : (`reading_${reading}` as const);
+  const lines = [`${values} ${tHealth(lang, text, { date })}`];
   if (settled) lines.push(tHealth(lang, "settled"));
-  if (reading === "better" || reading === "worse") {
+  if (!isRecovery && (reading === "better" || reading === "worse")) {
     lines.push(tHealth(lang, "cause_unknown"));
   }
   const step = tHealth(lang, `step_${key}`);

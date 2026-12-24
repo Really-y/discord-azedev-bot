@@ -188,7 +188,7 @@ describe("community health figures", () => {
 
 const healthy: HealthReport = {
   ...build({}), historyDays: 60, weeklyActive: 50, usualActive: 49, stickiness: 0.3, coolingShare: 0.15,
-  activation: 0.5, firstReplyRate: 0.8, firstReplyMinutes: 60, retention: 0.4, concentration: 0.5,
+  activation: 0.4, firstReplyRate: 0.8, firstReplyMinutes: 60, retention: 0.4, concentration: 0.7,
   concentrationPeople: 5, thanksPerActive: 0.4, dailyParticipation: 0.3, pulse: { dimension: "energy", average: 3.5, votes: 10 },
 };
 /** Nothing left to improve. */
@@ -202,10 +202,10 @@ const problems: [RuleKey, Partial<HealthReport>, just: Partial<HealthReport>][] 
   ["weekly_drop", { weeklyActive: 34 }, { weeklyActive: 35 }],
   ["first_reply_rate", { firstReplyRate: 0.75 }, { firstReplyRate: 0.76 }],
   ["first_reply_time", { firstReplyMinutes: 120 }, { firstReplyMinutes: 119 }],
-  ["activation", { activation: 0.3 }, { activation: 0.31 }],
+  ["activation", { activation: 0.2 }, { activation: 0.21 }],
   ["retention", { retention: 0.25 }, { retention: 0.26 }],
   ["pulse_low", pulse(2.5, 10), pulse(2.6, 10)],
-  ["concentration", { concentration: 0.7 }, { concentration: 0.69 }],
+  ["concentration", { concentration: 0.85 }, { concentration: 0.84 }],
   ["cooling", { coolingShare: 0.25 }, { coolingShare: 0.24 }],
   ["daily_question", { dailyParticipation: { atMost: 0.17 } }, { dailyParticipation: { atMost: 0.18 } }],
   ["stickiness", { stickiness: 0.22 }, { stickiness: 0.23 }],
@@ -238,8 +238,8 @@ describe("what needs attention", () => {
     expect(drop(40, 30)).toEqual([]);
     expect(drop(40, 28)).toEqual(["weekly_drop"]);
     // A hidden count is at most four people.
-    expect(drop(8, "few")).toEqual(["weekly_drop"]);
-    expect(drop(7, "few")).toEqual([]);
+    expect(drop(9, "few")).toEqual(["weekly_drop"]);
+    expect(drop(8, "few")).toEqual([]);
     expect(keysOf({ ...healthy, usualActive: "early", weeklyActive: "few" })).toEqual([]);
   });
 
@@ -273,14 +273,14 @@ describe("the step for the week", () => {
 
   it("shows one step and keeps the rest for later", () => {
     const [plan] = mondays([0, problem("activation", "retention", "cooling", "helping")]);
-    expect(plan.step).toEqual({ key: "activation", value: 0.3, week: 1, isOptional: false });
+    expect(plan.step).toEqual({ key: "activation", value: 0.2, week: 1, isOptional: false });
     expect(plan.later).toEqual(["retention", "cooling"]);
     expect(plan.followUps).toEqual([]);
     expect(mondays([0, excellent])[0]).toEqual({ step: null, later: [], followUps: [], given: [] });
   });
 
   it("suggests where there is most room when nothing needs fixing, and a real problem takes over", () => {
-    const report = { ...healthy, activation: 0.32, stickiness: 0.24 };
+    const report = { ...healthy, activation: 0.22, stickiness: 0.27 };
     const plans = mondays([0, report], [1, report], [2, { ...report, ...problem("cooling") }], [4, report]);
     expect(steps(plans)).toEqual(["activation 1", "activation 2", "cooling 1", "cooling 3"]);
     expect(plans.map(({ step }) => step?.isOptional)).toEqual([true, true, false, true]);
@@ -346,7 +346,7 @@ describe("the step for the week", () => {
     expect(steps(plans)).toEqual(["activation 1", "cooling 1", "cooling 2", "cooling 4", "cooling 1"]);
     expect(plans[1].followUps).toMatchObject([{ key: "activation", reading: "early", settled: true, compareFrom: addDays(TODAY, 28) }]);
     expect(plans[2].followUps).toMatchObject([{ key: "cooling", reading: "early", settled: false }]);
-    expect(plans[3].followUps).toMatchObject([{ key: "activation", weeks: 4, then: 0.3, now: 0.55, reading: "better" }, { key: "cooling" }]);
+    expect(plans[3].followUps).toMatchObject([{ key: "activation", weeks: 4, then: 0.2, now: 0.55, reading: "better" }, { key: "cooling" }]);
     expect(plans[4].followUps.map(({ key }) => key)).toEqual(["cooling"]);
   });
 
@@ -356,9 +356,9 @@ describe("the step for the week", () => {
   it("reads the change honestly", () => {
     const active = (then: number, now: number, days = 7) =>
       planWeek({ ...healthy, usualActive: 14, weeklyActive: now }, [{ key: "weekly_drop", value: then, day: ago(days) }], TODAY).followUps[0].reading;
-    expect(active(8, 12)).toBe("better");
-    expect(active(8, 11)).toBe("same");
-    expect(active(10, 6)).toBe("worse");
+    expect(active(8, 13)).toBe("better");
+    expect(active(8, 12)).toBe("same");
+    expect(active(10, 5)).toBe("worse");
     // In a larger community more people come and go by chance.
     expect(active(40, 31)).toBe("same");
     // The two weeks still share days.
@@ -434,7 +434,7 @@ describe("the report as text", () => {
     expect(step.description).toBe([
       "**Write a sample introduction for newcomers**",
       "",
-      "**Why:** Wrote a first message after joining (30 days): **30%**. People who don't know what to write stay silent.",
+      "**Why:** Wrote a first message after joining (30 days): **20%**. For many, reading is enough, and that is fine. An example may help those who want to write but hesitate.",
       "**How:** Write one sentence about yourself in <#11> and pin it: “I'm …, currently working on …”.",
       "**Done when:** The sample is pinned and everyone who joined this week was greeted.",
       "",
@@ -663,7 +663,9 @@ describe("/health", () => {
       expect(channel.sent).toHaveLength(2);
       const [followUp] = channel.sent[1].embeds[0].fields ?? [];
       expect(followUp.name).toBe("🔁 Last week's step: Hold a one-hour live session");
-      expect(followUp.value).toContain("then **12**, now **20**. Better.");
+      expect(followUp.value).toContain("then **12**, now **20**. Up again.");
+      // It would most likely have risen without the step too.
+      expect(followUp.value).toContain("does not show that the step worked");
     });
 
     it("offers to create the live session under both reports, only while it is a step", async () => {

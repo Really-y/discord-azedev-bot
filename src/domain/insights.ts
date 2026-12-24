@@ -54,8 +54,7 @@ export type Signals = Record<
   | "voiceMinutes"
   | "questionsAnswered"
   | "thanksReceived"
-  | "coffeeChats"
-  | "longestRun",
+  | "coffeeChats",
   number
 >;
 export type Signal = keyof Signals;
@@ -73,7 +72,7 @@ export const FACTS: Record<Dimension, readonly Signal[]> = {
     "thanksReceived",
     "dailyAnswers",
   ],
-  consistency: ["activeDays", "longestRun", "questsCompleted"],
+  consistency: ["activeDays", "questsCompleted"],
   curiosity: [],
 };
 
@@ -90,6 +89,8 @@ const REGULAR: Record<StepSignal, number> = {
   questsCompleted: 8,
 };
 const REGULAR_VOICE_MINUTES = 120;
+/** Plain replies may be small talk, so only these count as helping. */
+const REGULAR_HELP = 3;
 
 /**
  * What the step for a dimension asks for (`step_*` in `i18n/insights.ts`), with
@@ -110,15 +111,12 @@ const ASKS_FOR: Record<
   curiosity: { default: "extraChannels", achiever: "questsCompleted" },
 };
 
-/** What shows that members do here what they say they enjoy, and where. */
-const ENJOYS: Record<
-  MotivationType,
-  { signal: StepSignal; dimension: Dimension }
-> = {
-  helper: { signal: "replies", dimension: "contribution" },
-  connector: { signal: "replies", dimension: "connection" },
-  achiever: { signal: "questsCompleted", dimension: "consistency" },
-  explorer: { signal: "extraChannels", dimension: "curiosity" },
+/** Where members do what they say they enjoy. */
+const ENJOYS: Record<MotivationType, Dimension> = {
+  helper: "contribution",
+  connector: "connection",
+  achiever: "consistency",
+  explorer: "curiosity",
 };
 
 export interface Step {
@@ -167,18 +165,6 @@ export function decodeStep(stored: string | null): GivenStep | null {
   };
 }
 
-function longestRun(activeDays: readonly string[]): number {
-  let longest = 0;
-  let run = 0;
-  let previous: string | null = null;
-  for (const day of [...activeDays].sort()) {
-    run = previous !== null && addDays(previous, 1) === day ? run + 1 : 1;
-    longest = Math.max(longest, run);
-    previous = day;
-  }
-  return longest;
-}
-
 /** Of every 10 messages, how many replied to someone; null when too few. */
 export function repliesInTen({ messages, replies }: Signals): number | null {
   if (messages < MIN_MESSAGES_FOR_SHARE) return null;
@@ -201,7 +187,6 @@ export function collectSignals(
     questionsAnswered: sum((row) => row.questionsAnswered),
     voiceMinutes: sum((row) => row.voiceMinutes),
     thanksReceived: sum((row) => row.thanksReceived),
-    longestRun: longestRun(rows.filter(isOwnAction).map(({ day }) => day)),
   };
 }
 
@@ -227,7 +212,7 @@ function chooseStep(
 ): Step | null {
   const missing = (step: Step) => practised(stepSignal(step));
   const isEnjoyed = ({ dimension }: Step) =>
-    motivation !== null && ENJOYS[motivation].dimension === dimension;
+    motivation !== null && ENJOYS[motivation] === dimension;
   const news = DIMENSIONS.map((dimension) => ({
     dimension,
     motivation,
@@ -313,12 +298,13 @@ export function buildInsights(input: {
   const comparable =
     before.activeDays >= MIN_ACTIVE_DAYS &&
     firstDay !== null &&
-    firstDay < addDays(previousStart, 7);
+    firstDay <= previousStart;
 
-  const thisWeek = addDays(tomorrow, -7);
-  const lastWeek = addDays(tomorrow, -14);
+  // Until yesterday: with today they would look quieter every morning.
+  const thisWeek = addDays(today, -7);
+  const lastWeek = addDays(today, -14);
   const weeks = {
-    now: between(thisWeek, tomorrow),
+    now: between(thisWeek, today),
     before: between(lastWeek, thisWeek),
   };
   const areWeeksComparable =
@@ -337,6 +323,15 @@ export function buildInsights(input: {
       ? Math.max(usual, signals.voiceMinutes / (REGULAR_VOICE_MINUTES * share))
       : usual;
   };
+
+  const enjoyed = {
+    helper: () =>
+      (signals.questionsAnswered + signals.newcomerReplies) /
+      (REGULAR_HELP * share),
+    connector: () => practised("replies"),
+    achiever: () => practised("questsCompleted"),
+    explorer: () => practised("extraChannels"),
+  } satisfies Record<MotivationType, () => number>;
 
   const age = input.given ? daysBetween(input.given.day, today) : Infinity;
   const isRecent = age < STEP_DAYS;
@@ -360,7 +355,7 @@ export function buildInsights(input: {
     signals,
     before: comparable ? before : null,
     weeks: areWeeksComparable ? weeks : null,
-    doesWhatTheyEnjoy: motivation && practised(ENJOYS[motivation].signal) >= 1,
+    doesWhatTheyEnjoy: motivation && enjoyed[motivation]() >= 1,
     step,
     progress: given
       ? {

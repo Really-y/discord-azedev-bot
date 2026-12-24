@@ -10,7 +10,6 @@ import type { MotivationType } from "../src/domain/motivation.js";
 import { ChannelType, PermissionsBitField } from "discord.js";
 import { generateText } from "../src/services/ai.js";
 import { db } from "../src/services/database.js";
-import { reflectionPrompt } from "../src/services/insights.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { addDays } from "../src/utils/time.js";
 import { addWaiting } from "../src/services/waitingMessages.js";
@@ -65,9 +64,9 @@ describe("insights report", () => {
     expect(collectSignals([row(0, { channelsUsed: 3 }), row(1, { channelsUsed: 0 })]).extraChannels).toBe(2);
   });
 
-  it("measures the longest run and ignores days of only being thanked", () => {
+  it("ignores days of only being thanked", () => {
     const days = [row(1), row(2), row(3), row(5), row(6), row(4, { thanksReceived: 1 })];
-    expect(collectSignals(days)).toMatchObject({ activeDays: 5, longestRun: 3, thanksReceived: 1 });
+    expect(collectSignals(days)).toMatchObject({ activeDays: 5, thanksReceived: 1 });
   });
 
   it("needs five active days", () => {
@@ -85,22 +84,23 @@ describe("insights report", () => {
   it("compares only with a previous window that was fully recorded", () => {
     const active = [...rows(10), ...rows(10, { replies: 2 }, 28)];
     const firstDay = (daysAgo: number) => addDays(TODAY, -daysAgo);
-    expect(ready(build({ rows: active, firstDay: firstDay(49) })).before).toMatchObject({ replies: 20 });
-    expect(ready(build({ rows: active, firstDay: firstDay(48) })).before).toBeNull();
+    expect(ready(build({ rows: active, firstDay: firstDay(55) })).before).toMatchObject({ replies: 20 });
+    expect(ready(build({ rows: active, firstDay: firstDay(54) })).before).toBeNull();
     expect(ready(build({ rows: [...rows(10), ...rows(4, undefined, 28)], firstDay: firstDay(90) })).before).toBeNull();
   });
 });
 
 describe("before a month can be compared", () => {
-  const twoWeeks = [...rows(4, { messages: 3, replies: 2 }), ...rows(2, { messages: 1, replies: 1 }, 8)];
+  const twoWeeks = [...rows(5, { messages: 3, replies: 2 }), ...rows(2, { messages: 1, replies: 1 }, 8)];
 
   it("puts the last two weeks side by side once both were recorded and lived in", () => {
     const weeks = (input: Parameters<typeof build>[0]) => ready(build(input)).weeks;
-    expect(weeks({ rows: twoWeeks, firstDay: addDays(TODAY, -13) })).toMatchObject({
+    expect(weeks({ rows: twoWeeks, firstDay: addDays(TODAY, -14) })).toMatchObject({
+      // Today is not over yet, so it is left out.
       now: { replies: 8, activeDays: 4 }, before: { replies: 2, activeDays: 2 },
     });
-    expect(weeks({ rows: twoWeeks, firstDay: addDays(TODAY, -12) })).toBeNull();
-    expect(weeks({ rows: twoWeeks.slice(0, 5), firstDay: "2026-01-01" })).toBeNull();
+    expect(weeks({ rows: twoWeeks, firstDay: addDays(TODAY, -13) })).toBeNull();
+    expect(weeks({ rows: twoWeeks.slice(0, 6), firstDay: "2026-01-01" })).toBeNull();
     const month = [...rows(10), ...rows(10, undefined, 28)];
     expect(ready(build({ rows: month }))).toMatchObject({ weeks: null, before: { activeDays: 10 } });
   });
@@ -135,7 +135,9 @@ describe("the step", () => {
     const enjoys = (lacks: MetricDelta, motivation: MotivationType | null) =>
       ready(build({ rows: rows(20, { ...regular, ...lacks }), motivation })).doesWhatTheyEnjoy;
     expect(enjoys({}, "helper")).toBe(true);
-    expect(enjoys({ replies: 0 }, "helper")).toBe(false);
+    // Small talk is no help, and neither is time in voice.
+    expect(enjoys({ newcomerReplies: 0, voiceMinutes: 60 }, "helper")).toBe(false);
+    expect(enjoys({ newcomerReplies: 0, questionsAnswered: 1 }, "helper")).toBe(true);
     expect(enjoys({}, null)).toBeNull();
   });
 
@@ -395,12 +397,8 @@ describe("AI reflection", () => {
     expect(prompt).not.toContain(userId);
     expect(prompt).not.toContain("secret-name");
     expect(prompt).toContain("replies to others: 120\n");
-  });
-
-  it("includes the previous period only when there is one", () => {
-    const signals = collectSignals(rows(6, { replies: 2 }));
-    expect(reflectionPrompt(signals, null, 28)).toContain("replies to others: 12\n");
-    expect(reflectionPrompt(signals, { ...signals, replies: 4 }, 28)).toContain("replies to others: 12 (previous 28 days: 4)");
+    // It would tell a story about a difference that is mostly chance.
+    expect(prompt).not.toContain("previous");
   });
 
   it("falls back to a fixed text when AI is down, once an hour, even on a double click", async () => {

@@ -45,7 +45,7 @@ const az = {
   alert:
     "<@&{role}>, yeni üzvümüz ilk mesajını yazıb. Kim salam verib söhbəti davam etdirmək istəyir?",
   alert_again:
-    "<@&{role}>, bu mesaj dünəndən cavab gözləyir. Bir cümləlik salam da kifayətdir. Bunu bir daha xatırlatmayacağam.",
+    "<@&{role}>, yeni üzvümüzə salam deməyə vaxtı olan var? Bir cümlə kifayətdir.",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -93,7 +93,7 @@ const en: Record<keyof typeof az, string> = {
   alert:
     "<@&{role}>, a new member has posted their first message. Who'd like to say hi and keep the conversation going?",
   alert_again:
-    "<@&{role}>, this message has been waiting since yesterday. A one-sentence hello is enough. I won't bring it up again.",
+    "<@&{role}>, does anyone have a moment to say hello to our new member? One sentence is enough.",
 };
 
 export const tOnboarding = createTranslator({ az, en });

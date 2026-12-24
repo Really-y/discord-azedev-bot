@@ -52,22 +52,11 @@ describe("quiz scoring", () => {
     const wins = Object.fromEntries(MOTIVATION_TYPES.map((type) => [type, 0]));
     for (let n = 0; n < 4 ** 6; n++) {
       const picked = Array.from({ length: 6 }, (_, i) => MOTIVATION_TYPES[Math.floor(n / 4 ** i) % 4]);
-      wins[scoreQuiz(picked).primary] += 1;
+      const { preferred } = scoreQuiz(picked);
+      if (preferred) wins[preferred] += 1;
     }
-    expect(Object.values(wins)).toEqual([1024, 1024, 1024, 1024]);
-  });
-
-  it("breaks ties by the latest answer among the tied types", () => {
-    expect(scoreQuiz(answers("hhhaaa"))).toMatchObject({ primary: "achiever", secondary: "helper" });
-    expect(scoreQuiz(answers("aaahhh"))).toMatchObject({ primary: "helper", secondary: "achiever" });
-    expect(scoreQuiz(answers("hhccea"))).toMatchObject({ primary: "connector", secondary: "helper" });
-  });
-
-  it("names a second type only when it is close", () => {
-    expect(scoreQuiz(answers("hhhcca")).secondary).toBe("connector");
-    expect(scoreQuiz(answers("hhhhcc")).secondary).toBeNull();
-    expect(scoreQuiz(answers("hhhcae")).secondary).toBeNull();
-    expect(scoreQuiz(answers("hhhhhh"))).toMatchObject({ primary: "helper", secondary: null });
+    // 15% of random answers: anything lower would name most of them.
+    expect(Object.values(wins)).toEqual([154, 154, 154, 154]);
   });
 
   it("round-trips answers and rejects malformed codes", () => {
@@ -112,7 +101,8 @@ describe("/quiz", () => {
   it("puts no name on mixed answers, but lets the member choose", async () => {
     const userId = fakeId();
     expect(scoreQuiz(answers("hhccae")).preferred).toBeNull();
-    expect(scoreQuiz(answers("hhhcca")).preferred).toBe("helper");
+    expect(scoreQuiz(answers("hhhcca")).preferred).toBeNull();
+    expect(scoreQuiz(answers("hhhhca")).preferred).toBe("helper");
     const mixed = await click("quiz:submit:hhccae", { userId });
     expect(mixed.text()).not.toMatch(/\{\w+\}|undefined/);
     expect(await userRow(userId)).toBeNull();

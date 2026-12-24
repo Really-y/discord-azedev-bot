@@ -82,14 +82,16 @@ export function summarisePulse(scores: readonly number[]): PulseResult | null {
   };
 }
 
-/** Only a difference of two standard errors is called one. */
+/** Two standard errors: smaller differences between two polls are chance. */
+export function pulseNoise(votes: number, votesBefore: number): number {
+  return 2 * TYPICAL_SPREAD * Math.sqrt(1 / votes + 1 / votesBefore);
+}
+
 export function comparePulse(
   now: Pick<PulseResult, "average" | "votes">,
   before: Pick<PulseResult, "average" | "votes">,
 ): "up" | "down" | "same" {
-  const chance =
-    2 * TYPICAL_SPREAD * Math.sqrt(1 / now.votes + 1 / before.votes);
   const change = now.average - before.average;
-  if (Math.abs(change) < chance) return "same";
+  if (Math.abs(change) < pulseNoise(now.votes, before.votes)) return "same";
   return change > 0 ? "up" : "down";
 }
