@@ -6,8 +6,9 @@ interface Asked {
   discordId: string;
 }
 
+/** "Someone pinned a message" also names the message, but says nothing. */
 const isFromSomeoneElse = (message: Message, { discordId }: Asked) =>
-  !message.author.bot && message.author.id !== discordId;
+  !message.system && !message.author.bot && message.author.id !== discordId;
 
 /**
  * Whether someone spoke to a newcomer, in any way: a greeting may name them, or

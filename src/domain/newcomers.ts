@@ -1,6 +1,5 @@
 import { NEWCOMER_DAYS } from "../utils/constants.js";
-
-const DAY_MS = 86_400_000;
+import { addDays, dayKey, localMoment } from "../utils/time.js";
 
 export interface Arrival {
   joinedAt: Date | null;
@@ -20,7 +19,12 @@ export function memberSince({
     : joinedAt;
 }
 
-export function isNewcomer(member: Arrival, now: number = Date.now()): boolean {
+/** Who joined since then is a newcomer on this day, from morning to night. */
+export function newcomersSince(day: string): Date {
+  return localMoment(addDays(day, -NEWCOMER_DAYS), "00:00");
+}
+
+export function isNewcomer(member: Arrival, today = dayKey()): boolean {
   const since = memberSince(member);
-  return since !== null && now - since.getTime() <= NEWCOMER_DAYS * DAY_MS;
+  return since !== null && since >= newcomersSince(today);
 }

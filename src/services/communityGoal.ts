@@ -1,7 +1,7 @@
 import type { CommunityGoal } from "@prisma/client";
 import type { EmbedBuilder } from "discord.js";
-import { db } from "./database.js";
-import { memberTotals, VISIBLE_MEMBER } from "./leaderboard.js";
+import { db, VISIBLE_MEMBER } from "./database.js";
+import { memberTotals } from "./leaderboard.js";
 import { track } from "./progress.js";
 import type { ProgressEvent } from "./progress.js";
 import { getChannelIds } from "./settings.js";
@@ -16,11 +16,10 @@ import { tGoal } from "../i18n/goal.js";
 import type { Lang } from "../i18n/translate.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
-import { NEWCOMER_DAYS } from "../utils/constants.js";
+import { newcomersSince } from "../domain/newcomers.js";
 import {
   addDays,
   dayKey,
-  dayKeyToDate,
   isoWeek,
   weekdayIndex,
   weekStart,
@@ -96,7 +95,7 @@ export async function ensureGoal(today: string): Promise<void> {
   if (await db.communityGoal.findUnique({ where: { week } })) return;
 
   const startDay = weekStart(today);
-  const newSince = dayKeyToDate(addDays(today, -NEWCOMER_DAYS));
+  const newSince = newcomersSince(today);
   const [{ dailyQuestion }, previous, newcomers] = await Promise.all([
     getChannelIds(),
     db.communityGoal.findFirst({ orderBy: { startDay: "desc" } }),

@@ -13,10 +13,9 @@ import {
   repliesInTen,
   stepSignal,
 } from "../domain/insights.js";
-import type { Step, StepSignal } from "../domain/insights.js";
+import type { Dimension, Step, StepSignal } from "../domain/insights.js";
 import type { MotivationType } from "../domain/motivation.js";
 import { tInsights } from "../i18n/insights.js";
-import type { InsightsKey } from "../i18n/insights.js";
 import type { Lang } from "../i18n/translate.js";
 import { hasAi } from "../services/ai.js";
 import { getUnanswered, questionButtons } from "../services/dailyQuestion.js";
@@ -119,12 +118,14 @@ function balancedStep(): 0 | 1 | 2 | 3 | 4 | 5 {
   return (weekNumber(dayKey()) % 6) as 0 | 1 | 2 | 3 | 4 | 5;
 }
 
-function stepName({ dimension, motivation }: Step): string {
+type StepName = Dimension | `${Dimension}_${MotivationType}`;
+
+function stepName({ dimension, motivation }: Step): StepName {
   return motivation ? `${dimension}_${motivation}` : dimension;
 }
 
 function stepText(lang: Lang, step: Step): string {
-  return tInsights(lang, `step_${stepName(step)}` as InsightsKey);
+  return tInsights(lang, `step_${stepName(step)}`);
 }
 
 /** What came of the step from last time, or so far of the current one. */
@@ -199,7 +200,7 @@ function reportEmbed(
       name: tInsights(lang, "live_title"),
       value: tInsights(lang, "live_body", {
         from: clock(liveliest),
-        to: clock((liveliest + POSTING_WINDOW_HOURS) % 24),
+        to: clock(liveliest + POSTING_WINDOW_HOURS),
       }),
     });
   }
@@ -233,7 +234,7 @@ interface Surroundings {
 }
 
 /** Which waiting messages are what the step is about. */
-const SUITS: Record<string, (entry: OpenMessage) => boolean> = {
+const SUITS: Partial<Record<StepName, (entry: OpenMessage) => boolean>> = {
   contribution_helper: (entry) => entry.isNewcomer,
   curiosity_helper: (entry) => entry.shared.length === 0,
 };
@@ -270,7 +271,7 @@ async function findTarget(
 }
 
 /** Steps for which the member picks the person, channel or time themselves. */
-const SELF_DIRECTED: readonly string[] = [
+const SELF_DIRECTED: readonly StepName[] = [
   "connection_connector",
   "connection_explorer",
   "consistency_connector",

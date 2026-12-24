@@ -7,7 +7,7 @@ import {
 import type { Client, GuildTextBasedChannel } from "discord.js";
 import type { Prisma } from "@prisma/client";
 import { answers, findAnswer } from "./answers.js";
-import { db } from "./database.js";
+import { db, VISIBLE_MEMBER } from "./database.js";
 import { noteMemberPost } from "./memberPosts.js";
 import { getLang } from "./settings.js";
 import { sameQuestion } from "./waitingMessages.js";
@@ -62,6 +62,13 @@ async function findChannel(
   return channel;
 }
 
+/** Members who offered help and are still around. */
+const offersHelp = () => ({
+  ...VISIBLE_MEMBER,
+  helpTopics: { not: null },
+  lastActive: { gte: new Date(Date.now() - RECENTLY_ACTIVE_MS) },
+});
+
 /** Members who offered help, were not asked lately and can read the channel. */
 async function availableHelpers(
   channel: GuildTextBasedChannel,
@@ -70,11 +77,8 @@ async function availableHelpers(
   const now = Date.now();
   const users = await db.user.findMany({
     where: {
+      ...offersHelp(),
       id: { not: authorId },
-      helpTopics: { not: null },
-      trackingOptOut: false,
-      leftAt: null,
-      lastActive: { gte: new Date(now - RECENTLY_ACTIVE_MS) },
       OR: [
         { helpAskedAt: null },
         {
@@ -106,12 +110,7 @@ export async function topicsWithoutHelper(
   topics: readonly HelpTopic[],
 ): Promise<HelpTopic[]> {
   const helpers = await db.user.findMany({
-    where: {
-      helpTopics: { not: null },
-      trackingOptOut: false,
-      leftAt: null,
-      lastActive: { gte: new Date(Date.now() - RECENTLY_ACTIVE_MS) },
-    },
+    where: offersHelp(),
     select: { helpTopics: true },
   });
   const covered = new Set(
@@ -211,7 +210,7 @@ async function dueQuestions(): Promise<
       askedAt: null,
       talkedAt: null,
       createdAt: { gte: new Date(now - MAX_WAIT_MS) },
-      user: { trackingOptOut: false, leftAt: null },
+      user: VISIBLE_MEMBER,
     },
     orderBy: { createdAt: "asc" },
     include: { user: { select: { discordId: true } } },

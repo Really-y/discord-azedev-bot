@@ -110,8 +110,8 @@ export const ROLE_SPECS = [
   },
 ] as const;
 
-type ChannelSpec = (typeof CHANNEL_SPECS)[number];
-type RoleSpec = (typeof ROLE_SPECS)[number];
+export type ChannelSpec = (typeof CHANNEL_SPECS)[number];
+export type RoleSpec = (typeof ROLE_SPECS)[number];
 
 export type SetupStatus =
   "kept" | "linked" | "created" | "off" | "no_permission" | "failed";

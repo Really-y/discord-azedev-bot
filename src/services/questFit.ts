@@ -1,11 +1,10 @@
 import type { User } from "@prisma/client";
-import { db } from "./database.js";
+import { db, VISIBLE_MEMBER } from "./database.js";
 import { getChannelIds } from "./settings.js";
 import { questFit } from "../domain/quests.js";
-import { isNewcomer } from "../domain/newcomers.js";
+import { isNewcomer, newcomersSince } from "../domain/newcomers.js";
 import type { QuestFit } from "../domain/quests.js";
-import { NEWCOMER_DAYS } from "../utils/constants.js";
-import { addDays, dayKeyToDate } from "../utils/time.js";
+import { addDays } from "../utils/time.js";
 
 const LOOKBACK_DAYS = 14;
 /** Fewer days with a message than this in the last two weeks is quiet. */
@@ -16,16 +15,15 @@ export async function whatIsPossible(
   userId: string,
   day: string,
 ): Promise<{ hasDailyQuestion: boolean; hasNewcomers: boolean }> {
-  const newcomerSince = dayKeyToDate(addDays(day, -NEWCOMER_DAYS));
+  const since = newcomersSince(day);
   const [channels, newcomers] = await Promise.all([
     getChannelIds(),
     db.user.count({
       where: {
+        ...VISIBLE_MEMBER,
         id: { not: userId },
-        joinedAt: { gte: newcomerSince },
-        firstMessageAt: { gte: newcomerSince },
-        leftAt: null,
-        trackingOptOut: false,
+        joinedAt: { gte: since },
+        firstMessageAt: { gte: since },
       },
     }),
   ]);

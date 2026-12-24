@@ -7,10 +7,9 @@ import { logger } from "../utils/logger.js";
 
 /**
  * Marks the bot's calls about these messages, or with these IDs, as answered.
- * `greeted` are newcomers' messages: being greeted ends the alert to the
- * greeters, but not a call for help with a question.
  * Otherwise people come too late for nothing and the channel looks full of open
- * questions.
+ * questions. `greeted` are newcomers' messages: being greeted ends the alert to
+ * the greeters, but not a call for help with a question.
  */
 export async function closeCalls(
   client: Client,

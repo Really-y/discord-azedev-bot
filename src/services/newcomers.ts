@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import type { Message } from "discord.js";
-import { db } from "./database.js";
+import { db, VISIBLE_MEMBER } from "./database.js";
 import { ensureUser } from "./points.js";
 import { withMemberLock } from "./progress.js";
 import { getGreeterRoleId } from "./settings.js";
@@ -309,7 +309,7 @@ export async function findWaitingNewcomers(
       alertedAt: alertedBefore && { lte: alertedBefore },
       remindedAt: null,
       createdAt: { gte: oldest, lte: newest },
-      user: { trackingOptOut: false, leftAt: null },
+      user: VISIBLE_MEMBER,
     },
     orderBy: { createdAt: "asc" },
     include: { user: { select: { discordId: true } } },

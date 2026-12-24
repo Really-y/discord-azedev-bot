@@ -12,6 +12,7 @@ import {
   LIFECYCLE_STAGES,
   MIN_HISTORY_DAYS,
   PERIOD_DAYS,
+  POSTING_WINDOW_HOURS,
   betterDailyHour,
   canJudge,
   heatStrip,
@@ -47,7 +48,7 @@ import {
 import type { SlashCommand } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { messageUrl } from "../utils/text.js";
-import { dayKey, dayKeyToDate, weekNumber } from "../utils/time.js";
+import { clock, dayKey, dayKeyToDate, weekNumber } from "../utils/time.js";
 
 export interface HealthView {
   report: HealthReport;
@@ -123,8 +124,6 @@ function label(lang: Lang, key: RuleKey, report: HealthReport): string {
   return tHealth(lang, `label_${key}`, { people: report.concentrationPeople });
 }
 
-const clock = (hour: number) => `${String(hour % 24).padStart(2, "0")}:00`;
-
 /** Where to move the daily question to, "" when its hour is fine. */
 function hourHint(
   lang: Lang,
@@ -147,7 +146,7 @@ function hoursText(lang: Lang, view: HealthView): string {
     "```",
     tHealth(lang, "best_window", {
       from: clock(bestHour),
-      to: clock(bestHour + 3),
+      to: clock(bestHour + POSTING_WINDOW_HOURS),
     }),
     hourHint(lang, view),
   ]
@@ -255,7 +254,7 @@ function placeNames(lang: Lang, { places, report }: HealthView) {
     time:
       bestHour === null
         ? tHealth(lang, "place_time")
-        : `${clock(bestHour)}–${clock(bestHour + 3)}`,
+        : `${clock(bestHour)}–${clock(bestHour + POSTING_WINDOW_HOURS)}`,
   };
 }
 

@@ -17,6 +17,8 @@ import {
   recordLeave,
 } from "../src/services/newcomers.js";
 import * as gamification from "../src/services/gamification.js";
+import { whatIsPossible } from "../src/services/questFit.js";
+import { dayKey } from "../src/utils/time.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { fakeChannel, fakeGuild, fakeId, fakeInteraction, fakeMember, fakeMessage, fakeUser } from "./helpers/discord.js";
 
@@ -119,6 +121,18 @@ describe("first message", () => {
     expect((await user(id)).firstMessageAt).not.toBeNull();
     expect(await watchOf(id)).toBeNull();
     expect(await noteReplyTo(id)).toBe(false);
+  });
+
+  it("belongs to a newcomer until the end of the fourteenth day, also for the quest about them", async () => {
+    await db.user.deleteMany();
+    const id = fakeId();
+    // 05:00 in Baku, on a day that ends at 20:00 UTC.
+    await firstMessage(id, new Date("2026-07-08T01:00:00Z"));
+    for (const [now, isNew] of [["2026-07-21T20:30:00Z", true], ["2026-07-22T19:59:00Z", true], ["2026-07-22T20:01:00Z", false]] as const) {
+      vi.setSystemTime(new Date(now));
+      expect((await whatIsPossible("someone else", dayKey())).hasNewcomers).toBe(isNew);
+      expect(await noteReplyTo(id)).toBe(isNew);
+    }
   });
 
   it("gives a returning member their role back only after they accept the rules", async () => {
@@ -482,6 +496,18 @@ describe("greeter alerts", () => {
     advance(25 * 60 * MINUTE);
     await runNewcomerAlerts(client);
     expect(channel.sent).toHaveLength(1);
+  });
+
+  it("does not take a pinned message for a greeting", async () => {
+    const id = fakeId();
+    const messageId = fakeId();
+    await firstMessage(id, new Date(), { channelId: channel.id, messageId });
+    const pin = { author: { id: "moderator", bot: false }, system: true, reference: { messageId }, mentions: { users: new Map() }, createdTimestamp: Date.now() };
+    channel.messages.fetch = vi.fn(async () => new Collection([["1", pin]]));
+    advance(30 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(1);
+    expect((await watchOf(id))!.repliedAt).toBeNull();
   });
 
   it("notices an answer that did not use the reply function", async () => {

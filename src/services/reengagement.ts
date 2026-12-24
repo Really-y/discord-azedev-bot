@@ -7,7 +7,7 @@ import {
 import type { Client, EmbedBuilder } from "discord.js";
 import type { Prisma } from "@prisma/client";
 import { getOpenQuestion, mostAnswered } from "./dailyQuestion.js";
-import { db } from "./database.js";
+import { db, VISIBLE_MEMBER } from "./database.js";
 import { disableReminders } from "./memberData.js";
 import { getLang } from "./settings.js";
 import {
@@ -32,9 +32,8 @@ const pause = (ms: number) =>
 function dueMembers(now: Date): Prisma.UserWhereInput {
   const { activeSince, inactiveSince, remindedBefore } = reminderWindow(now);
   return {
+    ...VISIBLE_MEMBER,
     dmOptIn: true,
-    trackingOptOut: false,
-    leftAt: null,
     lastActive: { gte: activeSince, lte: inactiveSince },
     reminderCount: { lt: MAX_REMINDERS_PER_ABSENCE },
     OR: [{ lastReminderAt: null }, { lastReminderAt: { lte: remindedBefore } }],

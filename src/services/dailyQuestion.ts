@@ -62,8 +62,8 @@ const LATEST_OPEN_DAYS = 2;
 
 const THREAD_NAME_LIMIT = 100;
 
-/** Messages looked through for an answer to talk about. */
-const FELLOW_SEARCH_LIMIT = 50;
+/** Messages looked through for someone's answer. */
+const ANSWER_SEARCH_LIMIT = 50;
 
 export type PostResult =
   | { status: "posted"; question: DailyQuestion }
@@ -235,7 +235,7 @@ async function latestMessages(
 ): Promise<Message[]> {
   const channel = await fetchTextChannel(client, channelId);
   const messages = await channel?.messages
-    .fetch({ limit: FELLOW_SEARCH_LIMIT })
+    .fetch({ limit: ANSWER_SEARCH_LIMIT })
     .catch(() => null);
   return messages ? [...messages.values()] : [];
 }

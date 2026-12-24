@@ -140,7 +140,7 @@ async function trackLocked(input: TrackInput): Promise<ProgressEvent[]> {
     const streak = advanceStreak(user, today);
     if (streak.outcome !== "unchanged") {
       const bonus = streak.milestone
-        ? (STREAK_MILESTONE_POINTS[streak.milestone] ?? 0)
+        ? STREAK_MILESTONE_POINTS[streak.milestone]
         : 0;
       if (bonus > 0) {
         await awardPoints(

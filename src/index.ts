@@ -32,6 +32,8 @@ function createClient(): Client {
   const created = new Client({
     // A send that is repeated after a timeout then does not post twice.
     enforceNonce: true,
+    // A message notifies only those it names in its own `allowedMentions`.
+    allowedMentions: { parse: [] },
     intents: [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMessages,

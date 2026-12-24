@@ -82,7 +82,7 @@ export function isoWeek(day: string): string {
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
 
-/** An hour of the day as shown to people: 9 is "09:00". */
+/** An hour of the day as shown to people: 9 is "09:00", and so is 33. */
 export function clock(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00`;
+  return `${String(hour % 24).padStart(2, "0")}:00`;
 }

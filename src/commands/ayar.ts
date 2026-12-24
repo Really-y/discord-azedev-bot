@@ -30,10 +30,9 @@ import {
   countHiddenChannels,
   ensureSetup,
   ROLE_SPECS,
-  roleProblem,
   specProblem,
 } from "../services/setup.js";
-import type { SetupResult } from "../services/setup.js";
+import type { ChannelSpec, RoleSpec, SetupResult } from "../services/setup.js";
 import type { SlashCommand } from "../types/index.js";
 import {
   brandEmbed,
@@ -47,22 +46,25 @@ import { clock } from "../utils/time.js";
 
 type Command = ChatInputCommandInteraction<"cached">;
 
-const CHANNEL_CHOICES = [
-  { name: "Günün sualı / Daily question", value: "daily" },
-  { name: "Coffee Roulette", value: "coffee" },
-  { name: "Liderlər / Leaderboard", value: "leaderboard" },
-  { name: "Yeni üzvlər / Welcome", value: "welcome" },
-  { name: "İcma / Community", value: "community" },
-  { name: "Admin hesabatı / Admin report", value: "admin_report" },
-];
+const CHANNEL_NAMES: Record<ChannelSpec["type"], string> = {
+  daily: "Günün sualı / Daily question",
+  coffee: "Coffee Roulette",
+  leaderboard: "Liderlər / Leaderboard",
+  welcome: "Yeni üzvlər / Welcome",
+  community: "İcma / Community",
+  admin_report: "Admin hesabatı / Admin report",
+};
 
-const ROLE_CHOICES = [
-  { name: "Active Member", value: "activ" },
-  { name: "Veteran", value: "veteran" },
-  { name: "Elite", value: "elit" },
-  { name: "Günün sualı bildirişi / Daily ping", value: "ping_role" },
-  { name: "Qarşılayanlar / Greeters", value: "greeter" },
-];
+const ROLE_NAMES: Record<RoleSpec["type"], string> = {
+  activ: "Active Member",
+  veteran: "Veteran",
+  elit: "Elite",
+  ping_role: "Günün sualı bildirişi / Daily ping",
+  greeter: "Qarşılayanlar / Greeters",
+};
+
+const toChoices = (names: Record<string, string>) =>
+  Object.entries(names).map(([value, name]) => ({ name, value }));
 
 const MAX_LISTED_ADMINS = 50;
 
@@ -95,11 +97,10 @@ async function view(interaction: Command, lang: Lang): Promise<EmbedBuilder> {
     return line(label, id, `<@&${id}>`, () => {
       const role = guild.roles.cache.get(id);
       if (!role) return tAdmin(lang, "role_missing");
-      if (type === "greeter") {
-        return role.members.size > 0 ? null : tAdmin(lang, "greeters_none");
-      }
-      const problem = roleProblem(guild, role);
-      return problem && `⚠️ ${tAdmin(lang, `role_problem_${problem}`)}`;
+      const problem = specProblem(guild, { type }, role);
+      if (problem) return `⚠️ ${tAdmin(lang, `role_problem_${problem}`)}`;
+      const isEmpty = type === "greeter" && role.members.size === 0;
+      return isEmpty ? tAdmin(lang, "greeters_none") : null;
     });
   });
   return brandEmbed(
@@ -350,7 +351,7 @@ export const ayarCommand: SlashCommand = {
             .setName("type")
             .setDescription("Hansı kanal? / Which channel?")
             .setRequired(true)
-            .addChoices(...CHANNEL_CHOICES),
+            .addChoices(...toChoices(CHANNEL_NAMES)),
         )
         .addChannelOption((opt) =>
           opt
@@ -369,7 +370,7 @@ export const ayarCommand: SlashCommand = {
             .setName("type")
             .setDescription("Hansı kanal və ya rol? / Which channel or role?")
             .setRequired(true)
-            .addChoices(...CHANNEL_CHOICES, ...ROLE_CHOICES),
+            .addChoices(...toChoices(CHANNEL_NAMES), ...toChoices(ROLE_NAMES)),
         ),
     )
     .addSubcommand((sub) =>
@@ -381,7 +382,7 @@ export const ayarCommand: SlashCommand = {
             .setName("type")
             .setDescription("Hansı rol? / Which role?")
             .setRequired(true)
-            .addChoices(...ROLE_CHOICES),
+            .addChoices(...toChoices(ROLE_NAMES)),
         )
         .addRoleOption((opt) =>
           opt

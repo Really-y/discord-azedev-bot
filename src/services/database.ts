@@ -6,6 +6,12 @@ export const db = new PrismaClient({
 });
 
 /**
+ * Members who are still here and let the bot keep a record. Only they may be
+ * shown to others, called or written to.
+ */
+export const VISIBLE_MEMBER = { trackingOptOut: false, leftAt: null } as const;
+
+/**
  * Fails when a table or column is missing or nothing can be written. A bot that
  * cannot take notes would post the same question every hour.
  */

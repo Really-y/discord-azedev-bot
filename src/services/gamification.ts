@@ -1,4 +1,4 @@
-import { db } from "./database.js";
+import { db, VISIBLE_MEMBER } from "./database.js";
 import { getRoleIds } from "./settings.js";
 import { roleProblem } from "./setup.js";
 import { logger } from "../utils/logger.js";
@@ -67,9 +67,8 @@ export async function syncRoles(
 export async function syncAllRoles(guild: Guild): Promise<void> {
   const users = await db.user.findMany({
     where: {
+      ...VISIBLE_MEMBER,
       level: { gte: ROLE_THRESHOLDS.activ },
-      trackingOptOut: false,
-      leftAt: null,
     },
     select: { discordId: true, level: true },
   });

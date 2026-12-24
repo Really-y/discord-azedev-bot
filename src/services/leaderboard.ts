@@ -1,4 +1,4 @@
-import { db } from "./database.js";
+import { db, VISIBLE_MEMBER } from "./database.js";
 import { ACTIVITY_METRICS, emptyCounts } from "../domain/metrics.js";
 import type { MetricCounts } from "../domain/metrics.js";
 import { helperScore, rankScores } from "../domain/leaderboard.js";
@@ -13,9 +13,6 @@ import { dayKey, weekStart } from "../utils/time.js";
 
 /** Ledger prefix for money handed back, which is not something earned. */
 export const REFUND_PREFIX = "Refund: ";
-
-/** Members who may appear in anything shown to others. */
-export const VISIBLE_MEMBER = { trackingOptOut: false, leftAt: null } as const;
 
 export interface MemberTotals {
   discordId: string;

@@ -2,7 +2,7 @@ import { ChannelType, PermissionFlagsBits } from "discord.js";
 import type { Guild, GuildMember, Message } from "discord.js";
 import type { Prisma, WaitingMessage } from "@prisma/client";
 import { closeCalls } from "./calls.js";
-import { db } from "./database.js";
+import { db, VISIBLE_MEMBER } from "./database.js";
 import { firstMessagesOf, noteGreeting } from "./newcomers.js";
 import { repliedMessageId } from "./replies.js";
 import type { ReplyTarget } from "./replies.js";
@@ -229,7 +229,7 @@ export async function closeWaiting(
   };
 }
 
-/** Forgets deleted messages, so that nobody is sent to them. */
+/** For messages that were deleted or answered: nobody is sent to them. */
 export async function forgetWaiting(messageIds: string[]): Promise<void> {
   await db.waitingMessage.deleteMany({
     where: { messageId: { in: messageIds } },
@@ -347,11 +347,7 @@ function listWaiting(waitMs: number, exceptOf = ""): Promise<WaitingRow[]> {
         gte: new Date(now - MAX_AGE_MS),
         lte: new Date(now - waitMs),
       },
-      user: {
-        discordId: { not: exceptOf },
-        trackingOptOut: false,
-        leftAt: null,
-      },
+      user: { ...VISIBLE_MEMBER, discordId: { not: exceptOf } },
     },
     orderBy: { createdAt: "desc" },
     include: { user: { select: { joinedAt: true, firstMessageAt: true } } },

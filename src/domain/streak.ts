@@ -7,6 +7,7 @@ import { addDays, daysBetween, weekStart } from "../utils/time.js";
  * announced as a loss.
  */
 export const STREAK_MILESTONES = [2, 4, 8, 12, 26, 52] as const;
+type StreakMilestone = (typeof STREAK_MILESTONES)[number];
 
 const WEEK_DAYS = 7;
 /** Weeks between two active ones before the streak starts over. */
@@ -24,7 +25,7 @@ export type StreakOutcome = "unchanged" | "started" | "extended" | "restarted";
 export interface StreakResult {
   state: StreakState;
   outcome: StreakOutcome;
-  milestone: number | null;
+  milestone: StreakMilestone | null;
 }
 
 /** Whole weeks without activity between the last active week and this one. */

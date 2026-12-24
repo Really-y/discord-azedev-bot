@@ -8,7 +8,7 @@ import { addDays, dayKey, localMoment } from "../utils/time.js";
 const KEY = "LAST_RUN:housekeeping";
 const KEEP_QUESTS_DAYS = 90;
 
-/** At startup: rewriting the file stops all writes, so not a second time a day. */
+/** Rewriting the file stops all writes for a moment, so once a day is enough. */
 export async function cleanUpIfMissed(): Promise<void> {
   const last = await db.setting.findUnique({ where: { key: KEY } });
   if (last?.value !== dayKey()) await cleanUp();

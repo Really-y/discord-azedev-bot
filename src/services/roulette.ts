@@ -7,7 +7,7 @@ import {
 } from "discord.js";
 import type { Client, SendableChannels, TextChannel } from "discord.js";
 import type { Prisma } from "@prisma/client";
-import { db } from "./database.js";
+import { db, VISIBLE_MEMBER } from "./database.js";
 import { getChannelIds, getLang } from "./settings.js";
 import { fetchSendable } from "./setup.js";
 import { isNewcomer } from "../domain/newcomers.js";
@@ -57,11 +57,7 @@ const INVITED_KEY = "LAST_RUN:coffeeInvite";
 const NO_THREAD = "none";
 
 /** Members the roulette may pair or address. */
-const AVAILABLE = {
-  coffeeOptIn: true,
-  trackingOptOut: false,
-  leftAt: null,
-} as const;
+const AVAILABLE = { ...VISIBLE_MEMBER, coffeeOptIn: true } as const;
 
 const MEMBER = {
   id: true,

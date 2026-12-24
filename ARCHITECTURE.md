@@ -87,8 +87,9 @@ prefix. There are no collectors, so buttons keep working after a restart. An ID
 can be sent by anyone who sees the message: a handler must check who pressed it
 and must not trust its arguments.
 
-Text from members goes through `utils/text.ts` before the bot posts it, and every
-message sets `allowedMentions`. A role is handed out only after `roleProblem`
+Text from members goes through `utils/text.ts` before the bot posts it. The
+client notifies nobody by default: a message that should do so names the people
+or the role in its `allowedMentions`. A role is handed out only after `roleProblem`
 finds no staff permissions, neither server-wide nor in a channel.
 
 ## 4. How activity becomes progress
@@ -100,8 +101,8 @@ event → messageActivity / kudos / components → track(metrics, xp, points)
           1. DailyActivity counters
           2. streak (first own action of the week)
           3. quests
-          4. achievements
-          5. level
+          4. XP and level
+          5. achievements (some depend on the level)
       → ProgressEvent[] → celebrations.ts (private reply or channel post, roles)
 ```
 
@@ -134,7 +135,7 @@ skips overlapping runs.
 | `helpers` | every 10 min, 09–22 (weekends from 11) | `WaitingMessage.askedAt`; introductions first, each helper once in 24 hours, once a week after four calls without a reply to anyone |
 | `inactivityReminder` | daily 18:00 | `lastReminderAt`, at most two per absence: first a question, then a discussion to read |
 | `voiceActivity` | every 5 min | Needs at least two people who can hear each other |
-| `housekeeping` | daily 04:20, at startup only if that was missed | Safe to repeat; `VACUUM` stops all writes for a few seconds |
+| `housekeeping` | daily 04:20, and at startup when it has not run that day | `LAST_RUN:housekeeping`; `VACUUM` stops all writes for a few seconds |
 
 Before logging in, the bot checks that every table exists and can be written, and
 exits otherwise. It keeps trying while Discord is unreachable. On SIGTERM it

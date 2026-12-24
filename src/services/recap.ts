@@ -1,7 +1,7 @@
-import { db } from "./database.js";
+import { db, VISIBLE_MEMBER } from "./database.js";
 import { getGoalStatus } from "./communityGoal.js";
 import { mostAnswered } from "./dailyQuestion.js";
-import { memberTotals, VISIBLE_MEMBER } from "./leaderboard.js";
+import { memberTotals } from "./leaderboard.js";
 import { helperScore, podium } from "../domain/leaderboard.js";
 import type { RankedScore } from "../domain/leaderboard.js";
 import { isOwnAction } from "../domain/metrics.js";
