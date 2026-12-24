@@ -7,7 +7,7 @@ import {
   markAnswered,
   releaseAlert,
 } from "../services/newcomers.js";
-import { findAnswer, greets } from "../services/answers.js";
+import { answers, findAnswer, greets } from "../services/answers.js";
 import { closeCalls } from "../services/calls.js";
 import { noteMemberPost } from "../services/memberPosts.js";
 import {
@@ -50,8 +50,10 @@ async function alertGreeters(
     if (answeredAt) {
       const { messageId } = newcomer;
       await markAnswered(newcomer.userId, answeredAt);
-      // They were greeted, which is no answer to a question.
-      const isOpen = await isWaitingQuestion(messageId);
+      // A greeting is no answer to a question.
+      const isOpen =
+        (await isWaitingQuestion(messageId)) &&
+        !(await findAnswer(channel, newcomer, answers));
       if (!isOpen) await forgetWaiting([messageId]);
       await closeCalls(client, isOpen ? [] : [messageId], [messageId]);
       return;

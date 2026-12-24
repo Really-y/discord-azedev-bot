@@ -179,12 +179,17 @@ describe("messages waiting for an answer", () => {
       "Salam, xoş gördük! Hansı şəhərdənsən?", "Salam, xos gelmisen! Hansi seherdensen?", "Xoş gəldin, Əli!", "👋 Salam!",
       "Əleyküm salam! Necəsən?", "Xoş gəldin, sualın olsa çəkinmə yaz", "Xoş gəldin! Hazırda nə üzərində işləyirsən?",
       "Salam <@123>, aramıza xoş gəldin!", "Merhaba, hoş geldin! Nerelisin?", "Привет, добро пожаловать! Откуда ты?",
-      "Hi there, welcome to the server!", "Hello! Where are you from?",
+      "Hi there, welcome to the server!", "Hello! Where are you from?", "Salam, necəsiniz hamınız?", "Hi everyone, how are you?",
+      "Welcome! If you have any questions, feel free to ask", "Salam, xoş gəlmisən Aytən",
     ]) expect(onlyGreets(greeting), greeting).toBe(true);
     for (const answer of [
       "Salam! https://use-the-index-luke.com/", "Salam, 5432", "Hi! 127.0.0.1:3000", "Salam! EXPLAIN ANALYZE ilə yoxlamısan?",
       "Hey, have you tried npm ci?", "Salam, `explain` işlət", "Salam! Mən işlətmişəm, yaxşı işləyir", "Salam, praktiki",
       "Salam! Docker-i restart etmisən?", "Bəli", "", "Salam, <#5> kanalına yaz", "Xoş gəldin! EXPLAIN işlət",
+      "Hi! How are you deploying it, with Docker?", "Hi! What are you working on when the error appears?",
+      "Salam! Hansı şəhər serverini seçmisən?", "Привет! А откуда импортируешь функцию?", "Xoş gəldin! Postgres.", "Welcome! Yes",
+      "Salam, xoş gəldin. Bəli", "Çox xoş görünür!", "Hoş görünüyor", "Hi! If you have a question about auth, read the NextAuth docs",
+      "Salam! Sualın varsa, əvvəl sənədə bax, orada middleware bölməsi var",
     ]) expect(onlyGreets(answer), answer).toBe(false);
   });
 
@@ -212,6 +217,18 @@ describe("messages waiting for an answer", () => {
         await processMessage(answer as never);
         expect(await db.waitingMessage.count({ where: { messageId: asked.id } })).toBe(0);
       }
+    }
+  });
+
+  it("are over with a hello to nobody in particular when nothing was asked", async () => {
+    for (const content of ["Salam hamıya, mən Əliyəm", "Salam, necəsiniz hamınız?", null]) {
+      const [author, channel] = [fakeUser(), fakeChannel()];
+      if (content) await write({ author, channel, content, joinedAt: new Date() });
+      else await addWaiting(author.id, { channelId: channel.id, messageId: await postFor(author, "intro"), topics: ["backend"] });
+      expect(await open()).toBe(1);
+      advance(2 * 60_000);
+      await write({ channel, content: "Salam, xoş gəldin!" });
+      expect(await open(), String(content)).toBe(0);
     }
   });
 

@@ -91,7 +91,8 @@ export function asksEveryone(message: Message): boolean {
   if (message.reference || message.mentions.users.size > 0) return false;
   // In a thread only the post that opened it, as in a forum.
   if (channel.isThread() && channel.id !== message.id) return false;
-  return looksLikeQuestion(message.content);
+  // "Hi, how are you all?" is a greeting too.
+  return looksLikeQuestion(message.content) && !isGreeting(message);
 }
 
 /** With the other parts of a question that was split over several messages. */
@@ -227,6 +228,19 @@ async function whatItAnswers(
   return { closed, greeted, answered };
 }
 
+const idOf = ({ messageId }: { messageId: string }) => messageId;
+
+/** First messages that ask nothing, and introductions. */
+async function withoutQuestions<
+  T extends Pick<WaitingMessage, "messageId" | "topics">,
+>(messages: T[]): Promise<T[]> {
+  if (messages.length === 0) return [];
+  const intros = await findIntros(messages);
+  return messages.filter(
+    ({ messageId, topics }) => topics === null || intros.has(messageId),
+  );
+}
+
 /**
  * Takes messages off the list that this one answers, or may answer. `target` is
  * the member it replies to, also when the bot stood in between. `isAnswer` tells
@@ -256,16 +270,13 @@ export async function closeWaiting(
   });
   // "Hi, where are you from?" leaves a newcomer's question open, whether it is
   // said in reply, by name or to the bot's call.
-  const intros = await findIntros(greets ? matches : []);
-  const clear = matches.filter(
-    ({ messageId, topics }) =>
-      !greets || topics === null || intros.has(messageId),
-  );
+  const settledBy = greets ? withoutQuestions : async <T>(all: T[]) => all;
+  const clear = await settledBy(matches);
   const isCallOpen =
     greets && target?.via === "question" && matches.length > clear.length;
   const answeredCalls =
     repliedMessage && target && !isCallOpen ? [repliedMessage] : [];
-  const answeredIds = clear.map(({ messageId }) => messageId);
+  const answeredIds = clear.map(idOf);
   await closeCalls(message.client, [...answeredIds, ...answeredCalls], greeted);
   await forgetWaiting(answeredIds);
 
@@ -274,15 +285,20 @@ export async function closeWaiting(
   // people asking one after the other are not answering each other.
   const mayBeAnswer =
     !repliedMessage &&
-    !greets &&
     !endsWithQuestion(message.content) &&
     saysSomething(message);
-  const talk = mayBeAnswer
-    ? await db.waitingMessage.updateMany({
+  const nearby = mayBeAnswer
+    ? await db.waitingMessage.findMany({
         where: { ...fromOthers(message), OR: justNow(), talkedAt: null },
-        data: { talkedAt: new Date() },
       })
-    : { count: 0 };
+    : [];
+  const settled = await settledBy(nearby);
+  if (settled.length > 0) {
+    await db.waitingMessage.updateMany({
+      where: { messageId: { in: settled.map(idOf) }, talkedAt: null },
+      data: { talkedAt: new Date() },
+    });
+  }
 
   // Without a reply or a thread it may have been talk about something else.
   const isExplicit = target !== null || answered !== null;
@@ -292,7 +308,7 @@ export async function closeWaiting(
       user.discordId !== message.author.id && createdAt.getTime() <= fresh,
   );
   return {
-    isAnswer: clear.length + talk.count > 0,
+    isAnswer: clear.length + settled.length > 0,
     helped: isExplicit && helped ? helped.user.discordId : null,
   };
 }

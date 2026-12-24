@@ -386,6 +386,11 @@ describe("greeter alerts", () => {
     expect(channel.sent).toHaveLength(0);
     expect((await watchOf(id))!.repliedAt).not.toBeNull();
     expect(await db.waitingMessage.count({ where: { messageId } })).toBe(1);
+    // A real answer does close it.
+    await db.newcomerWatch.updateMany({ data: { repliedAt: null } });
+    greeting.content = "Paketi yenidən quraşdır, düzələcək";
+    await runNewcomerAlerts(client);
+    expect(await db.waitingMessage.count({ where: { messageId } })).toBe(0);
   });
 
   it("does nothing without a greeter role, after a reply, or after leaving", async () => {

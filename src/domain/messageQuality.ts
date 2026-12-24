@@ -33,17 +33,24 @@ const words = (list: string, flags: string) =>
   new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, flags);
 
 const WELCOME =
-  "(?:[çc]ox )?(?:xo[şs]|ho[şs]) (?:g[əe]l|g[öo]r)\\p{L}*|welcome(?: (?:aboard|to the (?:server|club|community)))?|добро пожаловать";
+  "(?:[çc]ox )?(?:xo[şs]|ho[şs]) (?:g[əe]l|g[öo]r(?:d[üu]|m[üu][şs]))\\p{L}*|welcome(?: (?:aboard|to the (?:server|club|community)))?|добро пожаловать";
 const GREETING = words(
-  `${WELCOME}|[əe]leyk[uüm]*(?: |-)?salam|salam(?:lar)?|sabah[ıi]n\\p{L}* xeyir|merhaba|привет|здравствуйте|hi(?: there)?|hello|hey|ham[ıi]ya|aram[ıi]za|serverimiz[əe]`,
+  `${WELCOME}|[əe]leyk[uüm]*(?: |-)?salam|salam(?:lar)?|sabah[ıi]n\\p{L}* xeyir|merhaba|привет|здравствуйте|hi(?: there)?|hello|hey`,
   "giu",
 );
-/** What a greeting ends with: "Welcome! Ask if you have a question." */
-const OFFER =
-  /(?<!\p{L})sual\p{L}* (?:olsa|varsa|olarsa)[^.!?]*|(?<!\p{L})if you have (?:any |a )?questions?[^.!?]*/giu;
+/** What goes with a greeting and says nothing about anybody's question. */
 const SMALL_TALK = words(
-  "haral[ıi]\\p{L}*|haradans[ıi]\\p{L}*|hans[ıi] [şs][əe]h[əe]r\\p{L}*|nec[əe]s[əei]\\p{L}*|n[əe] (?:il[əe] m[əe][şs][ğg]uls|[üu]z[əe]rind[əe] i[şs]l[əe]yirs)\\p{L}*|nerelisin|nas[ıi]ls[ıi]n|откуда|как дела|where are you from|how are you|what are you working on",
-  "iu",
+  [
+    "haral[ıi]\\p{L}*|haradans[ıi]\\p{L}*|hans[ıi] [şs][əe]h[əe]rd[əe]n\\p{L}*|nec[əe]s[əei]\\p{L}*",
+    "n[əe] (?:il[əe] m[əe][şs][ğg]uls|[üu]z[əe]rind[əe] i[şs]l[əe]yirs)\\p{L}*",
+    "nerelisin|nas[ıi]ls[ıi]n|откуда ты|как дела|where are you from|how are you|what are you working on",
+    // "Ask if you have a question."
+    "sual\\p{L}* (?:olsa|varsa|olarsa)(?:,? [çc][əe]kinm[əe])?(?:,? (?:yaz|soru[şs]|ver)\\p{L}*)?",
+    "(?:feel free to )?ask|if you have (?:any |a )?questions?",
+    // Who and when.
+    "haz[ıi]rda|indi|s[əe]n|siz|ham[ıi]n[ıi]z|ham[ıi]ya|dostlar|aram[ıi]za|serverimiz[əe]|everyone|all|now",
+  ].join("|"),
+  "giu",
 );
 /** A link, code or a figure is an answer, however short. */
 const HAS_SUBSTANCE = /https?:\/\/|`|<#|\p{N}/u;
@@ -59,18 +66,15 @@ export function onlyGreets(content: string): boolean {
     return false;
   }
   if (text.replace(/^[^\p{L}]+/u, "").search(GREETING) !== 0) return false;
-  const rest = (text.match(/[^.!?]+[.!?]*/g) ?? [])
-    .filter((part) => !(part.endsWith("?") && SMALL_TALK.test(part)))
-    .join(" ")
-    .replace(GREETING, " ")
-    .replace(OFFER, " ");
-  const left = rest.match(/\p{L}+/gu) ?? [];
-  // "Welcome, Ali!"
-  const isName =
-    left.length === 1 &&
-    /^\p{Lu}/u.test(left[0]) &&
-    words(WELCOME, "iu").test(text);
-  return left.length === 0 || isName;
+  const rest = text.replace(GREETING, " ").replace(SMALL_TALK, " ");
+  const [name, ...more] = rest.match(/\p{L}+/gu) ?? [];
+  if (!name) return true;
+  // "Welcome, Ali!", but not "Welcome! Yes"
+  return (
+    more.length === 0 &&
+    /^\p{Lu}/u.test(name) &&
+    words(`(?:${WELCOME}),? ${name}`, "iu").test(text)
+  );
 }
 
 const SOLVED =
