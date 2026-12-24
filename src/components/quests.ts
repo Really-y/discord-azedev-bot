@@ -11,6 +11,7 @@ import { progressBar } from "../domain/bars.js";
 import { ALL_QUESTS_BONUS, QUEST_SLOTS } from "../domain/quests.js";
 import type { QuestKey } from "../domain/quests.js";
 import {
+  canSkipThisWeek,
   countsThisWeek,
   nextMilestone,
   visibleStreak,
@@ -40,10 +41,12 @@ const THANKED_DAYS = 28;
 function streakLine(state: StreakState, today: string, lang: Lang): string {
   const weeks = visibleStreak(state, today);
   if (weeks === 0) return tQuestsUi(lang, "streak_none");
-  const key = countsThisWeek(state, today) ? "streak_done" : "streak_open";
+  const isDone = countsThisWeek(state, today);
+  const canSkip = !isDone && canSkipThisWeek(state, today);
   const next = nextMilestone(weeks);
   return [
-    tQuestsUi(lang, key, { weeks }),
+    tQuestsUi(lang, isDone ? "streak_done" : "streak_open", { weeks }),
+    ...(canSkip ? [tQuestsUi(lang, "streak_spare")] : []),
     ...(next ? [tQuestsUi(lang, "streak_next", { weeks: next })] : []),
   ].join(" ");
 }

@@ -240,7 +240,7 @@ model MemberPost {
 
 /// A question, or a newcomer's first message, that nobody has answered yet, so
 /// that /quests can point to it. Holds no text, and is deleted once someone
-/// writes in the channel or after a week.
+/// answers it or after a week.
 model WaitingMessage {
   messageId String    @id
   userId    String
@@ -251,6 +251,9 @@ model WaitingMessage {
   topics    String?
   /// Set once members who offered to help were asked.
   askedAt   DateTime?
+  /// Set once others talked in the channel, which may have been the answer: it
+  /// is no longer shown to anyone, but a clear answer still ends its call.
+  talkedAt  DateTime?
 
   @@index([channelId])
 }

@@ -89,6 +89,7 @@ CREATE TABLE "WaitingMessage" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "topics" TEXT,
     "askedAt" DATETIME,
+    "talkedAt" DATETIME,
     CONSTRAINT "WaitingMessage_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 

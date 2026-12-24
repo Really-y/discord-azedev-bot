@@ -257,7 +257,11 @@ async function postLocked(
   if (!channel) return { status: "no_channel" };
 
   const [lang, pingRoleId] = await Promise.all([getLang(), getPingRoleId()]);
-  const { question, createdBy, pulseId } = await chooseQuestion(lang, day);
+  // In another channel than before, the question itself stays the same.
+  const moved = existing?.messageId && existing.channelId !== channelId;
+  const { question, createdBy, pulseId } = moved
+    ? { ...existing, pulseId: undefined }
+    : await chooseQuestion(lang, day);
   // A new ID even when replacing, so buttons on the old message stop working.
   const id = randomUUID();
   // A replacement does not notify people a second time.

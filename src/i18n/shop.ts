@@ -20,6 +20,8 @@ const az = {
   bought_body: "**{name}** artıq sənindir. Balansın: **{balance} AzC**",
   refused_title: "Alış baş tutmadı",
   refused_not_found: "Bu məhsul artıq mağazada yoxdur.",
+  refused_same_name:
+    "Bu adda bir neçə məhsul var. Yazarkən açılan siyahıdan lazım olanı seç.",
   refused_already_owned: "Bu rol səndə artıq var.",
   refused_role_unavailable:
     "Bot bu rolu hazırda verə bilmir. Adminə xəbər ver, xalların yerindədir.",
@@ -33,7 +35,7 @@ const az = {
   removed_title: "Məhsul satışdan çıxarıldı",
   removed_body: "**{name}** artıq satılmır. Onu əvvəl alanlarda rol qalır.",
   not_added_title: "Məhsul əlavə olunmadı",
-  not_removed_title: "Məhsul tapılmadı",
+  not_removed_title: "Məhsul satışdan çıxarılmadı",
   add_name: "Ad boş ola bilməz.",
   add_full: "Mağazada ən çoxu {max} rol ola bilər. Əvvəlcə birini sil.",
   add_duplicate: "Bu rol artıq mağazada satılır.",
@@ -59,6 +61,8 @@ const en: Record<keyof typeof az, string> = {
   bought_body: "**{name}** is yours. Your balance: **{balance} AzC**",
   refused_title: "Purchase not made",
   refused_not_found: "This item is no longer in the shop.",
+  refused_same_name:
+    "Several items have this name. Choose the right one from the list that opens as you type.",
   refused_already_owned: "You already have this role.",
   refused_role_unavailable:
     "The bot can't give out this role right now. Please tell an admin; your points are untouched.",
@@ -74,7 +78,7 @@ const en: Record<keyof typeof az, string> = {
   removed_body:
     "**{name}** is no longer sold. Members who bought it keep the role.",
   not_added_title: "Item not added",
-  not_removed_title: "Item not found",
+  not_removed_title: "Item not removed",
   add_name: "The name can't be empty.",
   add_full: "The shop holds up to {max} roles. Remove one first.",
   add_duplicate: "This role is already in the shop.",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceStreak, countsThisWeek, nextMilestone, visibleStreak } from "../src/domain/streak.js";
+import { advanceStreak, canSkipThisWeek, countsThisWeek, nextMilestone, visibleStreak } from "../src/domain/streak.js";
 import type { StreakState } from "../src/domain/streak.js";
 import { QUESTS, QUEST_SLOTS, pickQuest, pickQuests, questFit } from "../src/domain/quests.js";
 import { isMeaningful, looksLikeQuestion } from "../src/domain/messageQuality.js";
@@ -38,6 +38,12 @@ describe("streak", () => {
     expect(advanceStreak(state(), "2026-07-13").milestone).toBeNull();
     expect(nextMilestone(8)).toBe(12);
     expect(nextMilestone(52)).toBeNull();
+  });
+
+  it("promises a free week only when none was used", () => {
+    const state = { currentStreak: 10, longestStreak: 10, lastStreakWeek: "2026-06-29" };
+    expect(canSkipThisWeek(state, "2026-07-08")).toBe(true);
+    expect(canSkipThisWeek(state, "2026-07-15")).toBe(false);
   });
 
   it("displays a streak only while it can still be continued", () => {

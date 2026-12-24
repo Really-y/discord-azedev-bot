@@ -1,4 +1,4 @@
-import { daysBetween, weekStart } from "../utils/time.js";
+import { addDays, daysBetween, weekStart } from "../utils/time.js";
 
 /**
  * Streaks count weeks with at least one active day, not days. A daily streak
@@ -68,6 +68,11 @@ export function visibleStreak(state: StreakState, today: string): number {
 
 export function nextMilestone(current: number): number | null {
   return STREAK_MILESTONES.find((milestone) => milestone > current) ?? null;
+}
+
+/** Whether the streak would survive this week without any activity. */
+export function canSkipThisWeek(state: StreakState, today: string): boolean {
+  return visibleStreak(state, addDays(weekStart(today), WEEK_DAYS)) > 0;
 }
 
 /** Whether this week already counts. */

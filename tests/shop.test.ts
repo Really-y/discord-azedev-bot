@@ -167,7 +167,17 @@ describe("managing items", () => {
     // Typed by hand instead of chosen from the list.
     const removed = await run({ subcommand: "remove", item: "vip" }, true);
     expect(removed.embeds[0].description).toContain("VIP");
-    expect((await run({ subcommand: "remove", item }, true)).embeds[0].title).toContain("tapılmadı");
+    expect((await run({ subcommand: "remove", item }, true)).embeds[0].description).toContain("yoxdur");
+  });
+
+  it("finds a typed name whatever its case, and does not guess between equal names", async () => {
+    guild = fakeShopGuild([fakeRole("a"), fakeRole("b"), fakeRole("c")]);
+    for (const [name, role] of [["İcma dostu", "a"], ["Işıq", "b"], ["işıq", "c"]]) {
+      await run({ subcommand: "add", name, price: 5, role: guild.roles.cache.get(role) }, true);
+    }
+    expect((await run({ subcommand: "remove", item: "icma dostu" }, true)).embeds[0].description).toContain("İcma dostu");
+    expect((await run({ subcommand: "remove", item: "ışıq" }, true)).embeds[0].description).toContain("bir neçə məhsul");
+    expect(await db.shopItem.count({ where: { active: true } })).toBe(2);
   });
 
   it("renders a full shop in both languages and suggests items to remove", async () => {

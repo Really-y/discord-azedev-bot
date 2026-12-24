@@ -332,7 +332,7 @@ describe("asking for help", () => {
     const say = (content: string, by = fakeUser()) => processMessage(fakeMessage({ author: by, channel, content }) as never);
     await say(QUESTION, author);
     await say("İndeks əlavə etmisən? Yoxdursa, CREATE INDEX yaz");
-    expect(await db.waitingMessage.count()).toBe(0);
+    expect(await db.waitingMessage.count({ where: { talkedAt: null } })).toBe(0);
     advance(10_000);
     await say("Bəs Redis-i necə qurursunuz?", author);
     advance(10_000);

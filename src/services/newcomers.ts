@@ -280,7 +280,7 @@ export async function noteIntro(input: {
   });
   // An alert about their first message is now one about the introduction.
   await db.memberPost.updateMany({
-    where: { callFor: watch.messageId },
+    where: { callFor: watch.messageId, kind: "alert" },
     data: { callFor: messageId },
   });
 }
@@ -340,6 +340,19 @@ export async function markAnswered(
   repliedAt: Date,
 ): Promise<void> {
   await markReplied({ userId }, repliedAt);
+}
+
+/** First messages of these members, if they were written in this channel. */
+export async function firstMessagesOf(
+  discordIds: string[],
+  channelId: string,
+): Promise<string[]> {
+  if (discordIds.length === 0) return [];
+  const watches = await db.newcomerWatch.findMany({
+    where: { channelId, user: { discordId: { in: discordIds } } },
+    select: { messageId: true },
+  });
+  return watches.map(({ messageId }) => messageId);
 }
 
 /** How long after an alert a greeter's message is taken for the greeting. */

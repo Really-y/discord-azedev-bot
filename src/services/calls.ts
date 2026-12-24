@@ -7,18 +7,25 @@ import { logger } from "../utils/logger.js";
 
 /**
  * Marks the bot's calls about these messages, or with these IDs, as answered.
+ * `greeted` are newcomers' messages: being greeted ends the alert to the
+ * greeters, but not a call for help with a question.
  * Otherwise people come too late for nothing and the channel looks full of open
  * questions.
  */
 export async function closeCalls(
   client: Client,
   messageIds: string[],
+  greeted: string[] = [],
 ): Promise<void> {
-  if (messageIds.length === 0) return;
+  if (messageIds.length + greeted.length === 0) return;
   const ids = { in: messageIds };
   const calls = await db.memberPost.findMany({
     where: {
-      OR: [{ callFor: ids }, { messageId: ids, NOT: { callFor: null } }],
+      OR: [
+        { callFor: ids },
+        { messageId: ids, NOT: { callFor: null } },
+        { callFor: { in: greeted }, kind: "alert" },
+      ],
     },
   });
   if (calls.length === 0) return;

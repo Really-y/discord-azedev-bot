@@ -476,6 +476,17 @@ describe("/daily", () => {
     expect(env.deleted).toEqual([env.question.messageId, env.question.threadId]);
   });
 
+  it("takes the same question along to another channel", async () => {
+    const env = await posted();
+    await db.dailyQuestion.update({ where: { id: env.question.id }, data: { channelId: "before" } });
+    ai.mockResolvedValue("Yeni sual nədir?");
+    await run("trigger", env.client, true);
+    const [question, ...others] = await db.dailyQuestion.findMany();
+    expect(others).toEqual([]);
+    expect(question).toMatchObject({ question: env.question.question, createdBy: env.question.createdBy });
+    expect(question.channelId).not.toBe("before");
+  });
+
   it("removes the old question even when it may not delete its thread", async () => {
     const env = await posted();
     env.thread.delete = vi.fn(async () => { throw new Error("Missing Permissions"); });

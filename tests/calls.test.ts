@@ -52,9 +52,9 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-async function say(author: ReturnType<typeof fakeUser>, content: string, extra: object = {}) {
+async function say(author: ReturnType<typeof fakeUser>, content: string, extra: { member?: object; [key: string]: unknown } = {}) {
   const message = fakeMessage({ author, channel, content, ...extra });
-  Object.assign(message, { client });
+  Object.assign(message, { client }, extra.member && { member: extra.member });
   await processMessage(message as never);
   return message;
 }
@@ -150,4 +150,95 @@ it("forgets which message a call is about after a week, or when it is deleted", 
   const { question } = await callHelpers();
   await messageDeleteEvent.execute({ id: question.id, client } as never);
   expect(await openCalls()).toBe(0);
+});
+
+const CHATTER = "Dünənki oyun əla idi";
+const DOCKER = "Docker şəklini necə kiçildirsiniz?";
+const missed = async (id: string) => (await db.user.findUniqueOrThrow({ where: { discordId: id } })).helpMissed;
+const callAbout = async (messageId: string) => (await db.memberPost.findFirstOrThrow({ where: { callFor: messageId } })).messageId;
+const listed = () => db.waitingMessage.count({ where: { talkedAt: null } });
+
+it("still notices the answer after others have chatted", async () => {
+  const { helper, question } = await callHelpers();
+  await say(fakeUser(), CHATTER);
+  expect([await listed(), await openCalls(), await missed(helper.id)]).toEqual([0, 1, 1]);
+  await say(helper, "EXPLAIN ilə yoxlamaq lazımdır");
+  expect(edits).toEqual([CLOSED]);
+  expect(await missed(helper.id)).toBe(0);
+  expect(await db.waitingMessage.findUnique({ where: { messageId: question.id } })).toBeNull();
+});
+
+it("still notices that the author found it, or an answer in a thread, after others have chatted", async () => {
+  const { question } = await callHelpers();
+  await say(fakeUser(), CHATTER);
+  await say(question.author, "Həll oldu, sağ olun");
+  expect(edits).toEqual([CLOSED]);
+
+  const again = await say(fakeUser(), DOCKER);
+  advance(61 * MINUTE);
+  await noteMemberPost(again.author.id, "call", "question", { messageId: again.id, channelId: channel.id });
+  await say(fakeUser(), "Çox mərhələli build işlət", { channel: { ...channel, id: again.id } });
+  expect(edits).toEqual([CLOSED, CLOSED]);
+});
+
+it("does not take a helper's emoji for the answer, nor a greeter's for the greeting", async () => {
+  const { helper } = await callHelpers();
+  await say(helper, "😂");
+  expect(edits).toEqual([]);
+
+  const greeter = { roles: { cache: new Map([[GREETERS, {}]]) } };
+  const newcomer = fakeUser();
+  await say(newcomer, HELLO, { joinedAt: new Date() });
+  advance(21 * MINUTE);
+  await runNewcomerAlerts(client);
+  await say(fakeUser(), "😂", { member: greeter });
+  expect(edits).toEqual([]);
+  await say(fakeUser(), "Xoş gəldin!", { member: greeter });
+  expect(edits).toEqual([CLOSED]);
+});
+
+it("closes the alert when the newcomer is greeted by name after others have chatted", async () => {
+  const newcomer = fakeUser();
+  await say(newcomer, HELLO, { joinedAt: new Date() });
+  await say(fakeUser(), CHATTER);
+  advance(21 * MINUTE);
+  await runNewcomerAlerts(client);
+  await say(fakeUser(), "Xoş gəldin!", { mentions: [newcomer] });
+  expect(edits).toEqual([CLOSED]);
+});
+
+it("closes only the call whose question was answered", async () => {
+  const { helper, question } = await callHelpers();
+  const first = await callAbout(question.id);
+  advance(DAY);
+  const second = await say(question.author, DOCKER);
+  await noteMemberPost(question.author.id, "second", "question", { messageId: second.id, channelId: channel.id });
+  await say(helper, "İndeksi sorğuya görə seç", { repliedUser: BOT_USER, referenceId: first });
+  expect(edits).toEqual([CLOSED]);
+  expect(await callAbout(second.id)).toBe("second");
+  expect(await listed()).toBe(1);
+});
+
+it("does not take a greeting for an answer to the newcomer's question", async () => {
+  await addHelper("data");
+  const newcomer = fakeUser();
+  const question = await say(newcomer, QUESTION, { joinedAt: new Date() });
+  advance(61 * MINUTE);
+  await askAboutWaitingQuestions(client);
+  const elsewhere = fakeChannel();
+  const hello = await say(newcomer, "Hamıya salam", { channel: elsewhere });
+  await say(fakeUser(), "Xoş gəldin!", { channel: elsewhere, repliedUser: newcomer, referenceId: hello.id });
+  expect(edits).toEqual([]);
+  // The introduction does not take the place of the question either.
+  await noteIntro({ discordId: newcomer.id, username: "n", joinedAt: new Date(), channelId: "intros", messageId: "intro" });
+  expect(await callAbout(question.id)).toBeTruthy();
+});
+
+it("tells an answer by name from a later question to the same member", async () => {
+  const { question } = await callHelpers();
+  advance(3 * 60 * MINUTE);
+  await say(fakeUser(), "sabahkı görüşə gəlirsən?", { mentions: [question.author] });
+  expect(edits).toEqual([]);
+  await say(fakeUser(), "EXPLAIN ilə yoxlamaq lazımdır", { mentions: [question.author] });
+  expect(edits).toEqual([CLOSED]);
 });

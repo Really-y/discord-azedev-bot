@@ -21,3 +21,11 @@ export function messageUrl(
 ): string {
   return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
 }
+
+/** For comparing names as people type them: "İcma" and "icma" are the same. */
+export function foldCase(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\u0307/g, "")
+    .replace(/ı/g, "i");
+}

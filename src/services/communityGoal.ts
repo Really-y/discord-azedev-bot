@@ -122,11 +122,14 @@ export async function ensureGoal(today: string): Promise<void> {
     if (members.length === 0) continue;
     history.push(members.reduce((sum, { counts }) => sum + counts[metric], 0));
   }
+  const soFar = await memberTotals(startDay, today);
+  const done = soFar.reduce((sum, { counts }) => sum + counts[metric], 0);
+  const daysLeft = 7 - weekdayIndex(today);
   await db.communityGoal.create({
     data: {
       week,
       metric,
-      target: goalTarget(metric, history, 7 - weekdayIndex(today)),
+      target: goalTarget(metric, history, { daysLeft, done }),
       startDay,
       endDay: addDays(startDay, 6),
     },

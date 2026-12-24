@@ -154,7 +154,7 @@ async function askHelpers(
   const { messageId, channelId, userId, user } = question;
   // With the earlier parts of a question that was split over several messages.
   const claimed = await db.waitingMessage.updateMany({
-    where: { channelId, userId, askedAt: null },
+    where: { channelId, userId, askedAt: null, talkedAt: null },
     data: { askedAt },
   });
   if (claimed.count === 0) return;
@@ -211,6 +211,7 @@ async function dueQuestions(): Promise<
     where: {
       topics: { not: null },
       askedAt: null,
+      talkedAt: null,
       createdAt: { gte: new Date(now - MAX_WAIT_MS) },
       user: { trackingOptOut: false, leftAt: null },
     },

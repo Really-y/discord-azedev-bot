@@ -28,7 +28,7 @@ const az = {
   waiting_body:
     "Bir cümlə də bəs edir. Özün cavab yaz və ya bilən birinə göndər:",
   waiting_step:
-    "**Cavab gözləyən mesajlara cavab yaz**\n**Niyə:** cavabsız qalan adam növbəti sualını çox vaxt burada vermir.\n**Hədəf:** aşağıdakı mesajların hər birinin ən azı bir cavabı var.",
+    "**Cavab gözləyən mesajlara cavab yaz**\n**Niyə:** cavab alanlar daha tez-tez yenidən yazır.\n**Hədəf:** aşağıdakı mesajların hər birinin ən azı bir cavabı var.",
   waiting_newcomer: "• 🌱 {url} · yeni üzv, bundan başla",
   waiting_asked: "köməkçi çağırılıb, cavab hələ yoxdur",
   waiting_more: "Bunlardan başqa daha {count} mesaj cavab gözləyir.",
@@ -248,7 +248,7 @@ const en: Record<keyof typeof az, string> = {
   waiting_body:
     "One sentence is enough. Answer yourself or pass it to someone who knows:",
   waiting_step:
-    "**Answer the messages that are waiting**\n**Why:** people who get no answer often take their next question elsewhere.\n**Done when:** each message below has at least one answer.",
+    "**Answer the messages that are waiting**\n**Why:** people who get an answer write again more often.\n**Done when:** each message below has at least one answer.",
   waiting_newcomer: "• 🌱 {url} · new member, start here",
   waiting_asked: "helpers were called, no answer yet",
   waiting_more: "{count} more are waiting besides these.",

@@ -78,16 +78,17 @@ function roundDownNicely(value: number): number {
 export function goalTarget(
   metric: GoalMetric,
   recentWeeks: readonly number[],
-  /** Of this week, with today. */
-  daysLeft = 7,
+  /** For a goal that starts later than Monday: what is left and what is done. */
+  { daysLeft, done } = { daysLeft: 7, done: 0 },
 ): number {
-  if (recentWeeks.length === 0) {
-    const first = Math.round((FIRST_TARGETS[metric] * daysLeft) / 7);
-    return Math.max(LOWEST_TARGETS[metric], first);
-  }
   // Rounded first, so that floating point cannot take a whole step away.
-  const target = Math.round(median(recentWeeks) * SHARE_OF_NORMAL * 100) / 100;
-  return Math.max(LOWEST_TARGETS[metric], roundDownNicely(target));
+  const normal = Math.round(median(recentWeeks) * SHARE_OF_NORMAL * 100) / 100;
+  const week =
+    recentWeeks.length === 0 ? FIRST_TARGETS[metric] : roundDownNicely(normal);
+  if (daysLeft >= 7) return Math.max(LOWEST_TARGETS[metric], week);
+  // On top of what is done already, or it might be reached the moment it starts.
+  const rest = Math.ceil((week * daysLeft) / 7);
+  return Math.max(LOWEST_TARGETS[metric], done + rest);
 }
 
 /** From Monday morning to Thursday: later there is too little week left. */

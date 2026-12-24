@@ -19,7 +19,7 @@ import {
   successEmbed,
   warningEmbed,
 } from "../utils/embedBuilder.js";
-import { plainText } from "../utils/text.js";
+import { foldCase, plainText } from "../utils/text.js";
 
 const MAX_NAME_LENGTH = 50;
 const MAX_PRICE = 1_000_000;
@@ -75,15 +75,15 @@ async function removeItem(
   lang: Lang,
 ): Promise<EmbedBuilder> {
   const id = interaction.options.getString("item", true);
-  const name = await removeShopRole(id);
-  return name === null
+  const result = await removeShopRole(id);
+  return "problem" in result
     ? warningEmbed(
         tShop(lang, "not_removed_title"),
-        tShop(lang, "refused_not_found"),
+        tShop(lang, `refused_${result.problem}`),
       )
     : successEmbed(
         tShop(lang, "removed_title"),
-        tShop(lang, "removed_body", { name: plainText(name) }),
+        tShop(lang, "removed_body", { name: plainText(result.removed) }),
       );
 }
 
@@ -156,9 +156,9 @@ export const shopCommand: SlashCommand = {
   },
 
   async autocomplete(interaction) {
-    const typed = interaction.options.getFocused().toLowerCase();
+    const typed = foldCase(interaction.options.getFocused());
     const matching = (await listShop()).filter((entry) =>
-      entry.name.toLowerCase().includes(typed),
+      foldCase(entry.name).includes(typed),
     );
     await interaction.respond(
       matching.map(({ name, price, key }) => ({

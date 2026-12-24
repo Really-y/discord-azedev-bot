@@ -16,6 +16,8 @@ export interface ReplyTarget {
   discordId: string;
   /** "own" for a message the member sent themselves. */
   via: "own" | "welcome" | PostKind;
+  /** For a reply to the bot's call: the message the call was about. */
+  callFor?: string | null;
 }
 
 /** Members told about a reply to their welcome message since the last start. */
@@ -35,7 +37,10 @@ async function behindBot(
   originalId: string,
 ): Promise<ReplyTarget | null> {
   const post = await findMemberPost(originalId);
-  if (post) return { discordId: post.discordId, via: post.kind };
+  if (post) {
+    const { discordId, kind, callFor } = post;
+    return { discordId, via: kind, callFor };
+  }
   const original = await message.fetchReference().catch(() => null);
   if (!original || original.author.id !== message.client.user.id) return null;
   const welcomed = welcomedMember(original);

@@ -13,7 +13,8 @@ const az = {
     "-# Köməyinə görə sənə təşəkkür ediblər. `/preferences` ilə mövzularını seçsən, cavabsız qalan uyğun suallarda bot səni çağırar.",
   streak_done: "🔥 Seriya: **{weeks} həftə**. Bu həftə artıq sayılıb.",
   streak_open:
-    "🔥 Seriya: **{weeks} həftə**. Bu həftə bir mesaj və ya reaksiya onu artırır. Arada tək bir həftə buraxmaq seriyanı pozmur.",
+    "🔥 Seriya: **{weeks} həftə**. Bu həftə bir mesaj və ya reaksiya onu artırır.",
+  streak_spare: "Arada tək bir həftə buraxmaq seriyanı pozmur.",
   streak_none:
     "🔥 Bu həftə bir mesaj yaz və ya bir reaksiya ver, seriyan başlasın.",
   streak_next: "Növbəti mərhələ: {weeks} həftə.",
@@ -39,7 +40,8 @@ const en: Record<keyof typeof az, string> = {
     "-# People have thanked you for helping. Choose your topics in `/preferences` and the bot will call you when a matching question stays unanswered.",
   streak_done: "🔥 Streak: **{weeks} wk**. This week already counts.",
   streak_open:
-    "🔥 Streak: **{weeks} wk**. One message or reaction this week adds to it. Skipping a single week in between does not break it.",
+    "🔥 Streak: **{weeks} wk**. One message or reaction this week adds to it.",
+  streak_spare: "Skipping a single week in between does not break it.",
   streak_none:
     "🔥 Send a message or add a reaction this week to start a streak.",
   streak_next: "Next milestone: {weeks} weeks.",

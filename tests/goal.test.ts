@@ -61,8 +61,11 @@ describe("goal rules", () => {
 
   it("sets targets a little below a normal week", () => {
     expect(goalTarget("replies", [])).toBe(15);
-    expect(goalTarget("replies", [], 4)).toBe(9); // from Thursday
-    expect(goalTarget("dailyAnswers", [], 1)).toBe(5);
+    // From Thursday, on top of what was written since Monday.
+    expect(goalTarget("replies", [], { daysLeft: 4, done: 0 })).toBe(9);
+    expect(goalTarget("replies", [], { daysLeft: 4, done: 10 })).toBe(19);
+    expect(goalTarget("replies", [100], { daysLeft: 4, done: 60 })).toBe(112);
+    expect(goalTarget("dailyAnswers", [], { daysLeft: 1, done: 0 })).toBe(5);
     expect(goalTarget("replies", [100, 100, 100, 5000])).toBe(90);
     expect(goalTarget("replies", [400, 500])).toBe(400);
     expect(goalTarget("replies", [8])).toBe(7);

@@ -127,7 +127,7 @@ describe("replies to what the bot posted for a member", () => {
 
 describe("messages waiting for an answer", () => {
   const QUESTION = "Prisma ilə SQLite kim işlədib?";
-  const open = () => db.waitingMessage.count();
+  const open = () => db.waitingMessage.count({ where: { talkedAt: null } });
 
   it("are kept until someone answers, writes nearby, or opens a thread", async () => {
     const channel = fakeChannel();
@@ -154,7 +154,7 @@ describe("messages waiting for an answer", () => {
     vi.setSystemTime(Date.now() + 3_000);
     const quick = fakeMessage({ author, channel: fakeChannel(), content: "Redis nə vaxt lazım olur?😊" });
     await processMessage(quick as never);
-    expect((await db.waitingMessage.findFirstOrThrow()).messageId).toBe(quick.id);
+    expect((await db.waitingMessage.findFirstOrThrow({ where: { talkedAt: null } })).messageId).toBe(quick.id);
     await write({ repliedUser: author, referenceId: quick.id });
     await db.waitingMessage.create({ data: { messageId: second.id, channelId: channel.id, user: { connect: { discordId: author.id } } } });
     await write({ channel: fakeChannel(second.id), content: "Bax belə" });

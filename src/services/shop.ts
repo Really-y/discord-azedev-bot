@@ -7,6 +7,7 @@ import { roleProblem } from "./setup.js";
 import type { RoleProblem } from "./setup.js";
 import { withLock } from "../utils/lock.js";
 import { logger } from "../utils/logger.js";
+import { foldCase } from "../utils/text.js";
 
 /** Five rows of five buttons would fit; a shorter list is easier to choose from. */
 export const MAX_SHOP_ROLES = 20;
@@ -153,19 +154,23 @@ export async function addShopRole(input: {
   });
 }
 
-/** Stops selling an item. Returns its name, or null when it is not on sale. */
-export async function removeShopRole(idOrName: string): Promise<string | null> {
+/** Stops selling an item. */
+export async function removeShopRole(
+  idOrName: string,
+): Promise<{ removed: string } | { problem: "not_found" | "same_name" }> {
   const items = await listShop();
   // Whoever types the name without choosing from the list sends the name.
-  const wanted = idOrName.trim().toLowerCase();
-  const typed = items.filter(({ name }) => name.toLowerCase() === wanted);
+  const wanted = foldCase(idOrName.trim());
+  const typed = items.filter(({ name }) => foldCase(name) === wanted);
   const item =
     items.find(({ key }) => key === idOrName) ??
     (typed.length === 1 ? typed[0] : null);
-  if (!item) return null;
+  if (!item) {
+    return { problem: typed.length > 1 ? "same_name" : "not_found" };
+  }
   const { count } = await db.shopItem.updateMany({
     where: { id: item.key, active: true },
     data: { active: false },
   });
-  return count === 1 ? item.name : null;
+  return count === 1 ? { removed: item.name } : { problem: "not_found" };
 }

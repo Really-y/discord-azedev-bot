@@ -3,7 +3,7 @@ import type { Guild, GuildMember, Message } from "discord.js";
 import type { Prisma } from "@prisma/client";
 import { closeCalls } from "./calls.js";
 import { db } from "./database.js";
-import { noteGreeting } from "./newcomers.js";
+import { firstMessagesOf, noteGreeting } from "./newcomers.js";
 import { repliedMessageId } from "./replies.js";
 import type { ReplyTarget } from "./replies.js";
 import { joinTopics, parseTopics } from "../domain/helpTopics.js";
@@ -78,9 +78,9 @@ export function asksEveryone(message: Message): boolean {
 }
 
 /**
- * Takes messages off the list that this one answers. `target` is the member it
- * replies to, also when the bot stood in between. `isAnswer` tells whether
- * there was anything to take off, `helped` who has clearly got help
+ * Takes messages off the list that this one answers, or may answer. `target` is
+ * the member it replies to, also when the bot stood in between. `isAnswer` tells
+ * whether there was anything to take off, `helped` who has clearly got help
  * they had to wait for.
  *
  * Without "reply" or a mention, a message counts as an answer only shortly
@@ -99,16 +99,20 @@ export async function closeWaiting(
   const recent = [{ createdAt: recently }, { askedAt: recently }];
   const repliedMessage = repliedMessageId(message);
   // A thread has the ID of the message it was started from.
+  const about = [channelId, repliedMessage, target?.callFor].filter(
+    (id): id is string => Boolean(id),
+  );
   const answered = await db.waitingMessage.findFirst({
-    where: {
-      messageId: { in: [channelId, repliedMessage ?? channelId] },
-      NOT: others.NOT,
-    },
+    where: { messageId: { in: about }, NOT: others.NOT },
   });
   /** Closed by something that is clearly an answer. */
   const closed: Prisma.WaitingMessageWhereInput[] = [];
   const answeredCalls = repliedMessage && target ? [repliedMessage] : [];
-  if (answered) {
+  /** First messages of newcomers who are greeted by this message. */
+  const greeted: string[] = [];
+  if (answered && target?.via === "alert") {
+    closed.push({ messageId: answered.messageId });
+  } else if (answered) {
     // With the other parts of a question that was split over several messages.
     const time = answered.createdAt.getTime();
     closed.push({
@@ -129,31 +133,36 @@ export async function closeWaiting(
       where: { user: { discordId: target.discordId } },
       select: { messageId: true },
     });
-    if (watch) {
-      closed.push({ messageId: watch.messageId });
-      answeredCalls.push(watch.messageId);
+    if (watch) greeted.push(watch.messageId);
+    // A reply to something else they said answers only what is still fresh, and
+    // one to a call for help only what the call was about.
+    if (target.via !== "question" && target.via !== "alert") {
+      closed.push({
+        channelId,
+        user: { discordId: target.discordId },
+        OR: recent,
+      });
     }
-    const isCallForHelp = target.via === "question" || target.via === "alert";
-    closed.push({
-      channelId,
-      user: { discordId: target.discordId },
-      // A reply to something else they said answers only what is still fresh.
-      ...(!isCallForHelp && { OR: recent }),
-    });
   }
   if (named.length > 0) {
-    closed.push({ channelId, user: { discordId: { in: named } } });
+    greeted.push(...(await firstMessagesOf(named, channelId)));
+    // Hours later someone may still be answered by name, but not by a question.
+    const today = { createdAt: { gte: new Date(Date.now() - DAY_MS) } };
+    closed.push({
+      channelId,
+      user: { discordId: { in: named } },
+      OR: endsWithQuestion(content) ? recent : [...recent, today],
+    });
   }
-  if (!repliedMessage) {
+  const saysSomething = isMeaningful(content) || message.attachments.size > 0;
+  if (!repliedMessage && saysSomething) {
     // A greeting by name is for that newcomer only.
     const people = await db.user.findMany({
       where: { discordId: { in: named } },
       select: { joinedAt: true, firstMessageAt: true },
     });
     if (!people.some((person) => isNewcomer(person))) {
-      const greeted = await noteGreeting(message);
-      closed.push({ messageId: { in: greeted } });
-      answeredCalls.push(...greeted);
+      greeted.push(...(await noteGreeting(message)));
     }
     // Without "reply", whoever was called for help most likely answers it.
     const helper = await db.user.findUnique({
@@ -165,6 +174,8 @@ export async function closeWaiting(
       closed.push({ ...others, askedAt });
     }
   }
+  // A greeting is no answer to a question.
+  closed.push({ messageId: { in: greeted }, topics: null });
   const own = { channelId, user: { discordId: author.id } };
   if (saysSolved(content)) {
     closed.push(own);
@@ -173,41 +184,39 @@ export async function closeWaiting(
     // Days later the thanks are for something else.
     closed.push({ ...own, createdAt: { gte: new Date(Date.now() - DAY_MS) } });
   }
+  const clear = await db.waitingMessage.findMany({
+    where: { OR: closed },
+    select: {
+      messageId: true,
+      createdAt: true,
+      user: { select: { discordId: true } },
+    },
+  });
+  const answeredIds = clear.map(({ messageId }) => messageId);
+  await closeCalls(message.client, [...answeredIds, ...answeredCalls], greeted);
+  await forgetWaiting(answeredIds);
+
   // Plain talk may be the answer, so the question is not shown again. It may as
   // well be about something else, so nobody is told that there is an answer. Two
   // people asking one after the other are not answering each other.
   const mayBeAnswer =
-    !repliedMessage &&
-    !endsWithQuestion(content) &&
-    (isMeaningful(content) || message.attachments.size > 0);
-  const talk = mayBeAnswer ? [{ ...others, OR: recent }] : [];
-  const select = {
-    messageId: true,
-    createdAt: true,
-    user: { select: { discordId: true } },
-  };
-  const [clear, settled] = await Promise.all([
-    db.waitingMessage.findMany({ where: { OR: closed }, select }),
-    db.waitingMessage.findMany({
-      where: { OR: [...closed, ...talk] },
-      select,
-    }),
-  ]);
-  await closeCalls(message.client, [
-    ...clear.map(({ messageId }) => messageId),
-    ...answeredCalls,
-  ]);
-  if (settled.length === 0) return { isAnswer: false, helped: null };
-  await forgetWaiting(settled.map(({ messageId }) => messageId));
+    !repliedMessage && !endsWithQuestion(content) && saysSomething;
+  const talk = mayBeAnswer
+    ? await db.waitingMessage.updateMany({
+        where: { ...others, OR: recent, talkedAt: null },
+        data: { talkedAt: new Date() },
+      })
+    : { count: 0 };
+
+  // Without a reply or a thread it may have been talk about something else.
+  const isExplicit = target !== null || answered !== null;
   const fresh = Date.now() - HELP_AFTER_MS;
-  const helped = settled.find(
+  const helped = clear.find(
     ({ createdAt, user }) =>
       user.discordId !== author.id && createdAt.getTime() <= fresh,
   );
-  // Without a reply or a thread it may have been talk about something else.
-  const isExplicit = target !== null || answered !== null;
   return {
-    isAnswer: true,
+    isAnswer: clear.length + talk.count > 0,
     helped: isExplicit && helped ? helped.user.discordId : null,
   };
 }
@@ -325,6 +334,7 @@ function listWaiting(waitMs: number, exceptOf = ""): Promise<WaitingRow[]> {
   const now = Date.now();
   return db.waitingMessage.findMany({
     where: {
+      talkedAt: null,
       createdAt: {
         gte: new Date(now - MAX_AGE_MS),
         lte: new Date(now - waitMs),
