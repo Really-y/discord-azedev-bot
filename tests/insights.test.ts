@@ -272,6 +272,12 @@ describe("/insights", () => {
       data: { question: "Hansı editoru işlədirsən?", date: new Date(`${TODAY}T00:00:00Z`), messageId: "5", channelId: "6", createdBy: "ai" },
     });
     expect((await open(userId)).text()).toContain("Günün sualına cavab ver.");
+    // The week after, it is something else.
+    vi.setSystemTime(new Date("2026-07-15T08:00:00Z"));
+    await db.dailyQuestion.update({ where: { id: question.id }, data: { date: new Date("2026-07-15T00:00:00Z") } });
+    expect((await open(userId)).text()).toContain("İndi nə üzərində işlədiyini");
+    vi.setSystemTime(new Date(`${TODAY}T08:00:00Z`));
+    await db.dailyQuestion.update({ where: { id: question.id }, data: { date: new Date(`${TODAY}T00:00:00Z`) } });
     await db.dailyParticipation.create({ data: { questionId: question.id, userId: user.id, response: "" } });
     const text = (await open(userId)).text();
     expect(text).not.toContain("Günün sualı");

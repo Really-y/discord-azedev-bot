@@ -295,7 +295,8 @@ async function lookAround(
     if (report.activeDays === 0) return { target: null, liveliest: null };
     const signal = motivation
       ? START_ASKS_FOR[motivation]
-      : possible.hasDailyQuestion
+      : // Every other week something else, for those who stay at the start.
+        possible.hasDailyQuestion && weekNumber(dayKey()) % 2 === 0
         ? "dailyAnswers"
         : null;
     return {
