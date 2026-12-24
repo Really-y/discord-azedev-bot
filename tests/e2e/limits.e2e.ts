@@ -48,12 +48,22 @@ it("replaces an unanswered question without leaving anything behind", async () =
 });
 
 it("starts without the member list when Discord refuses it after a quick restart", async () => {
+  // Not refused the first time, which would mean that it asked twice.
+  expect(harness.output).not.toContain("Could not load the member list");
   await harness.stopBot();
   await harness.startBot();
   expect(harness.output).toContain("Could not load the member list");
   expect(harness.output).toContain("in 35 s");
   const help = await discord.command(ADMIN, general.id, "help");
   expect(help.ephemeral).toBe(true);
+});
+
+it("catches up when the server comes back after an outage", async () => {
+  const leaver = snowflake();
+  discord.join(leaver, "leaver");
+  await harness.until("the new member", () => harness.member(leaver));
+  discord.outage(leaver);
+  await harness.until("the departure", async () => (await harness.member(leaver))?.leftAt);
 });
 
 it("stays within what the invite link allows", () => {

@@ -3,7 +3,7 @@ import { createTranslator } from "./translate.js";
 const az = {
   consent_title: "🔍 Fəaliyyət icmalın",
   consent_body: [
-    "Bu icmal son 28 gündə nə etdiyini göstərir və bir kiçik addım təklif edir. Saylar yalnız **öz** əvvəlki 28 gününlə və `/quiz` nəticənlə müqayisə olunur, başqa üzvlərlə yox.",
+    "Bu icmal son 28 gündə nə etdiyini göstərir və bir kiçik addım təklif edir. Saylar yalnız **öz** əvvəlki günlərinlə və `/quiz` nəticənlə müqayisə olunur, başqa üzvlərlə yox.",
     "**Nəyə baxılır:** yalnız saylara. Bunlar aktiv günlər, mesajlar və onlardan neçəsinin cavab (reply) olduğu, cavab gözləyən suallara və yeni üzvlərə yazdığın cavablar, aldığın təşəkkürlər, səsli kanalda keçirdiyin dəqiqələr, Coffee Roulette görüşləri, yazdığın kanallar, günün sualına cavablar və tamamladığın tapşırıqlardır. Mesajlarının mətni və kimə cavab yazdığın saxlanmır. Bot təklif etdiyi son addımı yadda saxlayır ki, növbəti dəfə nə alındığını görəsən.",
     "**Kim görür:** yalnız sən.",
     "**Necə imtina etmək olar:** icmalın altındakı “Razılığı geri götür” düyməsi ilə, istədiyin vaxt.",
@@ -158,7 +158,7 @@ const az = {
 const en: Record<keyof typeof az, string> = {
   consent_title: "🔍 Your activity summary",
   consent_body: [
-    "This summary shows what you did in the last 28 days and suggests one small step. It compares you only with **your own** previous 28 days and your `/quiz` result, never with other members.",
+    "This summary shows what you did in the last 28 days and suggests one small step. It compares you only with **your own** earlier days and your `/quiz` result, never with other members.",
     "**What is analysed:** only counts. These are active days, messages and how many of them were replies, your answers to waiting questions and to newcomers, thanks received, voice minutes, Coffee Roulette meetings, channels you wrote in, daily question answers and completed quests. The text of your messages and who you reply to are not stored. The bot remembers the last step it suggested, so that you can see what came of it.",
     "**Who sees it:** only you.",
     "**How to withdraw:** with the “Withdraw consent” button under the summary, at any time.",

@@ -12,7 +12,8 @@ import { logger } from "../utils/logger.js";
 export const guildAvailableEvent = {
   name: Events.GuildAvailable,
   async execute(guild: Guild): Promise<void> {
-    if (!isHomeGuild(guild.id)) return;
+    // Every start brings this event too, before the bot is ready.
+    if (!guild.client.isReady() || !isHomeGuild(guild.id)) return;
     await prepareGuild(guild);
     await prepareLevelRoles(guild);
   },

@@ -206,13 +206,7 @@ export class MockDiscord {
           v: 10, user: user(BOT, "azedev-bot", true), guilds: [{ id: GUILD, unavailable: true }],
           session_id: "session", resume_gateway_url: this.gatewayUrl, application: { id: BOT, flags: 0 },
         });
-        this.dispatch("GUILD_CREATE", {
-          ...this.guild(), unavailable: false, member_count: this.members.size, joined_at: new Date().toISOString(),
-          large: false, channels: [...this.channels.values()].map((channel) => this.asSeen(channel)), threads: [], voice_states: [], presences: [],
-          stage_instances: [], guild_scheduled_events: [], soundboard_sounds: [],
-          // As on a real server, only the bot itself is certain to be cached.
-          members: [this.members.get(BOT)],
-        });
+        this.sendGuild();
       }
       if (op === 8) {
         const wait = this.memberListAt + MEMBER_LIST_MS - Date.now();
@@ -226,6 +220,24 @@ export class MockDiscord {
         });
       }
     });
+  }
+
+  private sendGuild() {
+    this.dispatch("GUILD_CREATE", {
+      ...this.guild(), unavailable: false, member_count: this.members.size, joined_at: new Date().toISOString(),
+      large: false, channels: [...this.channels.values()].map((channel) => this.asSeen(channel)), threads: [], voice_states: [],
+      presences: [], stage_instances: [], guild_scheduled_events: [], soundboard_sounds: [],
+      // As on a real server, only the bot itself is certain to be cached.
+      members: [this.members.get(BOT)],
+    });
+  }
+
+  /** The server is out of reach for a while, and `leaver` goes meanwhile. */
+  outage(leaver: string) {
+    this.dispatch("GUILD_DELETE", { id: GUILD, unavailable: true });
+    this.members.delete(leaver);
+    this.memberListAt = 0;
+    this.sendGuild();
   }
 
   private get gatewayUrl() {
