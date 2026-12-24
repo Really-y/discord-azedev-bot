@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ayarCommand } from "../src/commands/ayar.js";
 import { shopCommand } from "../src/commands/shop.js";
 import { db } from "../src/services/database.js";
-import { syncRoles } from "../src/services/gamification.js";
+import { roleForLevel, syncRoles } from "../src/services/gamification.js";
 import { loadCommunityHealth } from "../src/services/health.js";
 import { homeGuildId, isHomeGuild, resolveHomeGuild } from "../src/services/homeGuild.js";
 import { cleanUp } from "../src/services/housekeeping.js";
@@ -163,6 +163,15 @@ describe("roles", () => {
       expect(member.roles.add).toHaveBeenCalledTimes(times);
     }
   });
+});
+
+it("gives the role of the highest level reached", async () => {
+  const roles = { activ: "r5", veteran: "r10", elit: "r20" };
+  await setSetting(SETTING_KEYS.activMemberRoleId, roles.activ);
+  await setSetting(SETTING_KEYS.veteranRoleId, roles.veteran);
+  await setSetting(SETTING_KEYS.elitRoleId, roles.elit);
+  const expected = [[4, null], [5, "r5"], [9, "r5"], [10, "r10"], [19, "r10"], [20, "r20"], [50, "r20"]] as const;
+  for (const [level, role] of expected) expect(await roleForLevel(level)).toBe(role);
 });
 
 it("takes back the vote of someone whose data was already deleted", async () => {

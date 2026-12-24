@@ -4,7 +4,7 @@ import { getTodayQuests, rerollQuest, track } from "../src/services/progress.js"
 import { noteMemberPost } from "../src/services/memberPosts.js";
 import { processMessage, processReaction } from "../src/services/messageActivity.js";
 import { deductPoints } from "../src/services/points.js";
-import { DAILY_PASSIVE_XP_CAP } from "../src/utils/constants.js";
+import { DAILY_PASSIVE_XP_CAP, XP_VALUES } from "../src/utils/constants.js";
 import { BOT_USER, fakeId, fakeMessage, fakeUser } from "./helpers/discord.js";
 
 let counter = 0;
@@ -126,6 +126,15 @@ describe("daily quests", () => {
     expect(after.canReroll).toBe(false);
     expect(await rerollQuest(id, 2)).toBe("already_used");
   });
+
+  it("keeps a finished quest: swapping it would be a second reward", async () => {
+    const id = newId();
+    const { quests } = await getTodayQuests(id, "a");
+    await db.userQuest.updateMany({ where: { user: { discordId: id }, slot: 1 }, data: { completedAt: new Date() } });
+    expect(await rerollQuest(id, 1)).toBe("completed");
+    expect((await getTodayQuests(id, "a")).quests[1].quest.key).toBe(quests[1].quest.key);
+    expect(await rerollQuest(newId(), 1)).toBe("missing");
+  });
 });
 
 describe("messages", () => {
@@ -178,9 +187,28 @@ describe("messages", () => {
       processReaction({ discordId, username: "r", messageId, authorId });
     await react("m1", "x");
     await react("m1", "x");
-    await react("m2", discordId);
+    await react("m2", "x");
+    await react("m3", discordId);
     const day = await db.dailyActivity.findFirstOrThrow({ where: { user: { discordId } } });
-    expect(day.reactionsGiven).toBe(1);
+    expect(day.reactionsGiven).toBe(2);
+
+    await db.user.update({ where: { discordId }, data: { trackingOptOut: true } });
+    await react("m4", "x");
+    expect((await db.dailyActivity.findFirstOrThrow({ where: { user: { discordId } } })).reactionsGiven).toBe(2);
+  });
+
+  it("gives XP for writing at most once a minute", async () => {
+    const author = fakeUser();
+    const xpAfter = async (content: string) => {
+      await processMessage(fakeMessage({ author, content }) as never);
+      return (await user(author.id)).xp;
+    };
+    const first = await xpAfter("Bu gün testləri düzəltdim");
+    expect(first).toBe(XP_VALUES.message);
+    vi.setSystemTime(Date.now() + 30_000);
+    expect(await xpAfter("Sonra sənədləri də yazdım")).toBe(first);
+    vi.setSystemTime(Date.now() + 31_000);
+    expect(await xpAfter("İndi isə deploy edirəm")).toBe(2 * first);
   });
 });
 

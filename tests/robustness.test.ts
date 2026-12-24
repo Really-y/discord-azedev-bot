@@ -37,6 +37,20 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** Nothing can be noted in the settings, as on a full disk. */
+async function withFullDatabase(run: () => Promise<unknown>) {
+  for (const event of ["INSERT", "UPDATE"]) {
+    await db.$executeRawUnsafe(`CREATE TRIGGER full_${event} BEFORE ${event} ON Setting BEGIN SELECT RAISE(ABORT, 'disk is full'); END`);
+  }
+  // Prisma prints its errors as well.
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    await run();
+  } finally {
+    for (const event of ["INSERT", "UPDATE"]) await db.$executeRawUnsafe(`DROP TRIGGER full_${event}`);
+  }
+}
+
 /** A community channel whose connection to Discord can be cut. */
 async function community() {
   const channel = fakeChannel("community");
@@ -55,11 +69,7 @@ async function community() {
 
 it("posts nothing that it could not remember afterwards", async () => {
   const run = vi.fn(async () => true);
-  // Prisma's errors are printed as well.
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
-  await db.$queryRaw`PRAGMA query_only = ON`;
-  await expect(onceAWeek("test", run)).rejects.toThrow();
-  await db.$queryRaw`PRAGMA query_only = OFF`;
+  await withFullDatabase(() => expect(onceAWeek("test", run)).rejects.toThrow("setting.upsert"));
   expect(run).not.toHaveBeenCalled();
   await onceAWeek("test", run);
   await onceAWeek("test", run);
@@ -67,9 +77,16 @@ it("posts nothing that it could not remember afterwards", async () => {
 });
 
 it("counts no voice time while the connection is lost", async () => {
-  const guild = { id: "1", get channels() { throw new Error("must not be read"); } };
-  const client = { ws: { shards: new Collection([[0, { status: Status.Reconnecting }]]) }, guilds: { cache: new Map([["1", guild]]) } };
-  await runVoiceTick(client as never);
+  vi.stubEnv("DISCORD_GUILD_ID", "1");
+  const guild = fakeGuild();
+  const members = [fakeMember(), fakeMember()].map((member) => ({ ...member, voice: { deaf: false, mute: false } }));
+  guild.channels.cache.set("v", { id: "v", isVoiceBased: () => true, members: new Map(members.map((m) => [m.id, m])) });
+  const tick = (status: Status) =>
+    runVoiceTick({ ws: { shards: new Collection([[0, { status }]]) }, guilds: { cache: new Map([["1", guild]]) } } as never);
+  await tick(Status.Reconnecting);
+  expect(await db.dailyActivity.count()).toBe(0);
+  await tick(Status.Ready);
+  expect((await db.dailyActivity.findMany()).map(({ voiceMinutes }) => voiceMinutes)).toEqual([5, 5]);
 });
 
 it("uses only channels of its server in which it may write", async () => {
@@ -166,10 +183,7 @@ it("posts a poll result once Discord is back, and only once", async () => {
   channel.messages.fetch = fetch;
   expect(channel.sent).toHaveLength(1);
   // The result could not be noted as posted.
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
-  await db.$queryRaw`PRAGMA query_only = ON`;
-  await runPulse(client).catch(() => undefined);
-  await db.$queryRaw`PRAGMA query_only = OFF`;
+  await withFullDatabase(() => runPulse(client));
   expect(channel.sent).toHaveLength(1);
   for (const hour of [13, 14]) {
     at(`2026-12-24T${hour}:00:00`);
