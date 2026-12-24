@@ -577,6 +577,7 @@ describe("Sunday reminder", () => {
     await nudgePairs(client);
     expect(threads[0].sent).toHaveLength(2);
     expect(threads[0].sent[1].allowedMentions).toEqual({ users: [b.discordId] });
+    expect(threads[0].sent[1].content).toContain("həmsöhbətin artıq görüşü təsdiqləyib");
     expect(channel.sent).toHaveLength(1);
     await confirmMeeting(b.discordId, WEEK);
     await nudgePairs(client);
@@ -596,6 +597,9 @@ describe("Sunday reminder", () => {
     await nudgePairs(client);
     expect(threads[0].sent[2].allowedMentions!.users).toHaveLength(2);
     expect(threads[0].sent[2].content).toContain("görüşəndən sonra ikiniz də");
+    wrote("bot");
+    await nudgePairs(client);
+    expect(threads[0].sent[3].content).toContain("hələ görüşməmisinizsə");
   });
 
   it("stays quiet for members who left the server or the programme, and for pairs without a thread", async () => {

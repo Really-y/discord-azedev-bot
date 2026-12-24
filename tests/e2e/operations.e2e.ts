@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { Harness } from "./harness.js";
 import { buttonsOf, GUILD, pause, snowflake } from "./mockDiscord.js";
@@ -77,6 +78,24 @@ it("ends when Discord closes the connection for good, so that pm2 shows it", asy
   expect(harness.output).toContain("code 4004");
   await harness.startBot();
 });
+
+it("goes on quietly when nobody reads its log any more", async () => {
+  await harness.stopBot();
+  await harness.startBot();
+  const bot = harness.bot!;
+  bot.stdout!.destroy();
+  bot.stderr!.destroy();
+  const cpuTicks = () => readFileSync(`/proc/${bot.pid}/stat`, "utf8").split(") ")[1].split(" ").slice(11, 13).reduce((sum, n) => sum + Number(n), 0);
+  // Each writes to the log.
+  for (let i = 0; i < 3; i++) await discord.command(MEMBER, general.id, "ayar", { sub: "language", values: { language: "az" }, admin: true });
+  const before = cpuTicks();
+  await pause(1500);
+  // It used to log the failure to log, without end: 150 ticks are all of that time.
+  expect(cpuTicks() - before).toBeLessThan(50);
+  expect((await discord.command(MEMBER, general.id, "help")).ephemeral).toBe(true);
+  await harness.stopBot();
+  await harness.startBot();
+}, 60_000);
 
 it("answers buttons from an earlier version", async () => {
   const old = { components: [{ components: [{ type: 2, custom_id: "lb_next" }] }] };

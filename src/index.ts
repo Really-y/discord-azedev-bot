@@ -101,6 +101,12 @@ process.on("unhandledRejection", (reason) => {
   });
 });
 
+// When whatever reads the log is gone, writing fails. Logging that failure would
+// fail as well, over and over, so the bot goes on without a log instead.
+for (const output of [process.stdout, process.stderr]) {
+  output.on("error", () => {});
+}
+
 process.on("uncaughtException", (error) => {
   logger.error("Uncaught exception", {
     error: error.message,

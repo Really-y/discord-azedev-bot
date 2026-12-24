@@ -14,7 +14,7 @@ export class Harness {
   private readonly dir = mkdtempSync(join(tmpdir(), "azedev-bot-e2e-"));
   private readonly databaseUrl = `file:${join(this.dir, "bot.db")}`;
   private env: NodeJS.ProcessEnv = {};
-  private bot: ChildProcess | null = null;
+  bot: ChildProcess | null = null;
   private jobs = 0;
   output = "";
 

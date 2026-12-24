@@ -290,6 +290,22 @@ describe("messages waiting for an answer", () => {
     expect(await open()).toBe(1);
   });
 
+  it("close only what a reply is about, and what else was said in the same talk", async () => {
+    const channel = fakeChannel();
+    const [author, other] = [fakeUser(), fakeUser()];
+    const old = await write({ author, channel, content: QUESTION });
+    advance(3 * HOUR);
+    await write({ author: other, channel, content: "Docker işləməyəndə nə edirsiniz?" });
+    await write({ author, channel, content: "Redis kimdə var, necə qurmusunuz?" });
+    // A call for help stands for the older question: only that one is answered.
+    const call = fakeId();
+    await noteMemberPost(author.id, call, "question", { messageId: old.id, channelId: channel.id });
+    await write({ channel, repliedUser: BOT_USER, referenceId: call, content: "Mən işlətmişəm" });
+    const left = await db.waitingMessage.findMany({ where: { talkedAt: null }, select: { messageId: true } });
+    expect(left).toHaveLength(2);
+    expect(left).not.toContainEqual({ messageId: old.id });
+  });
+
   it("stay open when someone replies to another post that stands for the author", async () => {
     const channel = fakeChannel();
     const author = fakeUser();

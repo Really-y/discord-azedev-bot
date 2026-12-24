@@ -284,6 +284,9 @@ describe("weekly recap", () => {
     const shown = (total: number) =>
       JSON.stringify(recapEmbed({ ...recap, goal: { total, target: 10, reached: total >= 10 } }, [], "az"));
     expect(shown(6)).not.toContain("birgə hədəfi");
+    // What did not happen is left out, not shown as a zero.
+    const quiet = JSON.stringify(recapEmbed({ ...recap, thanks: 0, answers: 0, newcomers: 0 }, [], "az"));
+    expect(quiet).not.toMatch(/Edilən təşəkkür|suallarına cavab:|İlk mesajını|false/);
     expect(shown(7)).toContain("7/10");
     expect(shown(7)).not.toContain("Hələ cavab gözləyir");
     expect(JSON.stringify(recapEmbed(recap, ["• link"], "az"))).toContain("• link\\nBirini bilirsənsə");
