@@ -3,7 +3,7 @@ import { createTranslator } from "./translate.js";
 const az = {
   export_title: "📦 Sənin məlumatların",
   export_body:
-    "Botun sənin haqqında saxladığı hər şey bu fayldadır. Anonim həftəlik sorğu cavabları kimə aid olduğu bilinmədiyi üçün burada yoxdur.",
+    "Botun sənin haqqında saxladığı hər şey bu fayldadır. Həftəlik sorğuya cavabların burada yoxdur: onlar adınla saxlanmır.",
   export_empty: "Bot sənin haqqında heç nə saxlamır.",
   confirm_title: "Bütün məlumatların silinsin?",
   confirm_body: [
@@ -31,7 +31,7 @@ const az = {
 const en: Record<keyof typeof az, string> = {
   export_title: "📦 Your data",
   export_body:
-    "This file has everything the bot stores about you. Anonymous weekly poll answers are not included, because nobody can tell whose they are.",
+    "This file has everything the bot stores about you. Your weekly poll answers are not included: they are not stored with your name.",
   export_empty: "The bot stores nothing about you.",
   confirm_title: "Delete all your data?",
   confirm_body: [

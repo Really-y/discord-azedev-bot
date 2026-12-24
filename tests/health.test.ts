@@ -438,7 +438,7 @@ describe("the report as text", () => {
       "**How:** Write one sentence about yourself in <#11> and pin it: “I'm …, currently working on …”.",
       "**Done when:** The sample is pinned and everyone who joined this week was greeted.",
       "",
-      "**For later:** Ask which topic is missing; Thank the people who help, yourself",
+      "**For later:** Ask which topic is missing; Be the one who thanks people for helping",
     ].join("\n"));
     expect(figures.title).toBe("🩺 Figures");
   });
@@ -509,7 +509,7 @@ describe("the report as text", () => {
     const [step, figures] = render("en", view({ ...problem("daily_question"), ...lively }, [], { overlooked: [{ url, isNewcomer: false, helpersAsked: true }, { url: "u", isNewcomer: true, helpersAsked: false }] }));
     expect(step.fields?.[0]).toEqual({
       name: "💬 Waiting for an answer for more than a day",
-      value: `One sentence is enough. Answer yourself or pass it to someone who knows:\n• ${url} · helpers were called, no answer yet\n• 🌱 u · new member, start here`,
+      value: `One sentence is enough. Reply yourself or pass it on to someone who knows:\n• ${url} · helpers were called, no answer yet\n• 🌱 u · new member, start here`,
     });
     expect(step.description).toContain("The daily question goes out at 10:00 now. For a livelier time: `/ayar daily-hour hour:19`.");
     expect(JSON.stringify(figures)).toContain("hour:19");

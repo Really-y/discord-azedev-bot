@@ -51,7 +51,7 @@ const az = {
   follow_title_many: "🔁 {weeks} həftə əvvəlki addım: {step}",
   follow_then: "{label}: o vaxt **{then}**.",
   follow_then_now: "{label}: o vaxt **{then}**, indi **{now}**.",
-  reading_early: "Müqayisə üçün hələ tezdir, ən tez tarix: {date}.",
+  reading_early: "Müqayisə üçün hələ tezdir: {date} tarixindən mümkün olacaq.",
   reading_better: "Yaxşılaşıb.",
   reading_recovered:
     "Yenidən artıb. Belə azalmadan sonra say çox vaxt heç bir addım atılmadan da qalxır, ona görə bunu addımın nəticəsi saymaq olmaz.",
@@ -180,7 +180,7 @@ const az = {
   how_concentration:
     "Ən çox yazan üzvlərə təşəkkür et və xahiş et: cavab yazandan sonra mövzunu bilən başqa bir üzvü də adı ilə söhbətə çağırsınlar.",
   alt_concentration:
-    "Bu həftə 3 sualı həmin mövzunu bilən, amma az yazan üzvə ünvanla: “Səncə, necə etmək olar?”",
+    "Bu həftə 3 sualın hər birini mövzunu bilən, amma az yazan bir üzvə ünvanla: “Səncə, necə etmək olar?”",
   done_concentration: "Bu həftə ən azı 3 mövzuya az yazan üzv də qoşulub.",
 
   label_cooling: "Əvvəl aktiv olub son 14 gündə gəlməyənlər",
@@ -245,12 +245,12 @@ const en: Record<keyof typeof az, string> = {
     "No figure needs special attention this week. The most room to improve seems to be here:",
   waiting_title: "💬 Waiting for an answer for more than a day",
   waiting_body:
-    "One sentence is enough. Answer yourself or pass it to someone who knows:",
+    "One sentence is enough. Reply yourself or pass it on to someone who knows:",
   waiting_step:
     "**Answer the messages that are waiting**\n**Why:** people who get an answer write again more often.\n**Done when:** each message below has at least one answer.",
   waiting_newcomer: "• 🌱 {url} · new member, start here",
   waiting_asked: "helpers were called, no answer yet",
-  waiting_more: "{count} more are waiting besides these.",
+  waiting_more: "More waiting besides these: {count}.",
   uncovered:
     "Nobody has offered to help with: {topics}. Suggest to a member who knows it that they pick topics in `/preferences`.",
   hour_hint:
@@ -286,9 +286,9 @@ const en: Record<keyof typeof az, string> = {
   figures_title: "🩺 Figures",
   period: "Complete days, ending yesterday.",
   early_note:
-    "⏳ There are only {days} complete days of data. Member groups and participation figures appear after 14 days, the comparison with a usual week after 28.",
+    "⏳ Complete days of data so far: {days}. Member groups and participation figures appear after 14 days, the comparison with a usual week after 28.",
   partial_note:
-    "⏳ There are {days} days of data. Member groups are based on 28 days, so core and regular members may still look few.",
+    "⏳ Days of data so far: {days}. Member groups are based on 28 days, so core and regular members may still look few.",
   no_data: "Not shown yet (little data or a small group): {list}.",
   footer:
     "Totals only. Groups under 5 people are hidden. Members who turned recording off are not included; those who left count only in the newcomer figures. The limits for attention are rules of thumb, not scientific norms.",
@@ -326,7 +326,7 @@ const en: Record<keyof typeof az, string> = {
     "This is well below a usual week. On a small server that also happens by chance. In a holiday or exam week it may pass by itself.",
   step_weekly_drop: "Hold a one-hour live session",
   how_weekly_drop:
-    "Set a day and time with the button below (liveliest: {time}), then announce it in {community}. Keep the topic simple: “What I'm working on”. Invite 3 members you know in person.",
+    "Set a day and time with the button below (liveliest: {time}), then announce it in {community}. Keep the topic simple: “What I'm working on”. Personally invite 3 members you know.",
   alt_weekly_drop:
     "Find the topic with the most replies in the last month and open a follow-up in {community}. Remind people of the shared goal too: `/goal`.",
   done_weekly_drop: "At least 5 people joined the session or the thread.",
@@ -336,7 +336,7 @@ const en: Record<keyof typeof az, string> = {
   reason_first_reply_rate: "Newcomers who get a reply write again more often.",
   step_first_reply_rate: "Find 2 people to reply to newcomers",
   how_first_reply_rate:
-    "Message 2 members who are often online and agree on it. Then give them {greeters}: the bot tells them about a first message left without a reply for 20 minutes.",
+    "Ask 2 members who are often online whether they would do it. Then give them {greeters}: the bot tells them about a first message left without a reply for 20 minutes.",
   alt_first_reply_rate:
     "Look through the last two weeks in {welcome} and answer the first messages nobody replied to. End with a question: “What are you working on?”",
   done_first_reply_rate:
@@ -372,7 +372,7 @@ const en: Record<keyof typeof az, string> = {
   how_retention:
     "Find 3 people who wrote in {welcome} 1-2 weeks ago and reply to their message: “How did that turn out?”",
   alt_retention:
-    "Introduce 3 newcomers to a longer-standing member with the same interest: mention both in the channel and ask one shared question.",
+    "Introduce each of 3 newcomers to a longer-standing member with the same interest: mention both in the channel and ask one shared question.",
   done_retention: "The conversation goes on with 3 newcomers.",
 
   label_pulse_low: "Result of the last poll",
@@ -403,7 +403,7 @@ const en: Record<keyof typeof az, string> = {
   how_concentration:
     "Thank the people who write most and ask them: after answering, bring in one more member who knows the topic, by name.",
   alt_concentration:
-    "This week, direct 3 questions to a member who knows the topic but writes little: “How would you do it?”",
+    "This week, direct each of 3 questions to a member who knows the topic but writes little: “How would you do it?”",
   done_concentration:
     "In at least 3 threads this week, a quieter member joined in.",
 
@@ -438,10 +438,10 @@ const en: Record<keyof typeof az, string> = {
     "Agree with a member who will run next week's thread, so that it goes on without you.",
   done_stickiness: "The thread opened on time and ends with the next date.",
 
-  label_helping: "Thanks per active member and week",
+  label_helping: "Thanks per active member per week",
   reason_helping:
     "People who can see that their help was useful are more inclined to help again.",
-  step_helping: "Thank the people who help, yourself",
+  step_helping: "Be the one who thanks people for helping",
   how_helping:
     "Find 3 questions solved this week and use `/thanks` for whoever helped. Say why in one sentence: “Found the deploy bug”.",
   alt_helping:

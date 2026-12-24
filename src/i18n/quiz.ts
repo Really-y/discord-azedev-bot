@@ -57,15 +57,15 @@ const az = {
   type_achiever: "Hədəf qoyan",
   type_explorer: "Kəşf edən",
 
-  line_helper: "Cavablarında ən çox başqalarına kömək etməyi seçib.",
-  line_connector: "Cavablarında ən çox insanlarla söhbəti seçib.",
-  line_achiever: "Cavablarında ən çox aydın hədəfi seçib.",
-  line_explorer: "Cavablarında ən çox yeni mövzuları seçib.",
+  line_helper: "Cavablarının çoxunda başqalarına kömək etməyi seçib.",
+  line_connector: "Cavablarının çoxunda insanlarla söhbəti seçib.",
+  line_achiever: "Cavablarının çoxunda aydın hədəfi seçib.",
+  line_explorer: "Cavablarının çoxunda yeni mövzuları seçib.",
 
   about_helper:
     "Bu üsulda əsas olan başqasının problemini birlikdə həll etməkdir. Hər suala cavab vermək sənin borcun deyil: öz işin yarımçıq qalırsa, sualı başqasına saxla.",
   about_connector:
-    "Bu üsulda mövzudan çox, kimlərlə söhbət etdiyin önəmlidir. Söhbət uzananda əsas sual itə bilər, onu yada salmaq da köməkdir.",
+    "Bu üsulda mövzudan çox, kimlərlə söhbət etdiyin vacibdir. Söhbət uzananda əsas sual itə bilər, onu yada salmaq da köməkdir.",
   about_achiever:
     "Bu üsulda əsas olan aydın hədəf və tamamlanan işdir. Rəqəm hər şeyi göstərmir: bəzən ən faydalı mesaj heç bir tapşırıqda sayılmır.",
   about_explorer:
@@ -114,7 +114,7 @@ const az = {
   q4_helper: "Kiminsə işini yüngülləşdirməsi",
   q4_connector: "Onu başqaları ilə birlikdə qurmağım",
   q4_achiever: "Planladığım hər bəndin tamamlanması",
-  q4_explorer: "Yolda öyrəndiyim gözlənilməz şeylər",
+  q4_explorer: "İş gedişində öyrəndiyim gözlənilməz şeylər",
 
   q5: "Serverdə yalnız bir kanal qala bilər. Hansını saxlayarsan?",
   q5_helper: "Başqalarının suallarına cavab yazdığım kanalı",
@@ -173,7 +173,7 @@ const en: Record<keyof typeof az, string> = {
   delete: "Delete my result",
   deleted_title: "Result deleted",
   deleted_body:
-    "Your quests no longer lean towards any way of taking part. You can retake it with `/quiz` whenever you like.",
+    "Your quests no longer lean towards any way of taking part. You can take the quiz again with `/quiz` whenever you like.",
   retake: "Retake",
   stale: "This button is out of date. Type `/quiz` to open a new one.",
   public_body:
@@ -242,7 +242,7 @@ const en: Record<keyof typeof az, string> = {
   q4_helper: "That it makes somebody's work easier",
   q4_connector: "The people I built it with",
   q4_achiever: "Every item I planned is done",
-  q4_explorer: "The unexpected things I learned on the way",
+  q4_explorer: "The unexpected things I learned along the way",
 
   q5: "Only one channel can stay on the server. Which one do you keep?",
   q5_helper: "The one where I answer other people's questions",

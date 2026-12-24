@@ -184,7 +184,7 @@ describe("weekly pulse", () => {
     expect(await pulseQuestion("az")).not.toBeNull();
     await setSetting(SETTING_KEYS.dailyQuestionChannelId, "9");
     vi.setSystemTime(Date.now() + 5 * DAY);
-    expect(await talk()).toContain("Növbəti günün sualı bu mövzuda olacaq");
+    expect(await talk()).toContain("Günün növbəti sualı bu mövzuda olacaq");
 
     vi.setSystemTime(Date.now() + 22 * 3_600_000);
     const next = (await pulseQuestion("az"))!;

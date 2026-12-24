@@ -5,7 +5,7 @@ const az = {
   intro: "Bunu yalnız sən görürsən. Düymələrlə istədiyin vaxt dəyişə bilərsən.",
   dm_name: "✉️ Şəxsi mesajla xatırlatma",
   dm_on:
-    "**Açıqdır.** 7 gündən çox yazmasan, bot sənə ən çoxu iki qısa mesaj göndərir.",
+    "**Açıqdır.** 7 gündən çox aktiv olmasan, bot sənə ən çoxu iki qısa mesaj göndərir.",
   dm_off: "**Bağlıdır.** Bot sənə xatırlatma yazmır.",
   coffee_name: "☕ Coffee Roulette",
   coffee_on:
@@ -15,7 +15,8 @@ const az = {
   celebrate_name: "🎉 Kanalda təbrik",
   celebrate_on:
     "**Açıqdır.** Yeni rol qazananda və ya kömək etdiyinə görə nailiyyət qazananda kanalda qısa təbrik yazılır, həftənin yekununda da adın çəkilə bilər.",
-  celebrate_off: "**Bağlıdır.** Uğurların haqqında kanalda heç nə yazılmır.",
+  celebrate_off:
+    "**Bağlıdır.** Bot səni kanalda təbrik etmir və həftənin yekununda adını çəkmir. Liderlər siyahısında yenə görünürsən.",
   insights_name: "🧭 Fəaliyyət icmalı",
   insights_on: "**Razılıq vermisən.** İcmalı yalnız sən görürsən.",
   topics_name: "🙋 Kömək mövzuları",
@@ -42,7 +43,7 @@ const en: Record<keyof typeof az, string> = {
   intro: "Only you can see this. Use the buttons to change it at any time.",
   dm_name: "✉️ Reminders by direct message",
   dm_on:
-    "**On.** If you don't write for more than 7 days, the bot sends you two short messages at most.",
+    "**On.** If you aren't active for more than 7 days, the bot sends you two short messages at most.",
   dm_off: "**Off.** The bot doesn't send you reminders.",
   coffee_name: "☕ Coffee Roulette",
   coffee_on:
@@ -53,7 +54,7 @@ const en: Record<keyof typeof az, string> = {
   celebrate_on:
     "**On.** A short note appears in the channel when you earn a role or an achievement for helping others, and the weekly recap may mention you.",
   celebrate_off:
-    "**Off.** Nothing is posted in the channel about your progress.",
+    "**Off.** The bot doesn't congratulate you in the channel or name you in the weekly recap. You still appear on the leaderboard.",
   insights_name: "🧭 Activity summary",
   insights_on: "**You gave consent.** Only you can see the summary.",
   topics_name: "🙋 Topics you help with",

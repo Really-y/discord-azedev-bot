@@ -37,7 +37,7 @@ const az = {
   exists_title: "Bu görüş artıq var",
   summary: "**{title}**\n{when}, {place}\n{url}",
   announce_offer:
-    "İstəsən, bot {channel} kanalında qısa elan paylaşar. Heç kim qeyd olunmur (ping yoxdur).",
+    "İstəsən, bot {channel} kanalında qısa elan paylaşar. Heç kimə bildiriş getmir.",
   announce_no_channel:
     "Elanı botun paylaşması üçün `/ayar channel` ilə icma kanalını təyin et.",
   announce_button: "Kanalda elan et",

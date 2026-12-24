@@ -41,7 +41,7 @@ const az = {
   refused_muted:
     "Bu kanalda yazmaq icazən yoxdur, ona görə cavabı paylaşa bilmirəm. Mətnin:\n\n{answer}",
   refused_limit:
-    "Bu suala düymə ilə artıq bir neçə cavab yazmısan. Davamını birbaşa mövzuda (thread) yaz. Mətnin:\n\n{answer}",
+    "Bu suala düymə ilə artıq bir neçə cavab yazmısan. Davamını birbaşa sualın altında yaz. Mətnin:\n\n{answer}",
   none_title: "Hələ sual yoxdur",
   none_body: "Bugünkü sual hələ paylaşılmayıb. Yeni sualın vaxtı: **{time}**.",
   none_channel: "Günün sualı bu serverdə hələ açılmayıb.",
@@ -111,7 +111,7 @@ const en: Record<keyof typeof az, string> = {
   refused_muted:
     "You aren't allowed to write in this channel, so I can't post your answer. Your text:\n\n{answer}",
   refused_limit:
-    "You've already posted several answers with the button. Continue directly in the thread. Your text:\n\n{answer}",
+    "You've already posted several answers with the button. Continue directly under the question. Your text:\n\n{answer}",
   none_title: "No question yet",
   none_body:
     "Today's question has not been posted yet. New questions arrive at **{time}**.",

@@ -66,7 +66,7 @@ const en: Record<keyof typeof az, string> = {
   earned_none:
     "No achievements yet. You'll earn the first one as soon as you send a message.",
   earned_none_other: "This member has no achievements yet.",
-  closest: "🎯 Closest to you",
+  closest: "🎯 Within reach",
   closest_line:
     "{emoji} **{name}** · +{points} AzC\n{hint}\n`{bar}` {current}/{target}",
   all_earned: "You've collected every achievement. Great result!",

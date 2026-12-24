@@ -44,7 +44,7 @@ const az = {
   statement_safety: "Sadə görünən sualı da burada çəkinmədən verə bilirəm.",
   statement_usefulness: "Son bir ayda burada işimə yarayan bir şey öyrənmişəm.",
 
-  next_daily: "💬 Növbəti günün sualı bu mövzuda olacaq.",
+  next_daily: "💬 Günün növbəti sualı bu mövzuda olacaq.",
   talk: "Söhbət üçün: {question}",
   follow_belonging:
     "Özünü bu icmanın bir hissəsi kimi ilk dəfə nə vaxt hiss etdin, ya da buna nə mane olur?",

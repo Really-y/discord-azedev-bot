@@ -4,7 +4,7 @@ const az = {
   consent_title: "🔍 Fəaliyyət icmalın",
   consent_body: [
     "Bu icmal son 28 gündə nə etdiyini göstərir və bir kiçik addım təklif edir. Saylar yalnız **öz** əvvəlki günlərinlə və `/quiz` nəticənlə müqayisə olunur, başqa üzvlərlə yox.",
-    "**Nəyə baxılır:** yalnız saylara. Bunlar aktiv günlər, mesajlar və onlardan neçəsinin cavab (reply) olduğu, cavab gözləyən suallara və yeni üzvlərə yazdığın cavablar, aldığın təşəkkürlər, səsli kanalda keçirdiyin dəqiqələr, Coffee Roulette görüşləri, yazdığın kanallar, günün sualına cavablar və tamamladığın tapşırıqlardır. Mesajlarının mətni və kimə cavab yazdığın saxlanmır. Bot təklif etdiyi son addımı yadda saxlayır ki, növbəti dəfə nə alındığını görəsən.",
+    "**Nəyə baxılır:** yalnız saylara. Bunlar aktiv günlər, mesajlar və onlardan neçəsinin cavab (reply) olduğu, cavab gözləyən suallara və yeni üzvlərə yazdığın cavablar, aldığın təşəkkürlər, səsli kanalda keçirdiyin dəqiqələr, Coffee Roulette görüşləri, neçə kanalda yazdığın, günün sualına cavablar və tamamladığın tapşırıqlardır. Mesajlarının mətni və kimə cavab yazdığın saxlanmır. Bot təklif etdiyi son addımı yadda saxlayır ki, növbəti dəfə nə alındığını görəsən.",
     "**Kim görür:** yalnız sən.",
     "**Necə imtina etmək olar:** icmalın altındakı “Razılığı geri götür” düyməsi ilə, istədiyin vaxt.",
   ].join("\n\n"),
@@ -158,7 +158,7 @@ const en: Record<keyof typeof az, string> = {
   consent_title: "🔍 Your activity summary",
   consent_body: [
     "This summary shows what you did in the last 28 days and suggests one small step. It compares you only with **your own** earlier days and your `/quiz` result, never with other members.",
-    "**What is analysed:** only counts. These are active days, messages and how many of them were replies, your answers to waiting questions and to newcomers, thanks received, voice minutes, Coffee Roulette meetings, channels you wrote in, daily question answers and completed quests. The text of your messages and who you reply to are not stored. The bot remembers the last step it suggested, so that you can see what came of it.",
+    "**What is analysed:** only counts. These are active days, messages and how many of them were replies, your answers to waiting questions and to newcomers, thanks received, voice minutes, Coffee Roulette meetings, how many channels you wrote in, daily question answers and completed quests. The text of your messages and who you reply to are not stored. The bot remembers the last step it suggested, so that you can see what came of it.",
     "**Who sees it:** only you.",
     "**How to withdraw:** with the “Withdraw consent” button under the summary, at any time.",
   ].join("\n\n"),
@@ -179,7 +179,7 @@ const en: Record<keyof typeof az, string> = {
   no_comparison:
     "There is not enough data for your previous 28 days, so there is no comparison yet.",
   last_weeks:
-    "The 7 days up to yesterday: {replies} replies, {days} active days. The 7 days before: {repliesBefore} replies, {daysBefore} active days. Counts like these vary a lot from week to week by themselves.",
+    "The 7 days up to yesterday: replies {replies}, active days {days}. The 7 days before: replies {repliesBefore}, active days {daysBefore}. Counts like these vary a lot from week to week by themselves.",
   before: "(before: {count})",
 
   dim_connection: "🤝 **Connection**",
@@ -196,19 +196,18 @@ const en: Record<keyof typeof az, string> = {
   fact_thanksReceived: "thanks received: **{count}**",
   fact_dailyAnswers: "daily questions answered: **{count}**",
   fact_activeDays: "active days: **{count}**",
-  fact_extraChannels:
-    "also wrote in another channel the same day: **{count}** times",
+  fact_extraChannels: "writing in another channel on the same day: **{count}**",
   fact_questsCompleted: "quests finished: **{count}**",
 
   enjoy_title: "🧭 What you chose and what you do",
   enjoy_helper:
-    "With `/quiz` you chose helping. Here you answered waiting questions **{questionsAnswered}** times and newcomers **{newcomerReplies}** times.",
+    "With `/quiz` you chose helping. Waiting questions you answered here: **{questionsAnswered}**, replies to newcomers: **{newcomerReplies}**.",
   enjoy_connector:
     "With `/quiz` you chose talking with people. Replies you wrote here: **{replies}**, minutes in voice: **{voiceMinutes}**.",
   enjoy_achiever:
     "With `/quiz` you chose clear goals. Quests you completed here: **{questsCompleted}**. Some of them complete by themselves while you chat.",
   enjoy_explorer:
-    "With `/quiz` you chose new topics. You also wrote in another channel the same day: **{extraChannels}** times.",
+    "With `/quiz` you chose new topics. Writing in another channel on the same day: **{extraChannels}**.",
   enjoy_yes: "Going by the counts, you already do this here.",
   enjoy_no: "If you like, you can do more of it here.",
 
@@ -225,14 +224,14 @@ const en: Record<keyof typeof az, string> = {
   quiz_hint: "Take `/quiz` and this suggestion will fit you better.",
   live_title: "🕘 When the server is liveliest",
   live_body:
-    "**{from}–{to}**. Most messages of the last 28 days were written then.",
+    "**{from}–{to}**. This is when the most messages were written in the last 28 days.",
   rest_title: "🌿 A break is fine",
   rest_body:
     "You are here almost every day. Take a break whenever you like: one day a week keeps your streak, and your level and points stay.",
 
   thin_title: "🔍 Not enough data yet",
   thin_body:
-    "Active days in the last 28: {days}. The summary is ready from {needed} active days. A day with a reaction counts too.",
+    "Active days in the last 28: {days}. The summary is ready once you have {needed} active days. A day with a reaction counts too.",
 
   step_connection:
     "Next time you are about to react to a message, write a one-sentence reply instead.",

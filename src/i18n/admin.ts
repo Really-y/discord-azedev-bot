@@ -207,7 +207,7 @@ const en: Record<keyof typeof az, string> = {
   ai_unused: "There is a key, not used yet since the bot started.",
   ai_works: "Works.",
   ai_failing:
-    "⚠️ The last try failed, so the bot uses its built-in questions. Check the key and the model name in the `.env` file. The log has the reason.",
+    "⚠️ The last attempt failed, so the bot uses its built-in questions. Check the key and the model name in the `.env` file. The log has the reason.",
   view_language: "Language",
   not_set: "not set",
   turned_off: "turned off",
