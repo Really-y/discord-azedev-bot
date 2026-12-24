@@ -3,8 +3,7 @@ import { healthCommand, healthEmbeds } from "../src/commands/health.js";
 import type { HealthView } from "../src/commands/health.js";
 import { runHealthReport } from "../src/cron/healthReport.js";
 import {
-  betterDailyHour, buildHealth, heatStrip, improvable, lifecycleStage, planWeek, recommend, strengths,
-} from "../src/domain/health.js";
+  betterDailyHour, buildHealth, heatStrip, improvable, lifecycleStage, planWeek, recommend, strengths, weekDrops } from "../src/domain/health.js";
 import type { ActiveDay, GivenStep, HealthInput, HealthMember, HealthReport, RuleKey } from "../src/domain/health.js";
 import { emptyCounts } from "../src/domain/metrics.js";
 import { db } from "../src/services/database.js";
@@ -183,6 +182,11 @@ describe("community health figures", () => {
     expect(build({ members, activity, dataStart: ago(13) }).weekly.dailyAnswers).toEqual({ now: 6, before: null });
     expect(build({ members, activity, dataStart: ago(6) }).weekly.dailyAnswers).toBeNull();
     expect(build(group(4, [2], { dailyAnswers: 1 })).weekly.dailyAnswers).toBeNull();
+    // Few answers after a normal week: nothing is called fine.
+    const quiet = build({ members, activity: activity.map((row) => ({ ...row, dailyAnswers: row.day === ago(2) && row.userId !== activity[0].userId ? 0 : row.dailyAnswers })) });
+    expect(weekDrops(quiet)).toEqual([{ key: "dailyAnswers", now: 1, before: 6 }]);
+    expect(strengths(quiet)).toEqual([]);
+    expect(weekDrops(build({ members, activity }))).toEqual([]);
     // One person's week before must not show either.
     const alone = activity.filter(({ day, userId }) => day !== ago(9) || userId === activity[0].userId);
     expect(build({ members, activity: alone }).weekly.thanksGiven).toEqual({ now: 12, before: null });
@@ -415,7 +419,7 @@ describe("the step for the week", () => {
 
 describe("the report as text", () => {
   const view = (report: HealthReport, given: GivenStep[] = [], extra: Partial<HealthView> = {}): HealthView => ({
-    report, plan: planWeek(report, given, TODAY), hasWeeklyReport: true, dailyHour: 10, overlooked: [], uncoveredTopics: [],
+    report, plan: planWeek(report, given, TODAY), hasWeeklyReport: true, thanksSoFar: 0, dailyHour: 10, overlooked: [], uncoveredTopics: [],
     places: { welcome: "11", community: "22", daily: "33", greeters: "44" }, ...extra,
   });
   const render = (lang: "az" | "en", input: HealthView) => healthEmbeds(lang, input).map((embed) => embed.toJSON());
@@ -456,6 +460,25 @@ describe("the report as text", () => {
       "**For later:** Ask which topic is missing; Get more people thanked for helping",
     ].join("\n"));
     expect(figures.title).toBe("🩺 Figures");
+  });
+
+  it("says when the last week was much quieter, although four weeks still look good", () => {
+    const weekly = { dailyAnswers: { now: 3, before: 16 }, thanksGiven: { now: 4, before: 6 } };
+    for (const base of [healthy, excellent]) {
+      const [step] = render("en", view({ ...base, weekly }));
+      expect(step.description).toContain("answers to the daily question 3 (before 16). One week can also be chance.");
+      expect(step.description).not.toMatch(/Going well|thanks 4|No figure needs/);
+      expect(step.title).toBe("🧭 This week's step");
+    }
+    expect(weekDrops({ ...healthy, weeklyActive: "few", lastWeekActive: 9 })).toEqual([{ key: "active", now: "few", before: 9 }]);
+    expect(weekDrops({ ...healthy, weeklyActive: "few", lastWeekActive: "few" })).toEqual([]);
+  });
+
+  it("counts thanks from the day the step was given, and says when there are enough", () => {
+    const helping = (thanksSoFar: number) => render("en", view(problem("helping"), [], { thanksSoFar }))[0].description;
+    expect(helping(0)).not.toContain("Since the step");
+    expect(helping(2)).toContain("There are at least 3 new thank-yous. Since the step was given: **2**.");
+    expect(helping(3)).toContain("✅ Since the step was given: **3**.");
   });
 
   it("does not repeat the same text the next week", () => {

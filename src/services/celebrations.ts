@@ -1,6 +1,6 @@
 import type { Guild } from "discord.js";
 import { db } from "./database.js";
-import { syncRoles } from "./gamification.js";
+import { roleForLevel, syncRoles } from "./gamification.js";
 import type { ProgressEvent } from "./progress.js";
 import type { AchievementKey } from "../domain/achievements.js";
 import type { QuestKey } from "../domain/quests.js";
@@ -89,6 +89,21 @@ export async function applyLevelRoles(
   if (levelUp) await syncRoles(guild, discordId, levelUp.level);
 }
 
+/** What the member is congratulated on. */
+async function celebrationTitle(
+  discordId: string,
+  events: ProgressEvent[],
+  lang: Lang,
+): Promise<string> {
+  const user = `<@${discordId}>`;
+  const levelUp = events.find((event) => event.type === "level_up");
+  if (!levelUp) return tProgress(lang, "celebration_help", { user });
+  const role = await roleForLevel(levelUp.level);
+  return role
+    ? tProgress(lang, "celebration_role", { user, role: `<@&${role}>` })
+    : tProgress(lang, "celebration_level", { user });
+}
+
 /** Applies roles and posts milestones in `channel` without pinging anyone. */
 export async function celebrate(
   guild: Guild,
@@ -110,7 +125,7 @@ export async function celebrate(
   const embed = brandEmbed(
     "🎉",
     [
-      tProgress(lang, "celebration_title", { user: `<@${discordId}>` }),
+      await celebrationTitle(discordId, visible, lang),
       ...progressLines(visible, lang),
     ].join("\n"),
   );

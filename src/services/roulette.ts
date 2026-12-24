@@ -252,7 +252,10 @@ async function markPairs(
   });
 }
 
-/** Lists the pairs in the channel. Silent: each pair is notified separately. */
+/**
+ * Lists the pairs in the channel. Each pair is notified separately; this is the
+ * only message for whoever is left over.
+ */
 async function announcePairs(
   channel: SendableChannels,
   week: string,
@@ -263,11 +266,9 @@ async function announcePairs(
   const groups = await pairsAt(week, null);
   for (const [i, pairs] of groups.entries()) {
     const lines = pairs.map(pairLine);
-    if (i === groups.length - 1 && sittingOut) {
-      lines.push(
-        "",
-        tCoffee(lang, "sitting_out", { user: mention(sittingOut) }),
-      );
+    const leftOver = i === groups.length - 1 ? sittingOut : null;
+    if (leftOver) {
+      lines.push("", tCoffee(lang, "sitting_out", { user: mention(leftOver) }));
     }
     await channel.send({
       content: lines.join("\n"),
@@ -286,7 +287,7 @@ async function announcePairs(
           leaveButton(lang),
         ),
       ],
-      allowedMentions: { parse: [] },
+      allowedMentions: { parse: [], users: leftOver ? [leftOver] : [] },
     });
     await markPairs(pairs, channel.id);
   }
@@ -554,17 +555,16 @@ export async function confirmMeeting(
   };
 }
 
-/** The one of the two who has written there, when the other has not. */
-async function whoWaits(
+/** Who of the two has written there. */
+async function whoWrote(
   thread: AnyThreadChannel,
   pair: string[],
-): Promise<string | null> {
+): Promise<string[]> {
   const messages = await thread.messages
     .fetch({ limit: 100 })
     .catch(() => null);
   const writers = new Set(messages?.map(({ author }) => author.id));
-  const wrote = pair.filter((id) => writers.has(id));
-  return wrote.length === 1 ? wrote[0] : null;
+  return pair.filter((id) => writers.has(id));
 }
 
 /**
@@ -599,8 +599,8 @@ export async function nudgePairs(client: Client): Promise<void> {
     ];
     if (missing.length === 0) continue;
     const until = pair.pairedAt.getTime() + CONFIRM_DAYS * DAY_MS;
-    const waiting =
-      missing.length === 2 ? await whoWaits(thread, missing) : null;
+    const wrote = missing.length === 2 ? await whoWrote(thread, missing) : [];
+    const waiting = wrote.length === 1 ? wrote[0] : null;
     const users = waiting ? missing.filter((id) => id !== waiting) : missing;
     const text = tCoffee(
       lang,
@@ -608,7 +608,9 @@ export async function nudgePairs(client: Client): Promise<void> {
         ? "nudge_answer"
         : missing.length === 1
           ? "nudge_one"
-          : "nudge_both",
+          : wrote.length === 2
+            ? "nudge_talked"
+            : "nudge_both",
       {
         users: users.map(mention).join(", "),
         partner: waiting ? mention(waiting) : "",

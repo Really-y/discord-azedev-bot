@@ -22,8 +22,14 @@ const az = {
   how: "**Necə:** {text}",
   done: "**Hədəf:** {text}",
   later: "**Sonraya qalsın:** {steps}",
-  optional:
-    "Bu həftə heç bir göstərici xüsusi diqqət tələb etmir. Ən çox yaxşılaşma imkanı burada görünür:",
+  no_problem: "Bu həftə heç bir göstərici xüsusi diqqət tələb etmir.",
+  weak_week:
+    "Son 7 gün əvvəlki 7 gündən sakit keçib: {list}. Bir həftəlik fərq təsadüf də ola bilər.",
+  drop: "{name} {now} (əvvəl {before})",
+  drop_active: "aktiv üzv",
+  drop_dailyAnswers: "günün sualına cavab",
+  drop_thanksGiven: "təşəkkür",
+  optional: "Ən çox yaxşılaşma imkanı burada görünür:",
   waiting_title: "💬 Bir gündən çoxdur cavab gözləyirlər",
   waiting_body:
     "Bir cümlə də bəs edir. Özün cavab yaz və ya bilən birinə göndər. Kimsə “Reply” basmadan cavab yazıbsa, bot bunu bilməyə bilər:",
@@ -214,7 +220,8 @@ const az = {
     "Sabit mövzunu növbəti həftə aparmaq üçün bir üzvlə razılaş ki, sən olmayanda da davam etsin.",
   done_stickiness: "Mövzu vaxtında açılıb və sonunda növbəti tarix yazılıb.",
 
-  thanks_so_far: "Son 7 gündə: **{count}**.",
+  thanks_so_far: "Addım veriləndən bəri: **{count}**.",
+  thanks_reached: "✅ Addım veriləndən bəri: **{count}**.",
   week_dailyAnswers: "Günün sualına cavab (7 gün)",
   week_thanksGiven: "Təşəkkür (7 gün)",
   with_week_before: "{now} (əvvəlki 7 gün: {before})",
@@ -246,8 +253,14 @@ const en: Record<keyof typeof az, string> = {
   how: "**How:** {text}",
   done: "**Done when:** {text}",
   later: "**For later:** {steps}",
-  optional:
-    "No figure needs special attention this week. The most room to improve seems to be here:",
+  no_problem: "No figure needs special attention this week.",
+  weak_week:
+    "The last 7 days were quieter than the 7 before: {list}. One week can also be chance.",
+  drop: "{name} {now} (before {before})",
+  drop_active: "active members",
+  drop_dailyAnswers: "answers to the daily question",
+  drop_thanksGiven: "thanks",
+  optional: "The most room to improve seems to be here:",
   waiting_title: "💬 Waiting for an answer for more than a day",
   waiting_body:
     "One sentence is enough. Reply yourself or pass it on to someone who knows. If somebody answered without using “Reply”, the bot may not know:",
@@ -443,7 +456,8 @@ const en: Record<keyof typeof az, string> = {
     "Agree with a member who will run next week's thread, so that it goes on without you.",
   done_stickiness: "The thread opened on time and ends with the next date.",
 
-  thanks_so_far: "In the last 7 days: **{count}**.",
+  thanks_so_far: "Since the step was given: **{count}**.",
+  thanks_reached: "✅ Since the step was given: **{count}**.",
   week_dailyAnswers: "Answers to the daily question (7 days)",
   week_thanksGiven: "Thanks (7 days)",
   with_week_before: "{now} (the 7 days before: {before})",

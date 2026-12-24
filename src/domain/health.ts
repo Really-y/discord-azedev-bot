@@ -636,23 +636,45 @@ export function canJudge(report: HealthReport): boolean {
 /** "All but a few" of a small group can still be a third of it. */
 const PRAISED_LIMIT = 0.75;
 
+/** With fewer than this in a week, half of it is chance. */
+const MIN_WEEK_COUNT = 6;
+
+export interface WeekDrop {
+  key: "active" | keyof HealthReport["weekly"];
+  now: number | "few";
+  before: number;
+}
+
 /**
- * Much fewer people than the week before. Most figures cover four weeks and
- * still look good then, so nothing is praised.
+ * What was much less than in the week before. Most figures cover four weeks and
+ * still look good then, so nothing is praised in such a week.
  */
-function isWeakWeek({ weeklyActive, lastWeekActive }: HealthReport): boolean {
-  if (typeof lastWeekActive !== "number") return false;
-  if (weeklyActive === "few") return true;
-  return (
-    typeof weeklyActive === "number" &&
-    lastWeekActive - weeklyActive >=
-      Math.max(DROP_PEOPLE, lastWeekActive * DROP_SHARE)
-  );
+export function weekDrops({
+  weeklyActive,
+  lastWeekActive,
+  weekly,
+}: HealthReport): WeekDrop[] {
+  const drops: WeekDrop[] = [];
+  if (typeof lastWeekActive === "number") {
+    const now = typeof weeklyActive === "number" ? weeklyActive : "few";
+    const isLess =
+      now === "few" ||
+      lastWeekActive - now >=
+        Math.max(DROP_PEOPLE, lastWeekActive * DROP_SHARE);
+    if (isLess) drops.push({ key: "active", now, before: lastWeekActive });
+  }
+  for (const key of ["dailyAnswers", "thanksGiven"] as const) {
+    const { now, before } = weekly[key] ?? { now: 0, before: null };
+    if (before !== null && before >= MIN_WEEK_COUNT && now <= before / 2) {
+      drops.push({ key, now, before });
+    }
+  }
+  return drops;
 }
 
 /** What is going well. */
 export function strengths(report: HealthReport): RuleFigure[] {
-  if (isWeakWeek(report)) return [];
+  if (weekDrops(report).length > 0) return [];
   return select(report, ({ better, good }, low, high) =>
     better === "higher"
       ? low >= good(report) && (low === high || low >= PRAISED_LIMIT)

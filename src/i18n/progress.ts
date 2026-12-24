@@ -10,7 +10,9 @@ const az = {
   quest: "🎯 Tapşırıq tamamlandı: {name} · +{points} AzC",
   all_quests: "🏆 Bugünkü tapşırıqların hamısı tamamlandı · +{points} AzC",
   achievement: "{emoji} Nailiyyət: **{name}** · +{points} AzC",
-  celebration_title: "{user} irəliləyir",
+  celebration_role: "{user} yeni rol qazandı: {role}",
+  celebration_level: "{user} yeni səviyyəyə çatdı",
+  celebration_help: "{user} başqalarına kömək edir",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -23,7 +25,9 @@ const en: Record<keyof typeof az, string> = {
   quest: "🎯 Quest complete: {name} · +{points} AzC",
   all_quests: "🏆 All of today's quests complete · +{points} AzC",
   achievement: "{emoji} Achievement: **{name}** · +{points} AzC",
-  celebration_title: "{user} is making progress",
+  celebration_role: "{user} earned a new role: {role}",
+  celebration_level: "{user} reached a new level",
+  celebration_help: "{user} has been helping others",
 };
 
 export const tProgress = createTranslator({ az, en });

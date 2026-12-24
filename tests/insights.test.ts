@@ -72,6 +72,9 @@ describe("insights report", () => {
   it("needs five active days", () => {
     expect(build({ rows: [] })).toEqual({ status: "thin", activeDays: 0 });
     expect(build({ rows: rows(4) })).toEqual({ status: "thin", activeDays: 4 });
+    // Someone who met for coffee that day was not absent; a day counts once.
+    expect(build({ rows: rows(4), coffeeDays: [addDays(TODAY, -9)] }).status).toBe("ready");
+    expect(build({ rows: rows(4), coffeeDays: [TODAY] })).toEqual({ status: "thin", activeDays: 4 });
     expect(build({ rows: rows(5) }).status).toBe("ready");
   });
 

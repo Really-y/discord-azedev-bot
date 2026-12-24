@@ -30,7 +30,7 @@ const az = {
   expired_body:
     "Görüşü təsdiqləmək üçün cütlər elan olunandan sonra {days} gün vaxt var. Gələn dəfə görüşənədək!",
   waiting_title: "Qeyd olundu",
-  waiting_body: "İndi {user} də təsdiqləsə, mükafatı ikiniz də alacaqsınız.",
+  waiting_body: "{user} təsdiqləyən kimi mükafatı ikiniz də alacaqsınız.",
   waiting_gone:
     "{user} serverdən çıxıb, ona görə görüşü təsdiqləyə bilmir. Mükafat yalnız ikiniz də təsdiqləyəndə verilir.",
   waiting_thread:
@@ -56,6 +56,8 @@ const az = {
     "{users}, hələ görüşməmisinizsə, 15 dəqiqəlik söhbət də kifayətdir. Bu həftə alınmasa, eybi yoxdur: təsdiq {date} tarixinədək açıqdır.",
   nudge_answer:
     "{users}, {partner} burada sənə yazıb. Hələ görüşməmisinizsə, sənə uyğun vaxtı yaz: 15 dəqiqəlik söhbət də kifayətdir. Bu həftə alınmasa, bunu da yazmaq olar. Təsdiq {date} tarixinədək açıqdır.",
+  nudge_talked:
+    "{users}, görüşəndən sonra ikiniz də “Görüşdük” düyməsini basın. Təsdiq {date} tarixinədək açıqdır.",
   nudge_one:
     "{users}, həmsöhbətin artıq görüşü təsdiqləyib. Görüşmüsünüzsə, sən də “Görüşdük” düyməsini bas. Təsdiq {date} tarixinədək açıqdır.",
 };
@@ -115,6 +117,8 @@ const en: Record<keyof typeof az, string> = {
     "{users}, if you have not met yet, a 15-minute chat is plenty. If this week does not work out, that is fine: you can confirm until {date}.",
   nudge_answer:
     "{users}, {partner} has written to you here. If you have not met yet, say when it suits you: a 15-minute chat is plenty. If this week does not work out, that is fine to say too. You can confirm until {date}.",
+  nudge_talked:
+    "{users}, once you have met, both of you press “We met”. You can confirm until {date}.",
   nudge_one:
     "{users}, your partner confirmed that you met. If you did, press “We met” too. You can confirm until {date}.",
 };

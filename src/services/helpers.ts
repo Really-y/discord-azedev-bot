@@ -153,7 +153,13 @@ async function askHelpers(
   );
   // Nobody else: they may as well have talked about something else.
   const isUnsure = others.length === 0;
-  const helpers = isUnsure ? chooseHelpers(topics, available) : others;
+  const chosen = isUnsure ? chooseHelpers(topics, available) : others;
+  const sharedBy = (people: typeof chosen) =>
+    topics.filter((topic) => people.every((one) => one.topics.includes(topic)));
+  // An introduction is about what they have in common, so all of them must.
+  const helpers =
+    isIntro && sharedBy(chosen).length === 0 ? chosen.slice(0, 1) : chosen;
+  const named = isIntro ? sharedBy(helpers) : topics;
   const askedAt = new Date();
   // With the earlier parts of a question that was split over several messages.
   const claimed = await db.waitingMessage.updateMany({
@@ -174,7 +180,7 @@ async function askHelpers(
       {
         user: `<@${user.discordId}>`,
         helpers: helpers.map(({ discordId }) => `<@${discordId}>`).join(", "),
-        topics: topics.map((topic) => topicLabel(topic, lang)).join(", "),
+        topics: named.map((topic) => topicLabel(topic, lang)).join(", "),
       },
     ),
     components: [

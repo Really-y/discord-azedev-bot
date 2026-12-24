@@ -59,9 +59,12 @@ it("everyone talks, votes and spends time in voice", async () => {
   await discord.press(first, community, pulse, votes[4].custom_id);
   expect(await db.pulseResponse.count()).toBe(MEMBERS.length);
 
+  // Events arrive in order: once the bot answers a command, it knows who is in voice.
   discord.speak(first, voice.id);
+  await discord.command(first, general.id, "help");
   await harness.run(at(1, "15:02"), "cron/voiceActivity.js", "runVoiceTick");
   discord.speak(second, voice.id);
+  await discord.command(second, general.id, "help");
   await harness.run(at(1, "15:07"), "cron/voiceActivity.js", "runVoiceTick");
   const spoken = await db.dailyActivity.findMany({ where: { voiceMinutes: { gt: 0 } }, include: { user: true } });
   expect(spoken.map((row) => [row.user.discordId, row.voiceMinutes]).sort()).toEqual(

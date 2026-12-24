@@ -18,6 +18,7 @@ import {
   heatStrip,
   planWeek,
   strengths,
+  weekDrops,
   suggestsLiveSession,
 } from "../domain/health.js";
 import type {
@@ -33,7 +34,7 @@ import { isPulseDimension, pulseLevel } from "../domain/pulse.js";
 import { tHealth } from "../i18n/health.js";
 import { tPulse } from "../i18n/pulse.js";
 import type { Lang } from "../i18n/translate.js";
-import { loadCommunityHealth } from "../services/health.js";
+import { loadCommunityHealth, thanksSince } from "../services/health.js";
 import { isBotAdmin } from "../services/permissions.js";
 import { findOverlooked, MAX_OVERLOOKED } from "../services/waitingMessages.js";
 import { topicLabel, topicsWithoutHelper } from "../services/helpers.js";
@@ -60,6 +61,8 @@ export interface HealthView {
   dailyHour: number;
   /** Links to messages that nobody has answered for a day. */
   overlooked: { url: string; isNewcomer: boolean; helpersAsked: boolean }[];
+  /** Thanks since the step to thank more was given; 0 when it is another one. */
+  thanksSoFar: number;
   /** What they ask about and nobody has offered to help with. */
   uncoveredTopics: HelpTopic[];
 }
@@ -269,6 +272,9 @@ function placeNames(lang: Lang, { places, report }: HealthView) {
   };
 }
 
+/** As `done_helping` says. */
+const STEP_THANKS = 3;
+
 /** What to do, how, and how to tell that it is done. */
 function stepLines(
   lang: Lang,
@@ -286,10 +292,14 @@ function stepLines(
       : tHealth(lang, `${way}_${key}`, places);
   const hint = key === "daily_question" ? hourHint(lang, view) : "";
   const done = tHealth(lang, `done_${key}`, places);
-  const thanks = view.report.weekly.thanksGiven;
+  const { thanksSoFar } = view;
   const soFar =
-    key === "helping" && thanks
-      ? tHealth(lang, "thanks_so_far", { count: thanks.now })
+    key === "helping" && thanksSoFar
+      ? tHealth(
+          lang,
+          thanksSoFar < STEP_THANKS ? "thanks_so_far" : "thanks_reached",
+          { count: thanksSoFar },
+        )
       : "";
   return {
     title: `**${tHealth(lang, `step_${key}`)}**`,
@@ -310,7 +320,15 @@ function stepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
   const isOtherPoll =
     step.key === "pulse_low" && step.question !== report.pulse?.dimension;
   const lines = [
-    ...(step.isOptional ? [tHealth(lang, "optional"), ""] : []),
+    ...(step.isOptional
+      ? [
+          [
+            dropText(lang, report) ?? tHealth(lang, "no_problem"),
+            tHealth(lang, "optional"),
+          ].join(" "),
+          "",
+        ]
+      : []),
     title,
     ...(isNew ? [] : [tHealth(lang, "step_continues", { week: step.week })]),
     "",
@@ -350,6 +368,20 @@ function strengthLines(lang: Lang, report: HealthReport): string[] {
   return ["", tHealth(lang, "fine_strengths", { list: list.join("\n") })];
 }
 
+/** What the four-week figures do not show yet; null after an ordinary week. */
+function dropText(lang: Lang, report: HealthReport): string | null {
+  const drops = weekDrops(report);
+  if (drops.length === 0) return null;
+  const list = drops.map(({ key, now, before }) =>
+    tHealth(lang, "drop", {
+      name: tHealth(lang, `drop_${key}`),
+      now: now === "few" ? tHealth(lang, "under_five") : now,
+      before,
+    }),
+  );
+  return tHealth(lang, "weak_week", { list: list.join(", ") });
+}
+
 function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
   const { report } = view;
   if (view.overlooked.length > 0) {
@@ -374,8 +406,11 @@ function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
     );
   }
   return brandEmbed(
-    tHealth(lang, "fine_title"),
-    [tHealth(lang, "fine_body"), ...strengthLines(lang, report)].join("\n"),
+    tHealth(lang, weekDrops(report).length > 0 ? "step_title" : "fine_title"),
+    [
+      dropText(lang, report) ?? tHealth(lang, "fine_body"),
+      ...strengthLines(lang, report),
+    ].join("\n"),
   );
 }
 
@@ -532,9 +567,16 @@ export async function loadHealthView(guild: Guild): Promise<HealthView | null> {
         dailyParticipation: "few",
         weekly: { ...health.report.weekly, dailyAnswers: null },
       };
+  const plan = planWeek(report, health.given, dayKey(), isAnswerUrgent);
+  // Not while a single member could be told from the total.
+  const thanked =
+    plan.step?.key === "helping" && report.weekly.thanksGiven
+      ? plan.given.find(({ key }) => key === "helping")
+      : undefined;
   return {
     report,
-    plan: planWeek(report, health.given, dayKey(), isAnswerUrgent),
+    plan,
+    thanksSoFar: thanked ? await thanksSince(thanked.day) : 0,
     places: {
       welcome: channels.welcome,
       community: channels.community,

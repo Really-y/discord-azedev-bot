@@ -25,7 +25,8 @@ const az = {
     "Bu sual köhnə olduğu üçün xal yazılmır. Bugünkü sual: `/daily view`",
   answered_untracked:
     "Fəaliyyətinin qeydini dayandırmısan, ona görə xal yazılmadı.",
-  answered_fellow: "💬 {user} də cavab yazıb: [bax]({url}). Səndə necədir?",
+  answered_fellow:
+    "💬 Başqa bir cavab: {user}, [bax]({url}). Maraqlıdırsa, ona bir sual ver.",
   answered_first:
     "İlk cavab səninkidir. Kimsə ona cavab yazsa, bildiriş alacaqsan.",
   too_short_title: "Cavab çox qısadır",
@@ -100,7 +101,7 @@ const en: Record<keyof typeof az, string> = {
   answered_untracked:
     "You turned activity recording off, so no points were added.",
   answered_fellow:
-    "💬 {user} answered too: [have a look]({url}). Do you agree, or is it different for you?",
+    "💬 Another answer: {user}, [have a look]({url}). If it interests you, ask them something.",
   answered_first:
     "Yours is the first answer. You will be told when someone replies to it.",
   too_short_title: "That answer is too short",

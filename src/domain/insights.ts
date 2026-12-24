@@ -173,7 +173,7 @@ export function repliesInTen({ messages, replies }: Signals): number | null {
 
 export function collectSignals(
   rows: readonly ActivityDay[],
-  coffeeChats = 0,
+  coffeeDays: readonly string[] = [],
 ): Signals {
   const sum = (pick: (row: ActivityDay) => number) =>
     rows.reduce((total, row) => total + pick(row), 0);
@@ -182,7 +182,12 @@ export function collectSignals(
   ) as Record<StepSignal, number>;
   return {
     ...steps,
-    coffeeChats,
+    coffeeChats: coffeeDays.length,
+    // Whoever only met someone that day was not absent.
+    activeDays: new Set([
+      ...rows.filter(isOwnAction).map(({ day }) => day),
+      ...coffeeDays,
+    ]).size,
     messages: sum((row) => row.messages),
     questionsAnswered: sum((row) => row.questionsAnswered),
     voiceMinutes: sum((row) => row.voiceMinutes),
@@ -285,7 +290,7 @@ export function buildInsights(input: {
   const between = (from: string, to: string) =>
     collectSignals(
       input.rows.filter(({ day }) => day >= from && day < to),
-      input.coffeeDays?.filter((day) => day >= from && day < to).length,
+      input.coffeeDays?.filter((day) => day >= from && day < to),
     );
   const tomorrow = addDays(today, 1);
   const rows = input.rows.filter(({ day }) => day >= start && day <= today);

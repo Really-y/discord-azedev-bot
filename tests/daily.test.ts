@@ -344,14 +344,14 @@ describe("answering", () => {
       post(quiet, "ok"), popular, old,
     ];
     env.thread!.messages.fetch = vi.fn(async () => new Collection(messages.map((message) => [message.id, message])));
-    expect(await reply()).toContain(`<@${quiet.id}> də cavab yazıb: [bax](${old.url})`);
+    expect(await reply()).toContain(`<@${quiet.id}>, [bax](${old.url})`);
     messages.pop();
-    expect(await reply()).toContain(`<@${talked.id}> də cavab yazıb: [bax](${popular.url})`);
+    expect(await reply()).toContain(`<@${talked.id}>, [bax](${popular.url})`);
     // Someone who left is not named.
     await db.user.create({ data: { discordId: talked.id, username: "", leftAt: new Date() } });
-    expect(await reply()).not.toContain("də cavab yazıb");
+    expect(await reply()).not.toContain("Başqa bir cavab");
     env.thread!.messages.fetch = vi.fn(async () => { throw new Error("Missing Access"); });
-    expect(await reply()).not.toMatch(/də cavab yazıb|İlk cavab səninkidir/);
+    expect(await reply()).not.toMatch(/Başqa bir cavab|İlk cavab səninkidir/);
   });
 
   it("takes only replies to the question for answers when there is no thread", async () => {
@@ -365,7 +365,7 @@ describe("answering", () => {
     env.channel.messages.fetch = vi.fn(async () => new Collection([chat, answer].map((message) => [message.id, message])));
     const { interaction, run } = submit(env, env.question.id, fakeId(), "Mənim cavabım budur");
     await run();
-    expect(interaction.text()).toContain(`<@${author.id}> də cavab yazıb: [bax](url-answer)`);
+    expect(interaction.text()).toContain(`<@${author.id}>, [bax](url-answer)`);
   });
 
   it("keeps the first answer available when posting fails", async () => {

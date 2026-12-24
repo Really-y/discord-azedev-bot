@@ -170,6 +170,15 @@ describe("weekly round", () => {
     expect(pairs[0].week).toBe(WEEK);
   });
 
+  it("notifies whoever is left over, for whom this is the only message", async () => {
+    const users = await Promise.all(Array.from({ length: 3 }, () => addUser()));
+    const { channel, threads } = await round();
+    const paired = (threads[0].sent[0].allowedMentions!.users as string[]);
+    const left = users.map(({ discordId }) => discordId).filter((id) => !paired.includes(id));
+    expect(left).toHaveLength(1);
+    expect(channel.sent[0].allowedMentions).toEqual({ parse: [], users: left });
+  });
+
   it("lists the pairs silently and notifies each in a private thread", async () => {
     const users = await Promise.all(Array.from({ length: 4 }, () => addUser()));
     const { channel, threads } = await round();
@@ -178,7 +187,7 @@ describe("weekly round", () => {
     expect(message.content).not.toContain("@everyone");
     expect(message.content).not.toContain("name-");
     for (const { discordId } of users) expect(message.content).toContain(`<@${discordId}>`);
-    expect(message.allowedMentions).toEqual({ parse: [] });
+    expect(message.allowedMentions).toEqual({ parse: [], users: [] });
     expect(JSON.stringify(message)).toContain("coffee:join");
     expect(JSON.stringify(message)).toContain("coffee:leave");
     expect(threads).toHaveLength(2);
@@ -293,7 +302,7 @@ describe("weekly round", () => {
     const env = await round({ threads: false });
     expect(env.channel.sent).toHaveLength(2);
     const [list, notice] = env.channel.sent;
-    expect(list.allowedMentions).toEqual({ parse: [] });
+    expect(list.allowedMentions).toEqual({ parse: [], users: [] });
     expect(notice.allowedMentions.users.sort()).toEqual(users.map((u) => u.discordId).sort());
     expect(notice.embeds[0].description).toContain("**1.**");
     expect(JSON.stringify(notice)).toContain(`coffee:done:${WEEK}`);
@@ -586,6 +595,7 @@ describe("Sunday reminder", () => {
     wrote(a.discordId, b.discordId);
     await nudgePairs(client);
     expect(threads[0].sent[2].allowedMentions!.users).toHaveLength(2);
+    expect(threads[0].sent[2].content).toContain("görüşəndən sonra ikiniz də");
   });
 
   it("stays quiet for members who left the server or the programme, and for pairs without a thread", async () => {

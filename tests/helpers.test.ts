@@ -185,6 +185,30 @@ describe("asking for help", () => {
     expect(channel.sent[0].allowedMentions).toEqual({ users: [id], repliedUser: false });
   });
 
+  it("names only the topics that everyone called for a newcomer shares with them", async () => {
+    const { channel, run, helper } = setup();
+    const introduce = async () => {
+      const { id } = fakeUser();
+      const messageId = fakeId();
+      await db.user.create({ data: { discordId: id, username: "" } });
+      await addWaiting(id, { channelId: channel.id, messageId, topics: ["frontend", "career"] });
+      await noteMemberPost(id, messageId, "intro");
+      advance(HOUR);
+      await run();
+      return channel.sent.at(-1)!;
+    };
+    const front = await helper("frontend,design");
+    expect((await introduce()).content).toMatch(/Frontend\*\*/);
+    expect(channel.sent[0].content).not.toContain("Karyera");
+    // Two who have nothing in common are not called together.
+    await db.user.updateMany({ data: { helpAskedAt: null } });
+    await helper("career");
+    const call = await introduce();
+    expect(call.allowedMentions!.users).toHaveLength(1);
+    expect(call.content!.includes("Karyera")).toBe((call.allowedMentions!.users as string[])[0] !== front);
+    expect(call.content).not.toMatch(/Frontend.*Karyera|Karyera.*Frontend/);
+  });
+
   it("finds answers from while the bot was offline, but not talk with the author", async () => {
     const { channel, run, helper, ask } = setup();
     await helper("data");
