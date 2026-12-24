@@ -3,6 +3,7 @@ import { PermissionFlagsBits, PermissionsBitField } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ayarCommand } from "../src/commands/ayar.js";
 import { shopCommand } from "../src/commands/shop.js";
+import { celebrate } from "../src/services/celebrations.js";
 import { db } from "../src/services/database.js";
 import { roleForLevel, syncRoles } from "../src/services/gamification.js";
 import { loadCommunityHealth } from "../src/services/health.js";
@@ -172,6 +173,24 @@ it("gives the role of the highest level reached", async () => {
   await setSetting(SETTING_KEYS.elitRoleId, roles.elit);
   const expected = [[4, null], [5, "r5"], [9, "r5"], [10, "r10"], [19, "r10"], [20, "r20"], [50, "r20"]] as const;
   for (const [level, role] of expected) expect(await roleForLevel(level)).toBe(role);
+});
+
+it("hands out the role with the level, also to those who want no congratulations", async () => {
+  await setSetting(SETTING_KEYS.activMemberRoleId, "r5");
+  const guild = fakeGuild();
+  const member = Object.assign(fakeMember(), { guild });
+  guild.members.fetch = async () => member as never;
+  const role = { id: "r5", managed: false, permissions: new PermissionsBitField(0n) };
+  guild.members.me = { permissions: new PermissionsBitField(PermissionsBitField.All), roles: { highest: { comparePositionTo: () => 1 } } };
+  guild.roles.fetch = async () => role;
+  guild.roles.cache.set("r5", role);
+  await db.user.create({ data: { discordId: member.id, username: "", levelUpNotices: false } });
+  const send = vi.fn(async () => undefined);
+  await celebrate(guild as never, { send }, member.id, [{ type: "achievement", key: "mentor", emoji: "", points: 1 }], "az");
+  expect(member.roles.add).not.toHaveBeenCalled();
+  await celebrate(guild as never, { send }, member.id, [{ type: "level_up", level: 5 }], "az");
+  expect(member.roles.add).toHaveBeenCalledTimes(1);
+  expect(send).not.toHaveBeenCalled();
 });
 
 it("takes back the vote of someone whose data was already deleted", async () => {

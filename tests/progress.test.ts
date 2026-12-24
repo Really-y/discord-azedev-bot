@@ -5,7 +5,7 @@ import { noteMemberPost } from "../src/services/memberPosts.js";
 import { processMessage, processReaction } from "../src/services/messageActivity.js";
 import { deductPoints } from "../src/services/points.js";
 import { DAILY_PASSIVE_XP_CAP, XP_VALUES } from "../src/utils/constants.js";
-import { BOT_USER, fakeId, fakeMessage, fakeUser } from "./helpers/discord.js";
+import { BOT_USER, fakeChannel, fakeId, fakeMessage, fakeUser } from "./helpers/discord.js";
 
 let counter = 0;
 const newId = () => `p${++counter}`;
@@ -165,6 +165,19 @@ describe("messages", () => {
     expect(day).toMatchObject({ messages: 4, replies: 2, peopleReached: 1 });
   });
 
+  it("counts the same person and channel once a day, and again the next day", async () => {
+    const author = fakeUser(newId(), "regular");
+    const friend = fakeUser(newId(), "friend");
+    const channel = fakeChannel();
+    for (let i = 0; i < 4; i++) {
+      if (i === 2) advance(86_400_000);
+      await processMessage(fakeMessage({ author, channel, content: `Yaxşı nümunədir ${i}`, repliedUser: friend }) as never);
+      advance(60_000);
+    }
+    const days = await db.dailyActivity.findMany({ where: { user: { discordId: author.id } } });
+    expect(days.map(({ replies, peopleReached, channelsUsed }) => [replies, peopleReached, channelsUsed])).toEqual([[2, 1, 1], [2, 1, 1]]);
+  });
+
   it("credits replies to an answer the bot posted for someone", async () => {
     const author = fakeUser(fakeId(), "replier");
     const friend = fakeUser(fakeId(), "friend");
@@ -201,7 +214,8 @@ describe("messages", () => {
     const author = fakeUser();
     const xpAfter = async (content: string) => {
       await processMessage(fakeMessage({ author, content }) as never);
-      return (await user(author.id)).xp;
+      // Without the XP of a quest that a message may complete.
+      return (await db.dailyActivity.findFirstOrThrow({ where: { user: { discordId: author.id } } })).messageXp;
     };
     const first = await xpAfter("Bu gün testləri düzəltdim");
     expect(first).toBe(XP_VALUES.message);

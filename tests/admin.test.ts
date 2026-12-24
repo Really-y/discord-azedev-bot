@@ -98,6 +98,23 @@ describe("setup", () => {
     expect(await getGreeterRoleId()).not.toBe("");
   });
 
+  it("keeps chosen channels whatever they are called, and replaces those of another server", async () => {
+    const guild = setupGuild();
+    const chosen = addChannel(guild, "suallar");
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, chosen.id);
+    await setSetting(SETTING_KEYS.leaderboardChannelId, "elsewhere");
+    const { fetch } = guild.channels;
+    guild.channels.fetch = vi.fn(async (id: string) => {
+      if (id === "elsewhere") throw Object.assign(new Error("Missing Access"), { code: 50001 });
+      return fetch(id);
+    });
+    await ensureSetup(guild, "core", "az");
+    expect(guild.channels.create.mock.calls.map(([input]: any) => input.name)).toEqual(["coffee-roulette", "leaderboard"]);
+    const channels = await getChannelIds();
+    expect(channels.dailyQuestion).toBe(chosen.id);
+    expect(channels.leaderboard).not.toBe("elsewhere");
+  });
+
   it("adopts same-named items, but no public report channel or staff role", async () => {
     const guild = setupGuild();
     const welcome = addChannel(guild, "welcome");
