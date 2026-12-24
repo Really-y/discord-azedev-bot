@@ -43,14 +43,14 @@ const TOGGLES: readonly {
  * What each button saves. IDs name the wanted state rather than "toggle", so a
  * double click cannot flip a choice back.
  */
-const CHANGES: Record<string, Change> = {
-  "dm:on": { dmOptIn: true },
-  "dm:off": { dmOptIn: false },
-  "coffee:on": { coffeeOptIn: true },
-  "coffee:off": { coffeeOptIn: false },
-  "celebrate:on": { levelUpNotices: true },
-  "celebrate:off": { levelUpNotices: false },
-  "insights:off": { insightsConsentAt: null, insightsStep: null },
+const CHANGES: Record<string, () => Change> = {
+  "dm:on": () => ({ dmOptIn: true }),
+  "dm:off": () => ({ dmOptIn: false }),
+  "coffee:on": () => ({ coffeeOptIn: true, lastActive: new Date() }),
+  "coffee:off": () => ({ coffeeOptIn: false }),
+  "celebrate:on": () => ({ levelUpNotices: true }),
+  "celebrate:off": () => ({ levelUpNotices: false }),
+  "insights:off": () => ({ insightsConsentAt: null, insightsStep: null }),
 };
 
 interface PreferencesPanel {
@@ -178,7 +178,7 @@ export const preferencesComponents: ComponentHandler = {
           lastActive: new Date(),
           helpMissed: 0,
         }
-      : CHANGES[args.join(":")];
+      : CHANGES[args.join(":")]?.();
     if (!change) return;
     const preferences = await updatePreferences(
       {

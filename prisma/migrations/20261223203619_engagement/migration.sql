@@ -186,6 +186,7 @@ CREATE TABLE "new_User" (
     "lastStreakWeek" TEXT,
     "dmOptIn" BOOLEAN NOT NULL DEFAULT false,
     "coffeeOptIn" BOOLEAN NOT NULL DEFAULT false,
+    "coffeeJoinedAt" DATETIME,
     "levelUpNotices" BOOLEAN NOT NULL DEFAULT true,
     "trackingOptOut" BOOLEAN NOT NULL DEFAULT false,
     "insightsConsentAt" DATETIME,

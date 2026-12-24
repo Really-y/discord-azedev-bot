@@ -29,7 +29,7 @@ clichés and no guilt. Code, comments and commits are in English.
 
 | Choice | Based on |
 |---|---|
-| Alert greeters when a newcomer's first message has no reply for 20 minutes, and once more the next day | In six newsgroups, newcomers whose first post got a reply came back more often ([Joyce & Kraut 2006](https://doi.org/10.1111/j.1083-6101.2006.00033.x)). A correlation, not an experiment |
+| Alert greeters when a newcomer's first message has no reply for 20 minutes, and once more the next day unless members who know the topic were called: at most two posts by the bot under one message | In six newsgroups, newcomers whose first post got a reply came back more often ([Joyce & Kraut 2006](https://doi.org/10.1111/j.1083-6101.2006.00033.x)). A correlation, not an experiment |
 | Streaks count weeks, not days, and forgive a missed one; losses are never announced | Highlighting a broken streak lowers engagement, less so when it can be repaired ([Silverman & Barasch 2023](https://doi.org/10.1093/jcr/ucac029)). Weeks are a design judgement: a daily streak resets everyone who is here on working days only |
 | `/quests` links to messages nobody has answered, and the bot tells members about the first reply to what it posted for them | The same finding about replies: a reply only helps if it is written, and seen |
 | An unanswered question goes to two members who chose its topic, not to a role or everyone | The bystander effect: people help less when many others could ([Fischer et al. 2011](https://doi.org/10.1037/a0023304), a review of studies on emergencies). That it carries over to questions is our assumption |
@@ -127,7 +127,7 @@ skips overlapping runs.
 | `weeklyRecap` | Sun hourly 20–23 | `onceAWeek` |
 | `healthReport` | Mon hourly 9–20 | `onceAWeek`; then stores the step it gave in `Setting` (`HEALTH_STEPS`) |
 | `newcomerAlerts` | every 5 min, 09–23 | `NewcomerWatch.alertedAt`, `remindedAt` |
-| `helpers` | every 10 min, 09–22 | `WaitingMessage.askedAt`; each helper once in 24 hours |
+| `helpers` | every 10 min, 09–22 | `WaitingMessage.askedAt`; introductions first, each helper once in 24 hours, once a week after four calls without a reply to anyone |
 | `inactivityReminder` | daily 18:00 | `lastReminderAt`, at most two per absence |
 | `voiceActivity` | every 5 min | Needs at least two people who can hear each other |
 | `housekeeping` | daily 04:20 and at startup | Safe to repeat |

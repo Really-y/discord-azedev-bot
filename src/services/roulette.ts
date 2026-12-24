@@ -107,15 +107,17 @@ export function coffeeButtons(
 
 /** Members who were around for the previous round but got no pair in it. */
 async function findWaiting(
-  memberIds: readonly string[],
-  lastRound: { day: string; paired: ReadonlySet<string> } | null,
+  members: readonly { id: string; coffeeJoinedAt: Date | null }[],
+  lastRound: { at: Date; paired: ReadonlySet<string> } | null,
 ): Promise<Set<string>> {
   if (!lastRound) return new Set();
+  const { at, paired } = lastRound;
+  const lastDay = dayKey(at);
   const active = await db.dailyActivity.findMany({
     where: {
       day: {
-        gte: addDays(lastRound.day, -ROULETTE_ACTIVE_WINDOW_DAYS),
-        lte: lastRound.day,
+        gte: addDays(lastDay, -ROULETTE_ACTIVE_WINDOW_DAYS),
+        lte: lastDay,
       },
     },
     distinct: ["userId"],
@@ -123,7 +125,14 @@ async function findWaiting(
   });
   const wasActive = new Set(active.map((row) => row.userId));
   return new Set(
-    memberIds.filter((id) => wasActive.has(id) && !lastRound.paired.has(id)),
+    members
+      .filter(
+        ({ id, coffeeJoinedAt }) =>
+          wasActive.has(id) &&
+          !paired.has(id) &&
+          (coffeeJoinedAt === null || coffeeJoinedAt <= at),
+      )
+      .map(({ id }) => id),
   );
 }
 
@@ -146,7 +155,13 @@ export async function createPairs(
       coffeePairsAsUser1: { none: { week } },
       coffeePairsAsUser2: { none: { week } },
     },
-    select: { id: true, discordId: true, joinedAt: true, firstMessageAt: true },
+    select: {
+      id: true,
+      discordId: true,
+      joinedAt: true,
+      firstMessageAt: true,
+      coffeeJoinedAt: true,
+    },
   });
   if (users.length < 2) return { created: 0, sittingOut: null };
 
@@ -157,10 +172,10 @@ export async function createPairs(
   });
   const last = history[0];
   const waiting = await findWaiting(
-    users.map((user) => user.id),
+    users,
     last
       ? {
-          day: dayKey(last.pairedAt),
+          at: last.pairedAt,
           paired: new Set(
             history
               .filter((pair) => pair.week === last.week)

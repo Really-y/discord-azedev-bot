@@ -166,7 +166,10 @@ async function setParticipation(
   const { id: discordId, username } = interaction.user;
   const { trackingOptOut } = await updatePreferences(
     { discordId, username },
-    { coffeeOptIn: joining },
+    // Joining is a sign of life, also from someone who only reads.
+    joining
+      ? { coffeeOptIn: true, lastActive: new Date() }
+      : { coffeeOptIn: false },
   );
   const lang = await getLang();
   if (joining && trackingOptOut) {

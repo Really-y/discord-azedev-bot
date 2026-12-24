@@ -27,6 +27,8 @@ const MIN_WAIT_MS = 30 * MINUTE_MS;
  * hour, and spared no needless call for help.
  */
 const SAME_TALK_MS = 30 * MINUTE_MS;
+/** A question answered at once is a talk: it did not have to wait for help. */
+const HELP_AFTER_MS = 10 * MINUTE_MS;
 const MAX_AGE_MS = 7 * DAY_MS;
 const MAX_LINKS = 2;
 export const MAX_OVERLOOKED = 3;
@@ -76,8 +78,8 @@ export function asksEveryone(message: Message): boolean {
 /**
  * Takes messages off the list that this one answers. `target` is the member it
  * replies to, also when the bot stood in between. `isAnswer` tells whether
- * there was anything to take off, `helped` whether someone else had clearly
- * been answered.
+ * there was anything to take off, `helped` who has clearly got help
+ * they had to wait for.
  *
  * Without "reply" or a mention, a message counts as an answer only shortly
  * after the question or the bot's call for help. What is said hours later is
@@ -87,7 +89,7 @@ export function asksEveryone(message: Message): boolean {
 export async function closeWaiting(
   message: Message,
   target: ReplyTarget | null,
-): Promise<{ isAnswer: boolean; helped: boolean }> {
+): Promise<{ isAnswer: boolean; helped: string | null }> {
   const { channelId, author, content } = message;
   const others = { channelId, user: { discordId: { not: author.id } } };
   const recently = { gte: new Date(Date.now() - SAME_TALK_MS) };
@@ -156,20 +158,25 @@ export async function closeWaiting(
   }
   const settled = await db.waitingMessage.findMany({
     where: { OR: closed },
-    select: { messageId: true, user: { select: { discordId: true } } },
+    select: {
+      messageId: true,
+      createdAt: true,
+      user: { select: { discordId: true } },
+    },
   });
-  if (settled.length === 0) return { isAnswer: false, helped: false };
+  if (settled.length === 0) return { isAnswer: false, helped: null };
   await forgetWaiting(settled.map(({ messageId }) => messageId));
-  const isForOthers = settled.some(({ user }) => user.discordId !== author.id);
-  if (isForOthers) {
-    await db.user.updateMany({
-      where: { discordId: author.id, helpMissed: { gt: 0 } },
-      data: { helpMissed: 0 },
-    });
-  }
+  const fresh = Date.now() - HELP_AFTER_MS;
+  const helped = settled.find(
+    ({ createdAt, user }) =>
+      user.discordId !== author.id && createdAt.getTime() <= fresh,
+  );
   // Without a reply or a thread it may have been talk about something else.
   const isExplicit = target !== null || answered !== null;
-  return { isAnswer: true, helped: isForOthers && isExplicit };
+  return {
+    isAnswer: true,
+    helped: isExplicit && helped ? helped.user.discordId : null,
+  };
 }
 
 /** Forgets deleted messages, so that nobody is sent to them. */

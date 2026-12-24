@@ -8,10 +8,10 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 
 | Nə | Necə işləyir | Nə vaxt |
 |---|---|---|
-| **Yeni üzvün qarşılanması** | Tək bir asan sual və “Özünü təqdim et” düyməsi. İlk mesajına 20 dəqiqə cavab verən olmasa, “Greeter” rolu xəbərdar edilir, ertəsi gün bir dəfə də xatırladılır. Təqdimatına kimsə cavab yazanda yeni üzvə bildiriş gedir | Üzv qoşulanda |
+| **Yeni üzvün qarşılanması** | Tək bir asan sual və “Özünü təqdim et” düyməsi. İlk mesajına 20 dəqiqə cavab verən olmasa, “Greeter” rolu xəbərdar edilir, ertəsi gün bir dəfə də xatırladılır (bu vaxta qədər mövzunu bilən üzv çağırılıbsa, xatırladılmır). Təqdimatına kimsə cavab yazanda yeni üzvə bildiriş gedir | Üzv qoşulanda |
 | **Günün sualı** | AI-nin yazdığı sual (AI işləməsə, hazır suallardan biri), cavablar üçün ayrıca mövzu (thread). Heç kim cavab yazmasa, sual daha bir gün açıq qalır | Hər gün 10:00 (dəyişmək üçün: `/ayar daily-hour`) |
 | **Gündəlik tapşırıqlar** | 3 kiçik tapşırıq. Yeni üzvə asanları düşür, serverdə mümkün olmayan tapşırıq verilmir. `/quests` həm də cavab gözləyən real mesajların linkini göstərir | Hər gün |
-| **Suala kömək** | Üzv `/preferences`-də bildiyi mövzuları seçir (backend, dizayn, karyera...). O mövzuda sual bir saat cavabsız qalsa, bot iki nəfəri həmin kanala çağırır: hər kəsi gündə ən çoxu bir dəfə | 09:00–22:00 |
+| **Suala kömək** | Üzv `/preferences`-də bildiyi mövzuları seçir (backend, dizayn, karyera...). O mövzuda sual və ya yeni üzvün təqdimatı bir saat cavabsız qalsa, bot iki nəfəri həmin kanala çağırır, təqdimatlar birinci. Hər kəsi gündə ən çoxu bir dəfə, 4 çağırışa cavab yazmayanı həftədə bir dəfə | 09:00–22:00 |
 | **Seriya** | Ardıcıl aktiv həftələr. Həftədə bir gün yazmaq bəsdir, bir həftə buraxanda seriya itmir | Hər həftə |
 | **Birgə hədəf** | Adi həftədən bir az aşağı, yəni çatmaq mümkün olan hədəf; töhfə verən hər kəsə eyni mükafat | Bazar ertəsi 10:30 |
 | **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Çərşənbə axşamı 12:00 – cümə axşamı 12:00 |

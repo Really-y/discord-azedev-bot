@@ -20,7 +20,7 @@ const az = {
   insights_on: "**Razılıq vermisən.** İcmalı yalnız sən görürsən.",
   topics_name: "🙋 Kömək mövzuları",
   topics_on:
-    "{topics}\nBu mövzulardan birində sual və ya yeni üzvün təqdimatı bir saat cavabsız qalsa, bot səni həmin kanalda çağıra bilər: gündə ən çoxu bir dəfə.",
+    "{topics}\nBu mövzulardan birində sual və ya yeni üzvün təqdimatı bir saat cavabsız qalsa, bot səni həmin kanalda çağıra bilər: gündə ən çoxu bir dəfə. Cavab yazmağa vaxtın olmasa, bot səni daha az çağıracaq.",
   topics_off:
     "Seçilməyib. Bildiyin mövzuları aşağıdan seç: həmin mövzularda sual və ya yeni üzvün təqdimatı bir saat cavabsız qalsa, bot səni çağıra bilər, gündə ən çoxu bir dəfə.",
   topics_placeholder: "Hansı mövzularda kömək edə bilərsən?",
@@ -58,7 +58,7 @@ const en: Record<keyof typeof az, string> = {
   insights_on: "**You gave consent.** Only you can see the summary.",
   topics_name: "🙋 Topics you help with",
   topics_on:
-    "{topics}\nWhen a question or a newcomer's introduction on one of these goes unanswered for an hour, the bot may mention you in that channel, once a day at most.",
+    "{topics}\nWhen a question or a newcomer's introduction on one of these goes unanswered for an hour, the bot may mention you in that channel, once a day at most. If you have no time to answer, it will call you less often.",
   topics_off:
     "None. Pick the topics you know below, and the bot may mention you when a question or a newcomer's introduction on them goes unanswered for an hour, once a day at most.",
   topics_placeholder: "Which topics can you help with?",

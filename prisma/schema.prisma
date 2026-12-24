@@ -35,6 +35,8 @@ model User {
   // Preferences. Anything that contacts or analyses a member is opt-in.
   dmOptIn           Boolean   @default(false)
   coffeeOptIn       Boolean   @default(false)
+  /// When they last joined: only those who were in for a draw waited in vain.
+  coffeeJoinedAt    DateTime?
   levelUpNotices    Boolean   @default(true)
   trackingOptOut    Boolean   @default(false)
   insightsConsentAt DateTime?
@@ -45,7 +47,7 @@ model User {
   /// Topics the member offered to help with, as "backend,design".
   helpTopics  String?
   helpAskedAt DateTime?
-  /// Calls for help since they last answered anyone. Never shown to anyone.
+  /// Calls for help since they last answered anyone. Shown only in the member's own export.
   helpMissed        Int       @default(0)
 
   // Re-engagement DM throttling

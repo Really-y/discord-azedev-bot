@@ -60,9 +60,10 @@ export function updatePreferences(
     const current = await getPreferences(discordId);
     if (current.trackingOptOut) return current;
     await ensureUser(discordId, username);
+    const joinsCoffee = change.coffeeOptIn && !current.coffeeOptIn;
     return db.user.update({
       where: { discordId },
-      data: change,
+      data: { ...change, ...(joinsCoffee && { coffeeJoinedAt: new Date() }) },
       select: PREFERENCE_COLUMNS,
     });
   });

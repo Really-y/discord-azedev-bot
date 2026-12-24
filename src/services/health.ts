@@ -12,7 +12,7 @@ const PULSE_FRESH_DAYS = 14;
 const REPLY_GRACE_MS = 24 * 60 * 60 * 1000;
 
 /** Raised when the report changes shape, so an older snapshot is not read. */
-const SNAPSHOT_VERSION = 2;
+const SNAPSHOT_VERSION = 3;
 
 interface Snapshot {
   version: number;

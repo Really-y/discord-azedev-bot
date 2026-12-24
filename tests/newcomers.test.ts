@@ -4,6 +4,7 @@ import { onboardingComponents } from "../src/components/onboarding.js";
 import { runNewcomerAlerts } from "../src/cron/newcomerAlerts.js";
 import { guildMemberAddEvent } from "../src/events/guildMemberAdd.js";
 import { guildMemberRemoveEvent } from "../src/events/guildMemberRemove.js";
+import { noteMemberPost } from "../src/services/memberPosts.js";
 import { db } from "../src/services/database.js";
 import { findMemberPost } from "../src/services/memberPosts.js";
 import { processMessage } from "../src/services/messageActivity.js";
@@ -317,7 +318,9 @@ describe("greeter alerts", () => {
     await addWaiting(id, { channelId: channel.id, messageId, topics: ["data"] });
     advance(30 * MINUTE);
     await runNewcomerAlerts(client);
-    await db.waitingMessage.update({ where: { messageId }, data: { askedAt: new Date() } });
+    // The call stays known when a greeting without "reply" takes the message off the list.
+    await noteMemberPost(id, fakeId(), "question");
+    await db.waitingMessage.deleteMany({ where: { messageId } });
     advance(24 * 60 * MINUTE);
     await runNewcomerAlerts(client);
     expect(channel.sent).toHaveLength(1);

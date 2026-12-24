@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { preferencesComponents } from "../src/components/preferences.js";
 import { chooseHelpers, HELP_TOPICS, joinTopics, parseTopics, topicsOf } from "../src/domain/helpTopics.js";
 import { db } from "../src/services/database.js";
-import { askAboutWaitingQuestions } from "../src/services/helpers.js";
+import { askAboutWaitingQuestions, topicsWithoutHelper } from "../src/services/helpers.js";
 import { noteMemberPost } from "../src/services/memberPosts.js";
 import { processMessage } from "../src/services/messageActivity.js";
 import { addWaiting } from "../src/services/waitingMessages.js";
@@ -143,6 +143,30 @@ describe("asking for help", () => {
     await run();
     expect(channel.sent[0].content).toContain(`<@${id}>, <@${newcomer.id}> özünü təqdim edib və ortaq mövzunuz var`);
     expect(channel.sent[0].allowedMentions).toEqual({ users: [id], repliedUser: false });
+  });
+
+  it("asks again after an outage, but not when the message is the problem", async () => {
+    const { channel, run, helper, ask } = setup();
+    await helper("data");
+    await ask();
+    advance(HOUR);
+    const { send } = channel;
+    channel.send = vi.fn().mockRejectedValue(Object.assign(new Error("Bad Gateway"), { status: 502 }));
+    await run();
+    expect((await db.waitingMessage.findFirstOrThrow()).askedAt).toBeNull();
+    channel.send = vi.fn().mockRejectedValue(Object.assign(new Error("Unknown Message"), { status: 400 }));
+    await run();
+    channel.send = send;
+    await run();
+    expect(channel.sent).toHaveLength(0);
+  });
+
+  it("counts a topic as covered only by someone who is still around", async () => {
+    const { helper } = setup();
+    await db.user.updateMany({ data: { helpTopics: null } });
+    await helper("data");
+    await helper("design", { lastActive: new Date(Date.now() - 20 * 24 * HOUR) });
+    expect(await topicsWithoutHelper(["data", "design", "design"])).toEqual(["design"]);
   });
 
   it("puts introductions first", async () => {

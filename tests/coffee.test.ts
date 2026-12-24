@@ -218,6 +218,25 @@ describe("weekly round", () => {
     expect(await db.coffeePair.count()).toBe(2);
   });
 
+  it("pairs the one left over on Saturday also when two others join", async () => {
+    const early = await Promise.all(Array.from({ length: 3 }, () => addUser()));
+    // Active members, so that only the time they joined tells them apart.
+    const late = await Promise.all(Array.from({ length: 2 }, () => addUser({ coffeeOptIn: false, lastActive: null })));
+    for (const { id } of [...early, ...late]) {
+      await db.dailyActivity.create({ data: { userId: id, day: dayKey(), messages: 1 } });
+    }
+    const env = await round();
+    const friday = await db.coffeePair.findFirstOrThrow();
+    const left = early.find(({ id }) => id !== friday.user1Id && id !== friday.user2Id)!;
+    vi.setSystemTime(new Date(FRIDAY.getTime() + 3_600_000));
+    // Joining is enough to be drawn, also for someone who only reads.
+    for (const { discordId } of late) await click(discordId, "join");
+    vi.setSystemTime(new Date(FRIDAY.getTime() + 24 * 3_600_000));
+    await runLateCoffee(env.client);
+    expect(env.channel.sent).toHaveLength(2);
+    expect(env.channel.sent[1].content).toContain(`<@${left.discordId}>`);
+  });
+
   it("says nothing on Saturday when only one member is without a partner", async () => {
     await Promise.all(Array.from({ length: 3 }, () => addUser()));
     const env = await round();

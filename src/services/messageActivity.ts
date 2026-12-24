@@ -1,5 +1,6 @@
 import type { Message } from "discord.js";
 import { claimDailyAnswer } from "./dailyQuestion.js";
+import { noteHelperAnswered } from "./helpers.js";
 import { noteFirstMessage, noteReplyTo, recordReply } from "./newcomers.js";
 import { isOptedOut, recordHour, track } from "./progress.js";
 import type { ProgressEvent } from "./progress.js";
@@ -22,6 +23,7 @@ const COUNT_SPACING_MS = 8_000;
 interface MemberDay {
   day: string;
   people: Set<string>;
+  helped: Set<string>;
   channels: Set<string>;
   reactedTo: Set<string>;
   lastCountedAt: number;
@@ -47,6 +49,7 @@ function memberDay(discordId: string): MemberDay {
     entry = {
       day,
       people: new Set(),
+      helped: new Set(),
       channels: new Set(),
       reactedTo: new Set(),
       lastCountedAt: 0,
@@ -90,6 +93,8 @@ export async function processMessage(
   if (!isMeaningful(message.content) && message.attachments.size === 0) {
     return [];
   }
+
+  if (target || isAnswer) await noteHelperAnswered(discordId);
 
   const now = Date.now();
   const entry = memberDay(discordId);
@@ -142,9 +147,10 @@ export async function processMessage(
     }
   }
 
-  // A newcomer's message already counts, and for more.
+  // A newcomer's message already counts, and for more. Once per member per day,
+  // so that two people cannot collect it from each other.
   if (helped && !repeated && !metrics.newcomerReplies) {
-    metrics.questionsAnswered = 1;
+    metrics.questionsAnswered = addNew(entry.helped, helped);
   }
 
   const answered = await claimDailyAnswer({

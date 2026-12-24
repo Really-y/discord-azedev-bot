@@ -309,15 +309,16 @@ export async function findWaitingNewcomers(
   });
   // Someone was already asked by name: a third appeal by the bot under the same
   // message would not bring a person either.
-  const asked = await db.waitingMessage.findMany({
+  const calls = await db.memberPost.findMany({
     where: {
-      messageId: { in: watches.map(({ messageId }) => messageId) },
-      askedAt: { not: null },
+      kind: "question",
+      userId: { in: watches.map(({ userId }) => userId) },
     },
   });
-  const wasAsked = new Set(asked.map(({ messageId }) => messageId));
+  const wasAsked = ({ userId, createdAt }: (typeof watches)[number]) =>
+    calls.some((call) => call.userId === userId && call.createdAt >= createdAt);
   const open = alertedBefore
-    ? watches.filter(({ messageId }) => !wasAsked.has(messageId))
+    ? watches.filter((watch) => !wasAsked(watch))
     : watches;
   return open.slice(0, limit).map(({ userId, channelId, messageId, user }) => ({
     userId,

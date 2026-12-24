@@ -97,18 +97,41 @@ async function availableHelpers(
     }));
 }
 
-/** Which of these topics nobody has offered to help with. */
+/** Which of these topics nobody who is still around has offered to help with. */
 export async function topicsWithoutHelper(
   topics: readonly HelpTopic[],
 ): Promise<HelpTopic[]> {
   const helpers = await db.user.findMany({
-    where: { helpTopics: { not: null }, trackingOptOut: false, leftAt: null },
+    where: {
+      helpTopics: { not: null },
+      trackingOptOut: false,
+      leftAt: null,
+      lastActive: { gte: new Date(Date.now() - RECENTLY_ACTIVE_MS) },
+    },
     select: { helpTopics: true },
   });
   const covered = new Set(
     helpers.flatMap(({ helpTopics }) => parseTopics(helpTopics)),
   );
   return [...new Set(topics)].filter((topic) => !covered.has(topic));
+}
+
+/** Whoever answers people again is asked as often as before. */
+export async function noteHelperAnswered(discordId: string): Promise<void> {
+  await db.user.updateMany({
+    where: { discordId, helpMissed: { gt: 0 } },
+    data: { helpMissed: 0 },
+  });
+}
+
+/** The server's fault, not that of the message: worth another try later. */
+function isOutage(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "status" in error &&
+    typeof error.status === "number" &&
+    error.status >= 500
+  );
 }
 
 async function askHelpers(
@@ -140,7 +163,7 @@ async function askHelpers(
     .setCustomId("prefs:open")
     .setLabel(tHelpers(lang, "join"))
     .setStyle(ButtonStyle.Secondary);
-  const { id } = await channel.send({
+  const call = {
     content: tHelpers(lang, isIntro ? "ask_intro" : "ask", {
       user: `<@${user.discordId}>`,
       helpers: helpers.map(({ discordId }) => `<@${discordId}>`).join(", "),
@@ -154,6 +177,15 @@ async function askHelpers(
       users: helpers.map(({ discordId }) => discordId),
       repliedUser: false,
     },
+  };
+  const { id } = await channel.send(call).catch(async (error: unknown) => {
+    if (isOutage(error)) {
+      await db.waitingMessage.updateMany({
+        where: { channelId, userId, askedAt },
+        data: { askedAt: null },
+      });
+    }
+    throw error;
   });
   // Helpers may reply to this message instead of the question.
   await noteMemberPost(user.discordId, id, "question");

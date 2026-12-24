@@ -309,8 +309,16 @@ describe("messages waiting for an answer", () => {
     const first = await write({ author, channel, content: QUESTION });
     await write({ author: helper, channel, content: "Mən də baxıram buna" });
     expect(await answered()).toBe(0);
+    const quick = await write({ author, channel, content: "Oyun nə vaxt başlayır?" });
+    await write({ author: helper, channel, content: "Saat birdə başlayır", repliedUser: author, referenceId: quick.id });
+    expect(await answered()).toBe(0);
     const second = await write({ author, channel, content: "Bəs bu xətanı necə tapım?" });
+    advance(HOUR);
     await write({ author: helper, channel, content: "Log faylına bax", repliedUser: author, referenceId: second.id });
+    expect(await answered()).toBe(1);
+    const third = await write({ author, channel, content: "Server niyə açılmır görəsən?" });
+    advance(HOUR);
+    await write({ author: helper, channel, content: "Portu yoxla", repliedUser: author, referenceId: third.id });
     expect(await answered()).toBe(1);
     expect(first.id).not.toBe(second.id);
   });
