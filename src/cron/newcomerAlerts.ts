@@ -16,6 +16,7 @@ import { getGreeterRoleId, getLang } from "../services/settings.js";
 import { logger } from "../utils/logger.js";
 import { isOutage, wasNotSent } from "../utils/outage.js";
 import { localHour } from "../utils/time.js";
+import { errorText } from "../utils/errorText.js";
 
 const MINUTE_MS = 60_000;
 const MIN_WAIT_MS = 20 * MINUTE_MS;
@@ -106,7 +107,7 @@ export async function runNewcomerAlerts(client: Client): Promise<void> {
       await alertGreeters(client, newcomer, roleId, kind);
     } catch (error) {
       logger.warn("Could not post newcomer alert", {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       });
     }
   }

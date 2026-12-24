@@ -6,6 +6,7 @@ import { processMessage } from "../services/messageActivity.js";
 import { getLang } from "../services/settings.js";
 import { PREFIX } from "../utils/constants.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 /** "!play" is for some other bot, while "!!! Salam" is just a message. */
 const LOOKS_LIKE_COMMAND = new RegExp(`^${PREFIX}\\p{L}`, "u");
@@ -45,10 +46,9 @@ export const messageCreateEvent = {
         );
       }
     } catch (error) {
-      logger.error(
-        `[messageCreate] ${error instanceof Error ? error.message : String(error)}`,
-        { stack: error instanceof Error ? error.stack : undefined },
-      );
+      logger.error(`[messageCreate] ${errorText(error)}`, {
+        stack: error instanceof Error ? error.stack : undefined,
+      });
     }
   },
 };

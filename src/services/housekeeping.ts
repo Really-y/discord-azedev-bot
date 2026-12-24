@@ -1,4 +1,4 @@
-import { db } from "./database.js";
+import { db, readNote, writeNote } from "./database.js";
 import { THANKS_ENTRY } from "./kudos.js";
 import { forgetGoneMembers } from "./memberData.js";
 import { forgetOldPosts } from "./memberPosts.js";
@@ -10,8 +10,7 @@ const KEEP_QUESTS_DAYS = 90;
 
 /** Rewriting the file stops all writes for a moment, so once a day is enough. */
 export async function cleanUpIfMissed(): Promise<void> {
-  const last = await db.setting.findUnique({ where: { key: KEY } });
-  if (last?.value !== dayKey()) await cleanUp();
+  if ((await readNote(KEY)) !== dayKey()) await cleanUp();
 }
 
 /**
@@ -36,10 +35,5 @@ export async function cleanUp(): Promise<void> {
   });
   await forgetOldWaiting();
   await db.$executeRaw`VACUUM`;
-  const value = dayKey();
-  await db.setting.upsert({
-    where: { key: KEY },
-    update: { value },
-    create: { key: KEY, value },
-  });
+  await writeNote(KEY, dayKey());
 }

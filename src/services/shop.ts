@@ -8,6 +8,7 @@ import type { RoleProblem } from "./setup.js";
 import { withLock } from "../utils/lock.js";
 import { logger } from "../utils/logger.js";
 import { foldCase } from "../utils/text.js";
+import { errorText } from "../utils/errorText.js";
 
 /** Five rows of five buttons would fit; a shorter list is easier to choose from. */
 export const MAX_SHOP_ROLES = 20;
@@ -71,7 +72,7 @@ async function grant(member: GuildMember, roleId: string): Promise<boolean> {
     return true;
   } catch (error) {
     logger.error(`Could not grant shop role ${roleId}`, {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     return false;
   }

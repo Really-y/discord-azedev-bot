@@ -11,6 +11,7 @@ import { recordReply } from "./newcomers.js";
 import { getLang } from "./settings.js";
 import { tReplies } from "../i18n/replies.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 export interface ReplyTarget {
   discordId: string;
@@ -115,7 +116,7 @@ export async function passOnReply(
     await noteMemberPost(message.author.id, notice.id, "message");
   } catch (error) {
     logger.warn("Could not pass on a reply", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
   }
 }

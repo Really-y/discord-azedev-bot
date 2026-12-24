@@ -16,6 +16,7 @@ import type { Lang } from "../i18n/translate.js";
 import { withLock } from "../utils/lock.js";
 import { logger } from "../utils/logger.js";
 import { messageUrl, plainText } from "../utils/text.js";
+import { errorText } from "../utils/errorText.js";
 
 /** By the names that Discord shows in its settings. */
 const SERVER_PERMISSIONS = {
@@ -151,7 +152,7 @@ export function announceSession(
       return { status: "posted", url };
     } catch (error) {
       logger.warn("Could not announce a live session", {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       });
       return { status: "failed" };
     }

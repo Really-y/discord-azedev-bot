@@ -37,6 +37,7 @@ import { brandEmbed, infoEmbed, successEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
 import { messageUrl, plainText } from "../utils/text.js";
 import { isTimedOut } from "../utils/timeout.js";
+import { errorText } from "../utils/errorText.js";
 
 /** Escaping can double the length, and a field holds 1024 characters. */
 const ANSWER_MAX = 400;
@@ -255,7 +256,7 @@ async function submitIntro(
     messageId = posted.id;
   } catch (error) {
     logger.warn("Could not post introduction", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     await releaseIntro(claim.entryId);
     await say("failed");

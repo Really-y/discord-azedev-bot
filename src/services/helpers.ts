@@ -22,6 +22,7 @@ import type { Lang } from "../i18n/translate.js";
 import { logger } from "../utils/logger.js";
 import { wasNotSent } from "../utils/outage.js";
 import { dayKey, localHour, weekdayIndex } from "../utils/time.js";
+import { errorText } from "../utils/errorText.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -253,7 +254,7 @@ export async function askAboutWaitingQuestions(client: Client): Promise<void> {
       await askHelpers(client, question, isIntro);
     } catch (error) {
       logger.warn("Could not ask helpers", {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       });
     }
   }

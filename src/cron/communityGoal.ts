@@ -20,6 +20,7 @@ import { brandEmbed } from "../utils/embedBuilder.js";
 import { withLock } from "../utils/lock.js";
 import { logger } from "../utils/logger.js";
 import { addDays, dayKey, localHour, weekdayIndex } from "../utils/time.js";
+import { errorText } from "../utils/errorText.js";
 
 /** Until Thursday, last week's goal can still be completed and paid. */
 const SETTLE_UNTIL_WEEKDAY = 3;
@@ -92,7 +93,7 @@ async function posted(post: () => Promise<void>): Promise<boolean> {
     return true;
   } catch (error) {
     logger.error("Could not post community goal", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     return false;
   }

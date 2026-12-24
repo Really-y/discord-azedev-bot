@@ -310,4 +310,3 @@ const en: Record<keyof typeof az, string> = {
 };
 
 export const tInsights = createTranslator({ az, en });
-

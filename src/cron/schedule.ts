@@ -2,6 +2,7 @@ import cron from "node-cron";
 import { TIMEZONE } from "../utils/constants.js";
 import { untilDone } from "../utils/inFlight.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 /**
  * Schedules a job in the community timezone. A run that throws is logged, and a
@@ -25,7 +26,7 @@ export function scheduleJob(
         await untilDone(run);
       } catch (error) {
         logger.error(`${name} failed`, {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorText(error),
           stack: error instanceof Error ? error.stack : undefined,
         });
       } finally {

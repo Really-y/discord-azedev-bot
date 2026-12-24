@@ -24,14 +24,26 @@ export async function checkDatabase(): Promise<void> {
 }
 
 /**
+ * What the bot has to remember between runs, such as the last week of a job.
+ * It shares a table with the settings but has no value in .env.
+ */
+export async function readNote(key: string): Promise<string | null> {
+  const row = await db.setting.findUnique({ where: { key } });
+  return row?.value ?? null;
+}
+
+export async function writeNote(key: string, value: string): Promise<void> {
+  await db.setting.upsert({
+    where: { key },
+    update: { value },
+    create: { key, value },
+  });
+}
+
+/**
  * Throws when nothing can be written, for example on a full disk. To be called
  * before a post that is only remembered afterwards.
  */
 export async function checkWritable(): Promise<void> {
-  const value = new Date().toISOString();
-  await db.setting.upsert({
-    where: { key: "LAST_WRITE" },
-    update: { value },
-    create: { key: "LAST_WRITE", value },
-  });
+  await writeNote("LAST_WRITE", new Date().toISOString());
 }

@@ -37,6 +37,7 @@ import {
 import { logger } from "../utils/logger.js";
 import { plainText } from "../utils/text.js";
 import { dayKey } from "../utils/time.js";
+import { errorText } from "../utils/errorText.js";
 
 /** Discord's limit for both the name and the place of an event. */
 const TEXT_MAX = 100;
@@ -189,7 +190,7 @@ async function submit(
     });
   } catch (error) {
     logger.error("Could not create a live session", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     await refuse(tLiveSession(lang, "problem_failed"));
     return;

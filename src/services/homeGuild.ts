@@ -1,5 +1,5 @@
 import type { Client } from "discord.js";
-import { db } from "./database.js";
+import { readNote, writeNote } from "./database.js";
 import { logger } from "../utils/logger.js";
 
 const KEY = "HOME_GUILD_ID";
@@ -26,15 +26,15 @@ export function isHomeGuild(guildId: string): boolean {
 export async function resolveHomeGuild(client: Client): Promise<void> {
   if (process.env.DISCORD_GUILD_ID) return;
   const guilds = client.guilds.cache;
-  const saved = await db.setting.findUnique({ where: { key: KEY } });
-  if (saved && guilds.has(saved.value)) {
-    pinned = saved.value;
+  const saved = await readNote(KEY);
+  if (saved && guilds.has(saved)) {
+    pinned = saved;
     return;
   }
   if (saved) {
     pinned = null;
     logger.error(
-      `The bot is no longer in its server ${saved.value} and serves no other one. To move it, set DISCORD_GUILD_ID`,
+      `The bot is no longer in its server ${saved} and serves no other one. To move it, set DISCORD_GUILD_ID`,
     );
     return;
   }
@@ -49,10 +49,6 @@ export async function resolveHomeGuild(client: Client): Promise<void> {
     return;
   }
   pinned = only.id;
-  await db.setting.upsert({
-    where: { key: KEY },
-    update: { value: only.id },
-    create: { key: KEY, value: only.id },
-  });
+  await writeNote(KEY, only.id);
   logger.info(`Serving ${only.id}. Set DISCORD_GUILD_ID to change it`);
 }

@@ -35,6 +35,7 @@ import {
 } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
 import { isTimedOut } from "../utils/timeout.js";
+import { errorText } from "../utils/errorText.js";
 
 const MIN_ANSWER_LENGTH = 10;
 const MAX_ANSWER_LENGTH = 1000;
@@ -256,7 +257,7 @@ async function togglePing(interaction: ButtonInteraction): Promise<void> {
     await (hadRole ? roles.remove(roleId) : roles.add(roleId));
   } catch (error) {
     logger.warn("Could not change the ping role", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     await interaction.editReply({
       embeds: [

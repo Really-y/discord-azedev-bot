@@ -1,4 +1,4 @@
-import { checkWritable, db } from "../services/database.js";
+import { checkWritable, readNote, writeNote } from "../services/database.js";
 import { dayKey, isoWeek } from "../utils/time.js";
 
 /**
@@ -13,13 +13,8 @@ export async function onceAWeek(
 ): Promise<void> {
   const key = `LAST_RUN:${job}`;
   const value = isoWeek(dayKey());
-  const last = await db.setting.findUnique({ where: { key } });
-  if (last?.value === value) return;
+  if ((await readNote(key)) === value) return;
   await checkWritable();
   if (!(await run())) return;
-  await db.setting.upsert({
-    where: { key },
-    update: { value },
-    create: { key, value },
-  });
+  await writeNote(key, value);
 }

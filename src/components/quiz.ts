@@ -30,6 +30,7 @@ import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
 import { mayPostHere, refuseShare } from "../utils/share.js";
+import { errorText } from "../utils/errorText.js";
 
 const PREFIX = "quiz";
 const LETTERS = ["A", "B", "C", "D"] as const;
@@ -297,7 +298,7 @@ async function postResult(
     return true;
   } catch (error) {
     logger.warn("Could not share quiz result", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     return false;
   }

@@ -12,6 +12,7 @@ import { getLang } from "../services/settings.js";
 import { ensureSetup } from "../services/setup.js";
 import { BOT_STATUS_TEXT } from "../utils/constants.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 export const readyEvent = {
   name: Events.ClientReady,
@@ -68,7 +69,7 @@ async function catchUp(name: string, run: () => Promise<void>): Promise<void> {
     await run();
   } catch (error) {
     logger.error(`Startup step failed: ${name}`, {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
   }
 }
@@ -93,7 +94,7 @@ export async function loadMembers(guild: Guild, tries = 1): Promise<void> {
   } catch (error) {
     const isLast = tries >= MEMBERS_TRIES;
     logger.warn("Could not load the member list", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
       next: isLast ? "none" : `in ${MEMBERS_RETRY_MS / 1000} s`,
     });
     if (isLast) return;

@@ -17,6 +17,7 @@ import { fetchSendable, fetchTextChannel } from "../services/setup.js";
 import { logger } from "../utils/logger.js";
 import { isOutage } from "../utils/outage.js";
 import { dayKey, localHour } from "../utils/time.js";
+import { errorText } from "../utils/errorText.js";
 
 /**
  * Opens the pulse on Tuesday 12:00 and closes it on Thursday 12:00. It runs
@@ -89,7 +90,7 @@ async function announceResult(
     await markPulseAnnounced(pulse.id);
   } catch (error) {
     logger.warn("pulse: could not post the result", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
   }
 }

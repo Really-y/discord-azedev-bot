@@ -94,26 +94,36 @@ export function sameQuestion({
   } satisfies Prisma.WaitingMessageWhereInput;
 }
 
+/** What was said shortly before now, or called for by the bot. */
+function justNow() {
+  const recently = { gte: new Date(Date.now() - SAME_TALK_MS) };
+  return [{ createdAt: recently }, { askedAt: recently }];
+}
+
+/** Messages of others in the channel. */
+const fromOthers = ({ channelId, author }: Message) =>
+  // "NOT IN (one member)" is an index lookup; "<> author" reads every member.
+  ({ channelId, NOT: { user: { discordId: author.id } } });
+
+const saysSomething = ({ content, attachments }: Message): boolean =>
+  isMeaningful(content) || attachments.size > 0;
+
 /**
- * Takes messages off the list that this one answers, or may answer. `target` is
- * the member it replies to, also when the bot stood in between. `isAnswer` tells
- * whether there was anything to take off, `helped` who has clearly got help
- * they had to wait for.
- *
- * Without "reply" or a mention, a message counts as an answer only shortly
- * after the question or the bot's call for help. What is said hours later is
- * mostly about something else, and an open question that nobody is shown again
- * stays open forever.
+ * Which waiting messages this one clearly answers: `closed` as conditions,
+ * `greeted` as the first messages of the newcomers it greets. `answered` is the
+ * one it replies to, or whose thread it is in.
  */
-export async function closeWaiting(
+async function whatItAnswers(
   message: Message,
   target: ReplyTarget | null,
-): Promise<{ isAnswer: boolean; helped: string | null }> {
+): Promise<{
+  closed: Prisma.WaitingMessageWhereInput[];
+  greeted: string[];
+  answered: WaitingMessage | null;
+}> {
   const { channelId, author, content } = message;
-  // "NOT IN (one member)" is an index lookup; "<> author" reads every member.
-  const others = { channelId, NOT: { user: { discordId: author.id } } };
-  const recently = { gte: new Date(Date.now() - SAME_TALK_MS) };
-  const recent = [{ createdAt: recently }, { askedAt: recently }];
+  const others = fromOthers(message);
+  const recent = justNow();
   const repliedMessage = repliedMessageId(message);
   // A thread has the ID of the message it was started from.
   const about = [channelId, repliedMessage, target?.callFor].filter(
@@ -122,9 +132,7 @@ export async function closeWaiting(
   const answered = await db.waitingMessage.findFirst({
     where: { messageId: { in: about }, NOT: others.NOT },
   });
-  /** Closed by something that is clearly an answer. */
   const closed: Prisma.WaitingMessageWhereInput[] = [];
-  const answeredCalls = repliedMessage && target ? [repliedMessage] : [];
   /** First messages of newcomers who are greeted by this message. */
   const greeted: string[] = [];
   if (answered && target?.via === "alert") {
@@ -162,8 +170,7 @@ export async function closeWaiting(
       OR: endsWithQuestion(content) ? recent : [...recent, today],
     });
   }
-  const saysSomething = isMeaningful(content) || message.attachments.size > 0;
-  if (!repliedMessage && saysSomething) {
+  if (!repliedMessage && saysSomething(message)) {
     // A greeting by name is for that newcomer only.
     const people = await db.user.findMany({
       where: { discordId: { in: named } },
@@ -178,7 +185,11 @@ export async function closeWaiting(
       select: { helpAskedAt: true },
     });
     const askedAt = helper?.helpAskedAt;
-    if (askedAt && askedAt >= recently.gte && !endsWithQuestion(content)) {
+    if (
+      askedAt &&
+      askedAt.getTime() >= Date.now() - SAME_TALK_MS &&
+      !endsWithQuestion(content)
+    ) {
       closed.push({ ...others, askedAt });
     }
   }
@@ -192,6 +203,27 @@ export async function closeWaiting(
     // Days later the thanks are for something else.
     closed.push({ ...own, createdAt: { gte: new Date(Date.now() - DAY_MS) } });
   }
+  return { closed, greeted, answered };
+}
+
+/**
+ * Takes messages off the list that this one answers, or may answer. `target` is
+ * the member it replies to, also when the bot stood in between. `isAnswer` tells
+ * whether there was anything to take off, `helped` who has clearly got help
+ * they had to wait for.
+ *
+ * Without "reply" or a mention, a message counts as an answer only shortly
+ * after the question or the bot's call for help. What is said hours later is
+ * mostly about something else, and an open question that nobody is shown again
+ * stays open forever.
+ */
+export async function closeWaiting(
+  message: Message,
+  target: ReplyTarget | null,
+): Promise<{ isAnswer: boolean; helped: string | null }> {
+  const { closed, greeted, answered } = await whatItAnswers(message, target);
+  const repliedMessage = repliedMessageId(message);
+  const answeredCalls = repliedMessage && target ? [repliedMessage] : [];
   const clear = await db.waitingMessage.findMany({
     where: { OR: closed },
     select: {
@@ -208,10 +240,12 @@ export async function closeWaiting(
   // well be about something else, so nobody is told that there is an answer. Two
   // people asking one after the other are not answering each other.
   const mayBeAnswer =
-    !repliedMessage && !endsWithQuestion(content) && saysSomething;
+    !repliedMessage &&
+    !endsWithQuestion(message.content) &&
+    saysSomething(message);
   const talk = mayBeAnswer
     ? await db.waitingMessage.updateMany({
-        where: { ...others, OR: recent, talkedAt: null },
+        where: { ...fromOthers(message), OR: justNow(), talkedAt: null },
         data: { talkedAt: new Date() },
       })
     : { count: 0 };
@@ -221,7 +255,7 @@ export async function closeWaiting(
   const fresh = Date.now() - HELP_AFTER_MS;
   const helped = clear.find(
     ({ createdAt, user }) =>
-      user.discordId !== author.id && createdAt.getTime() <= fresh,
+      user.discordId !== message.author.id && createdAt.getTime() <= fresh,
   );
   return {
     isAnswer: clear.length + talk.count > 0,

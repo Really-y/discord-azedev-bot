@@ -42,6 +42,7 @@ import {
   daysBetween,
   localHour,
 } from "../utils/time.js";
+import { errorText } from "../utils/errorText.js";
 
 /** Questions sent to the AI as "do not repeat". */
 const RECENT_FOR_AI = 14;
@@ -150,7 +151,7 @@ async function startDiscussion(
     return thread.id;
   } catch (error) {
     logger.warn("Daily question: could not start a thread", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     return null;
   }
@@ -165,7 +166,7 @@ async function removePost(
   const attempt = (remove: () => Promise<unknown>) =>
     remove().catch((error: unknown) => {
       logger.warn("Daily question: could not remove a replaced question", {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       });
     });
   await attempt(async () => {
@@ -300,7 +301,7 @@ async function postLocked(
     });
   } catch (error) {
     logger.error("Daily question: could not post", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     return { status: "failed", channelId };
   }
@@ -487,7 +488,7 @@ export async function postAnswer(
       return channel.id;
     } catch (error) {
       logger.warn("Daily question: could not post an answer", {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       });
     }
   }

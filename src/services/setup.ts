@@ -25,6 +25,7 @@ import { tAdmin } from "../i18n/admin.js";
 import type { Lang } from "../i18n/translate.js";
 import { withLock } from "../utils/lock.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 /** `core` items are also created at startup when they are missing. */
 export const CHANNEL_SPECS = [
@@ -325,7 +326,7 @@ async function resolveItem<T extends { id: string }>(input: {
     return { status: "created", item: created };
   } catch (error) {
     logger.error(`Setup failed for ${spec.name}`, {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     return { status: "failed", item: null };
   }

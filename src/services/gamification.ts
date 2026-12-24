@@ -4,6 +4,7 @@ import { roleProblem } from "./setup.js";
 import { logger } from "../utils/logger.js";
 import { ROLE_THRESHOLDS } from "../utils/constants.js";
 import type { Guild, GuildMember } from "discord.js";
+import { errorText } from "../utils/errorText.js";
 
 export function levelFromXp(totalXp: number): number {
   return Math.floor(Math.sqrt(totalXp / 100)) + 1;
@@ -121,7 +122,7 @@ async function assignRole(
     );
   } catch (error) {
     logger.error(`Failed to assign role ${roleId}`, {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
   }
 }

@@ -4,6 +4,7 @@ import { forgetCalls } from "./memberPosts.js";
 import { getLang } from "./settings.js";
 import { tHelpers } from "../i18n/helpers.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 /**
  * Marks the bot's calls about these messages, or with these IDs, as answered.
@@ -45,7 +46,7 @@ export async function closeCalls(
       });
     } catch (error) {
       logger.warn("Could not mark a call as answered", {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       });
     }
   }

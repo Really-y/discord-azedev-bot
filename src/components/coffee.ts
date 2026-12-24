@@ -31,6 +31,7 @@ import {
   warningEmbed,
 } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 /** Tells the partner, in the pair's own thread only. */
 async function postInThread(
@@ -44,7 +45,7 @@ async function postInThread(
     await channel.send({ content, allowedMentions: { users: pingUserIds } });
   } catch (error) {
     logger.warn("Coffee roulette: could not post in a thread", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
   }
 }

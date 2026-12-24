@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { Groq } from "groq-sdk";
 import { logger } from "../utils/logger.js";
 import type { Lang } from "../i18n/translate.js";
+import { errorText } from "../utils/errorText.js";
 
 const GEMINI_TIMEOUT_MS = 15_000;
 const GROQ_TIMEOUT_MS = 10_000;
@@ -123,7 +124,7 @@ export async function generateText(
       return text;
     } catch (error) {
       logger.warn(`AI provider ${provider} failed`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       });
     }
   }

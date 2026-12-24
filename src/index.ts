@@ -4,6 +4,7 @@ import { registerEvents } from "./events/index.js";
 import { checkDatabase, db } from "./services/database.js";
 import { finishWork } from "./utils/inFlight.js";
 import { logger } from "./utils/logger.js";
+import { errorText } from "./utils/errorText.js";
 
 const REQUIRED_ENV_VARS = [
   "DISCORD_TOKEN",
@@ -65,9 +66,6 @@ function createClient(): Client {
   return created;
 }
 
-const messageOf = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
 let client: Client | null = null;
 
 /** Shorter than the time that pm2 and others are told to wait (README). */
@@ -81,7 +79,7 @@ async function shutdown(reason: string, exitCode = 0): Promise<void> {
     await db.$disconnect();
     logger.info("Database disconnected");
   } catch (error) {
-    logger.error("Error while shutting down", { error: messageOf(error) });
+    logger.error("Error while shutting down", { error: errorText(error) });
   }
   process.exit(exitCode);
 }
@@ -98,7 +96,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 
 process.on("unhandledRejection", (reason) => {
   logger.error("Unhandled promise rejection", {
-    reason: messageOf(reason),
+    reason: errorText(reason),
     stack: reason instanceof Error ? reason.stack : undefined,
   });
 });
@@ -116,7 +114,7 @@ const LONGEST_RETRY_MS = 5 * 60_000;
 /** Wrong settings, which waiting does not repair. */
 function isSettingsError(error: unknown): boolean {
   const { status } = error as { status?: unknown };
-  return status === 401 || /token|intents?\b/i.test(messageOf(error));
+  return status === 401 || /token|intents?\b/i.test(errorText(error));
 }
 
 /** Discord or the network may be down for a while, for example after a reboot. */
@@ -134,11 +132,11 @@ async function logIn(token: string): Promise<void> {
     } catch (error) {
       if (isSettingsError(error)) {
         throw new Error(
-          `Discord refused the login: ${messageOf(error)}. Check DISCORD_TOKEN, and that Server Members Intent and Message Content Intent are on in the Developer Portal`,
+          `Discord refused the login: ${errorText(error)}. Check DISCORD_TOKEN, and that Server Members Intent and Message Content Intent are on in the Developer Portal`,
         );
       }
       logger.warn(`Discord is unreachable, next try in ${wait / 1000} s`, {
-        error: messageOf(error),
+        error: errorText(error),
       });
       await new Promise((resolve) => setTimeout(resolve, wait));
     }
@@ -151,7 +149,7 @@ async function main(): Promise<void> {
     await checkDatabase();
   } catch (error) {
     throw new Error(
-      `The database cannot be used. Run "npx prisma migrate deploy", and check DATABASE_URL and that the file can be written. ${messageOf(error).trim()}`,
+      `The database cannot be used. Run "npx prisma migrate deploy", and check DATABASE_URL and that the file can be written. ${errorText(error).trim()}`,
     );
   }
   logger.info("Database connected");
@@ -159,6 +157,6 @@ async function main(): Promise<void> {
 }
 
 void main().catch((error) => {
-  logger.error("Fatal startup error", { error: messageOf(error) });
+  logger.error("Fatal startup error", { error: errorText(error) });
   process.exit(1);
 });

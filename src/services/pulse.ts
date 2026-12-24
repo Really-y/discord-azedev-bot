@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 import type { Pulse } from "@prisma/client";
-import { db } from "./database.js";
+import { db, readNote, writeNote } from "./database.js";
 import {
   isPulseDimension,
   pulseEnd,
@@ -186,19 +186,13 @@ export async function pulseQuestion(
 ): Promise<{ question: string; pulseId: string } | null> {
   const pulse = await lastClosedPulse(new Date(Date.now() - FOLLOW_UP_MS));
   if (!pulse?.result) return null;
-  const asked = await db.setting.findUnique({ where: { key: ASKED_KEY } });
-  if (asked?.value === pulse.id) return null;
+  if ((await readNote(ASKED_KEY)) === pulse.id) return null;
   const question = tPulse(lang, `follow_${pulse.dimension}`);
   return { question, pulseId: pulse.id };
 }
 
-export async function notePulseAsked(pulseId: string): Promise<void> {
-  await db.setting.upsert({
-    where: { key: ASKED_KEY },
-    update: { value: pulseId },
-    create: { key: ASKED_KEY, value: pulseId },
-  });
-}
+export const notePulseAsked = (pulseId: string): Promise<void> =>
+  writeNote(ASKED_KEY, pulseId);
 
 /** The latest pulse, unless it closed so long ago that it says little about now. */
 export async function lastClosedPulse(

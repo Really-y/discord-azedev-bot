@@ -26,6 +26,7 @@ import {
   warningEmbed,
 } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 const MAX_CONTENT_LENGTH = 2000;
 const DRAFT_LIFETIME_MS = 15 * 60 * 1000;
@@ -208,7 +209,7 @@ async function sendDraft(
     });
   } catch (error) {
     logger.error("Could not send announcement", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     draft.sent = false;
     await interaction.editReply({

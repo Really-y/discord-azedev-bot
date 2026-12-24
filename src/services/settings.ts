@@ -1,6 +1,7 @@
-import { db } from "./database.js";
+import { db, readNote, writeNote } from "./database.js";
 import { logger } from "../utils/logger.js";
 import type { Lang } from "../i18n/translate.js";
+import { errorText } from "../utils/errorText.js";
 
 export const SETTING_KEYS = {
   dailyQuestionChannelId: "DAILY_QUESTION_CHANNEL_ID",
@@ -34,14 +35,13 @@ export async function getSetting(key: SettingKey): Promise<string> {
   const cached = cache.get(key);
   if (cached !== undefined) return cached;
   try {
-    const row = await db.setting.findUnique({ where: { key } });
-    const value = row?.value || process.env[key] || "";
+    const value = (await readNote(key)) || process.env[key] || "";
     cache.set(key, value);
     return value;
   } catch (error) {
     // Not cached, so the next read retries the database.
     logger.warn(`Could not read setting ${key}, using environment value`, {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     return process.env[key] ?? "";
   }
@@ -51,11 +51,7 @@ export async function setSetting(
   key: SettingKey,
   value: string,
 ): Promise<void> {
-  await db.setting.upsert({
-    where: { key },
-    update: { value },
-    create: { key, value },
-  });
+  await writeNote(key, value);
   cache.delete(key);
   logger.info(`Setting updated: ${key}`, { value });
 }
@@ -170,9 +166,7 @@ export function envAdminIds(): string[] {
  * a copy of those stored here would outlive their removal from .env.
  */
 async function addedAdminIds(): Promise<string[]> {
-  const key = SETTING_KEYS.adminUserIds;
-  const row = await db.setting.findUnique({ where: { key } });
-  return parseIds(row?.value);
+  return parseIds((await readNote(SETTING_KEYS.adminUserIds)) ?? "");
 }
 
 export async function getAdminUserIds(): Promise<string[]> {

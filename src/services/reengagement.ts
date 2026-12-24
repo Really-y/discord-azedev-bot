@@ -22,6 +22,7 @@ import { infoEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
 import { wasNotSent } from "../utils/outage.js";
 import { addDays, dayKey } from "../utils/time.js";
+import { errorText } from "../utils/errorText.js";
 
 /** Spacing between DMs. Discord flags bots that open many of them at once. */
 const SEND_DELAY_MS = 3_000;
@@ -151,7 +152,7 @@ export async function sendReminders(
         });
       }
       logger.warn("Could not send reminder", {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       });
     }
     await wait(SEND_DELAY_MS);

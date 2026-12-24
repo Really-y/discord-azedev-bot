@@ -24,6 +24,7 @@ import {
   weekdayIndex,
   weekStart,
 } from "../utils/time.js";
+import { errorText } from "../utils/errorText.js";
 
 const HISTORY_WEEKS = 4;
 /** With fewer, replies to them depend on whether one person writes at all. */
@@ -185,7 +186,7 @@ export async function rewardContributors({
     } catch (error) {
       // The next hourly run retries this member.
       logger.error("Could not reward goal contributor", {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       });
     }
   }

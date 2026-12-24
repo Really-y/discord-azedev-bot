@@ -12,6 +12,7 @@ import type { Lang } from "../i18n/translate.js";
 import { ROLE_THRESHOLDS } from "../utils/constants.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 /** One line per event, for private replies where the member asked for it. */
 export function progressLines(events: ProgressEvent[], lang: Lang): string[] {
@@ -117,7 +118,7 @@ export async function celebrate(
     await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
   } catch (error) {
     logger.warn("Could not post celebration", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
   }
 }

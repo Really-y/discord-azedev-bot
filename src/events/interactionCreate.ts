@@ -12,6 +12,7 @@ import type { ComponentInteraction } from "../types/index.js";
 import { errorEmbed, warningEmbed } from "../utils/embedBuilder.js";
 import { handleError } from "../utils/errorHandler.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 export const interactionCreateEvent = {
   name: Events.InteractionCreate,
@@ -98,7 +99,7 @@ async function replyWithError(
   } catch (error) {
     // The interaction expired or was already answered; nothing left to do.
     logger.debug("Could not report interaction error", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
   }
 }

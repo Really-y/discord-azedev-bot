@@ -14,6 +14,7 @@ import { guildMemberRemoveEvent } from "./guildMemberRemove.js";
 import { isHomeGuild } from "../services/homeGuild.js";
 import { untilDone } from "../utils/inFlight.js";
 import { logger } from "../utils/logger.js";
+import { errorText } from "../utils/errorText.js";
 
 const events: BotEvent[] = [
   readyEvent as BotEvent,
@@ -48,7 +49,7 @@ export function registerEvents(client: Client): void {
       if (guildId && !isHomeGuild(guildId)) return;
       untilDone(async () => event.execute(...args)).catch((error: unknown) => {
         logger.error(`[event:${event.name}] unhandled error`, {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorText(error),
         });
       });
     };

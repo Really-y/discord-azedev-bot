@@ -7,7 +7,7 @@ import {
 } from "discord.js";
 import type { Client, SendableChannels, TextChannel } from "discord.js";
 import type { Prisma } from "@prisma/client";
-import { db, VISIBLE_MEMBER } from "./database.js";
+import { VISIBLE_MEMBER, db, readNote, writeNote } from "./database.js";
 import { getChannelIds, getLang } from "./settings.js";
 import { fetchSendable } from "./setup.js";
 import { isNewcomer } from "../domain/newcomers.js";
@@ -34,6 +34,7 @@ import {
   weekNumber,
   weekStart,
 } from "../utils/time.js";
+import { errorText } from "../utils/errorText.js";
 
 export const CONFIRM_DAYS = 14;
 
@@ -76,10 +77,6 @@ type PairWithMembers = Prisma.CoffeePairGetPayload<{
 }>;
 
 const mention = (discordId: string) => `<@${discordId}>`;
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 export function joinButton(lang: Lang): ButtonBuilder {
   return new ButtonBuilder()
@@ -405,8 +402,8 @@ async function inviteMembers(
   lang: Lang,
 ): Promise<void> {
   const today = dayKey();
-  const last = await db.setting.findUnique({ where: { key: INVITED_KEY } });
-  if (last && daysBetween(last.value, today) < SMALL_GROUP_WEEKS * 7) return;
+  const last = await readNote(INVITED_KEY);
+  if (last && daysBetween(last, today) < SMALL_GROUP_WEEKS * 7) return;
   await channel.send({
     embeds: [
       brandEmbed(tCoffee(lang, "invite_title"), tCoffee(lang, "invite_body")),
@@ -416,11 +413,7 @@ async function inviteMembers(
     ],
     allowedMentions: { parse: [] },
   });
-  await db.setting.upsert({
-    where: { key: INVITED_KEY },
-    update: { value: today },
-    create: { key: INVITED_KEY, value: today },
-  });
+  await writeNote(INVITED_KEY, today);
 }
 
 async function fetchCoffeeChannel(
