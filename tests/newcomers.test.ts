@@ -446,6 +446,22 @@ describe("greeter alerts", () => {
     expect(channel.sent).toHaveLength(1);
   });
 
+  it("reminds the greeters when only someone else, or an earlier question, was asked about", async () => {
+    const [id, other] = [fakeId(), fakeId()];
+    await db.user.create({ data: { discordId: id, username: "" } });
+    await noteMemberPost(id, fakeId(), "question");
+    advance(60 * MINUTE);
+    await firstMessage(id, new Date(), { channelId: channel.id, messageId: fakeId() });
+    await firstMessage(other, new Date(), { channelId: channel.id, messageId: fakeId() });
+    advance(30 * MINUTE);
+    await runNewcomerAlerts(client);
+    await noteMemberPost(other, fakeId(), "question");
+    const before = channel.sent.length;
+    advance(24 * 60 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(before + 1);
+  });
+
   it("takes a greeter's plain welcome for an answer, but nobody else's talk", async () => {
     const id = fakeId();
     const messageId = fakeId();

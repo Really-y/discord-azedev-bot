@@ -352,6 +352,20 @@ describe("messages waiting for an answer", () => {
     expect(left).not.toContainEqual({ messageId: old.id });
   });
 
+  it("are answered by a reply to something else their author just said, while they are fresh", async () => {
+    const channel = fakeChannel();
+    const author = fakeUser();
+    const earlier = await write({ author, channel, content: "Bu gün Prisma ilə məşğulam" });
+    advance(HOUR);
+    await write({ author, channel, content: QUESTION });
+    await write({ channel, repliedUser: author, referenceId: earlier.id, content: "Mən işlətmişəm, WAL-ı aç" });
+    expect(await open()).toBe(0);
+    await write({ author, channel, content: QUESTION + "!" });
+    advance(HOUR);
+    await write({ channel, repliedUser: author, referenceId: earlier.id, content: "Mən işlətmişəm, WAL-ı aç" });
+    expect(await open()).toBe(1);
+  });
+
   it("stay open when someone replies to another post that stands for the author", async () => {
     const channel = fakeChannel();
     const author = fakeUser();
