@@ -375,6 +375,8 @@ describe("answering", () => {
     env.known.clear();
     const failed = submit(env, env.question.id, id, "Bu mətn itməsin");
     await failed.run();
+    // Nor do failures use up what a member may post.
+    for (let i = 0; i < 3; i++) await submit(env, env.question.id, id, "Bu mətn itməsin").run();
     expect(failed.interaction.text()).toContain("Bu mətn itməsin");
     expect(await db.dailyParticipation.count()).toBe(0);
     for (const [key, value] of channels) env.known.set(key, value);
@@ -398,6 +400,10 @@ describe("answering", () => {
     await run();
     expect(await balance(tooLate)).toHaveLength(0);
     expect(interaction.last().embeds[0].description).toContain("Bu sual bağlanıb");
+    const button = fakeInteraction({ customId: `daily:answer:${env.question.id}` });
+    await dailyComponents.execute(button as never, ["answer", env.question.id]);
+    expect(button.modals).toEqual([]);
+    expect(button.last().embeds[0].title).toContain("Bu sual bağlanıb");
     expect(await claimDailyAnswer({ discordId: tooLate, username: "a", channelId: env.thread.id, referenceId: null })).toBe(false);
   });
 
@@ -442,10 +448,20 @@ describe("answering", () => {
       await dailyComponents.execute(form as never, ["submit", env.question.id]);
       return form.text().includes("yazmaq icazən yoxdur");
     };
-    const { SendMessages, SendMessagesInThreads } = PermissionsBitField.Flags;
-    expect(await answer(SendMessages)).toBe(true);
+    const { SendMessages, SendMessagesInThreads: InThreads, ViewChannel } = PermissionsBitField.Flags;
+    const SendMessagesInThreads = InThreads | ViewChannel;
+    // Discord leaves the other permissions set in a channel someone cannot see.
+    expect(await answer(SendMessages | InThreads)).toBe(true);
+    expect(await answer(SendMessages | ViewChannel)).toBe(true);
     expect(await answer(SendMessagesInThreads, Date.now() + 60_000)).toBe(true);
     expect(await answer(SendMessagesInThreads)).toBe(false);
+    // With the thread gone, the channel is not a way around its permissions.
+    env.known.delete(env.thread.id);
+    const before = env.channel.sent.length;
+    await answer(SendMessagesInThreads);
+    expect(env.channel.sent).toHaveLength(before);
+    await answer(SendMessagesInThreads | SendMessages);
+    expect(env.channel.sent).toHaveLength(before + 1);
     await db.dailyQuestion.update({ where: { id: env.question.id }, data: { threadId: null } });
     expect(await answer(SendMessagesInThreads)).toBe(true);
   });
@@ -460,7 +476,10 @@ describe("answering", () => {
     expect(short.interaction.last().embeds[0].title).toContain("çox qısadır");
     const gone = submit(env, "missing", newId(), "Uzun bir cavab");
     await gone.run();
-    expect(gone.interaction.last().embeds[0].title).toContain("tapılmadı");
+    expect(gone.interaction.last().embeds[0].description).toMatch(/dəyişdirilib.*Uzun bir cavab/s);
+    const noise = submit(env, env.question.id, newId(), "aaaaaaaaaaaaaa");
+    await noise.run();
+    expect(noise.interaction.last().embeds[0].title).toContain("çox qısadır");
     expect(env.thread.sent).toHaveLength(0);
   });
 });

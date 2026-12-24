@@ -68,6 +68,7 @@ const MEMBER = {
   discordId: true,
   username: true,
   trackingOptOut: true,
+  leftAt: true,
 } as const;
 const WITH_MEMBERS = {
   user1: { select: MEMBER },
@@ -491,7 +492,12 @@ async function unpaidMembers<T extends { id: string; trackingOptOut: boolean }>(
 
 export type ConfirmResult =
   | { status: "not_member" | "expired" | "already_complete" }
-  | { status: "waiting"; partnerId: string; first: boolean }
+  | {
+      status: "waiting";
+      partnerId: string;
+      isPartnerGone: boolean;
+      first: boolean;
+    }
   | {
       status: "completed";
       members: { discordId: string; username: string }[];
@@ -545,9 +551,11 @@ export async function confirmMeeting(
     where: { id: pair.id },
   });
   if (completedAt) return { status: "already_complete" };
+  const partner = isUser1 ? pair.user2 : pair.user1;
   return {
     status: "waiting",
-    partnerId: (isUser1 ? pair.user2 : pair.user1).discordId,
+    partnerId: partner.discordId,
+    isPartnerGone: partner.leftAt !== null,
     first: first === 1,
   };
 }

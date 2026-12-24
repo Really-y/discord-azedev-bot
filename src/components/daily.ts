@@ -8,6 +8,7 @@ import {
 } from "discord.js";
 import type { ButtonInteraction, ModalSubmitInteraction } from "discord.js";
 import type { DailyQuestion } from "@prisma/client";
+import { isMeaningful } from "../domain/messageQuality.js";
 import { applyLevelRoles, progressLines } from "../services/celebrations.js";
 import {
   claimAnswer,
@@ -16,6 +17,7 @@ import {
   getQuestion,
   isOpen,
   postAnswer,
+  releasePost,
   reservePost,
 } from "../services/dailyQuestion.js";
 import type { ClaimResult } from "../services/dailyQuestion.js";
@@ -62,6 +64,16 @@ async function openAnswerModal(
     });
     return;
   }
+  // Not after they have written something.
+  if (!(await isOpen(question))) {
+    await interaction.reply({
+      embeds: [
+        warningEmbed(tDaily(lang, "closed_title"), tDaily(lang, "closed_body")),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
   const input = new TextInputBuilder()
     .setCustomId("answer")
     .setLabel(tDaily(lang, "modal_label"))
@@ -80,39 +92,47 @@ async function openAnswerModal(
   );
 }
 
-/** Checked where the answer goes: the form can be opened in any channel. */
-function canWrite(
+/**
+ * Where the bot may post this answer, best first: only where the member could
+ * write it themselves. The form can be opened in any channel.
+ */
+function writablePlaces(
   interaction: ModalSubmitInteraction,
   { channelId, threadId }: DailyQuestion,
-): boolean {
-  if (isTimedOut(interaction)) return false;
+): string[] {
+  if (isTimedOut(interaction)) return [];
+  const places = [threadId, channelId].filter((id) => id !== null);
   const channel =
     channelId && interaction.inCachedGuild()
       ? interaction.guild.channels.cache.get(channelId)
       : null;
   const permissions = channel?.permissionsFor(interaction.user.id);
   if (permissions) {
-    return permissions.has(
-      threadId
-        ? PermissionFlagsBits.SendMessagesInThreads
-        : PermissionFlagsBits.SendMessages,
-    );
+    // Without this one the others are still set, but mean nothing.
+    if (!permissions.has(PermissionFlagsBits.ViewChannel)) return [];
+    const inChannel = permissions.has(PermissionFlagsBits.SendMessages);
+    if (!threadId) return inChannel ? places : [];
+    if (!permissions.has(PermissionFlagsBits.SendMessagesInThreads)) return [];
+    return inChannel ? places : [threadId];
   }
-  return (
+  const mayWrite =
     interaction.memberPermissions?.any([
       PermissionFlagsBits.SendMessages,
       PermissionFlagsBits.SendMessagesInThreads,
-    ]) ?? true
-  );
+    ]) ?? true;
+  return mayWrite ? places : [];
 }
 
-/** The bot must not write what the member could not write themselves. */
 async function postRefusal(
   interaction: ModalSubmitInteraction,
-  question: DailyQuestion,
-): Promise<"refused_old" | "refused_muted" | "refused_limit" | null> {
+  question: DailyQuestion | null,
+  places: string[],
+): Promise<
+  "refused_gone" | "refused_old" | "refused_muted" | "refused_limit" | null
+> {
+  if (!question) return "refused_gone";
   if (!(await isOpen(question))) return "refused_old";
-  if (!canWrite(interaction, question)) return "refused_muted";
+  if (places.length === 0) return "refused_muted";
   return reservePost(question.id, interaction.user.id) ? null : "refused_limit";
 }
 
@@ -126,7 +146,7 @@ async function submitAnswer(
   const text = interaction.fields.getTextInputValue("answer").trim();
 
   // Discord checks the length too, but counts surrounding spaces.
-  if (text.length < MIN_ANSWER_LENGTH) {
+  if (text.length < MIN_ANSWER_LENGTH || !isMeaningful(text)) {
     await interaction.editReply({
       embeds: [
         warningEmbed(
@@ -138,22 +158,14 @@ async function submitAnswer(
     return;
   }
   const question = await getQuestion(questionId);
-  if (!question) {
-    await interaction.editReply({
-      embeds: [
-        warningEmbed(tDaily(lang, "gone_title"), tDaily(lang, "gone_body")),
-      ],
-    });
-    return;
-  }
-
-  const refusal = await postRefusal(interaction, question);
-  if (refusal) {
+  const places = question ? writablePlaces(interaction, question) : [];
+  const refusal = await postRefusal(interaction, question, places);
+  if (!question || refusal) {
     await interaction.editReply({
       embeds: [
         warningEmbed(
           tDaily(lang, "answer_failed_title"),
-          tDaily(lang, refusal, { answer: text }),
+          tDaily(lang, refusal ?? "refused_gone", { answer: text }),
         ),
       ],
     });
@@ -164,10 +176,12 @@ async function submitAnswer(
   const channelId = await postAnswer(
     interaction.client,
     question,
+    places,
     discordId,
     text,
   );
   if (!channelId) {
+    releasePost(question.id, discordId);
     await interaction.editReply({
       embeds: [
         errorEmbed(

@@ -491,7 +491,7 @@ describe("confirming", () => {
   it("rejects outsiders and late confirmations", async () => {
     const { a, b } = await pair();
     const outsider = await addUser();
-    expect((await click(outsider.discordId, `done:${WEEK}`)).last().embeds[0].title).toContain("cütlərin arasında deyilsən");
+    expect((await click(outsider.discordId, `done:${WEEK}`)).last().embeds[0].title).toContain("Belə bir cütün yoxdur");
     vi.setSystemTime(Date.now() + 13 * DAY);
     expect(await confirmMeeting(a, WEEK)).toMatchObject({ status: "waiting" });
     vi.setSystemTime(Date.now() + 2 * DAY);
@@ -499,7 +499,25 @@ describe("confirming", () => {
     expect((await user(a)).azcPoints).toBe(0);
   });
 
+  it("does not promise a reward when the partner has left", async () => {
+    const { a, b, thread } = await pair();
+    await db.user.update({ where: { discordId: b }, data: { leftAt: new Date() } });
+    expect((await click(a, `done:${WEEK}`, thread)).last().embeds[0].description).toContain(`<@${b}> serverdən çıxıb`);
+    expect(thread.sent.filter((m: any) => m.content?.includes("təsdiqlədi"))).toEqual([]);
+  });
+
+  it("lets nobody join from an old message once it is turned off, but lets them leave", async () => {
+    await setSetting(SETTING_KEYS.coffeeRouletteChannelId, "off");
+    const { discordId } = await addUser({ coffeeOptIn: false });
+    expect((await click(discordId, "join")).text()).toContain("Coffee Roulette bağlıdır");
+    expect((await user(discordId)).coffeeOptIn).toBe(false);
+    await db.user.update({ where: { discordId }, data: { coffeeOptIn: true } });
+    await click(discordId, "leave");
+    expect((await user(discordId)).coffeeOptIn).toBe(false);
+  });
+
   it("joins and leaves in one click, however often it is pressed", async () => {
+    await setSetting(SETTING_KEYS.coffeeRouletteChannelId, "7");
     const id = `new-${++counter}`;
     const [joined] = await Promise.all([click(id, "join"), click(id, "join")]);
     expect((await user(id)).coffeeOptIn).toBe(true);
@@ -512,6 +530,7 @@ describe("confirming", () => {
   });
 
   it("records nothing for members who opted out of tracking", async () => {
+    await setSetting(SETTING_KEYS.coffeeRouletteChannelId, "7");
     const { discordId } = await addUser({ trackingOptOut: true, coffeeOptIn: false });
     const reply = await click(discordId, "join");
     expect(reply.text()).toContain("/mydata resume");

@@ -1,3 +1,4 @@
+import { PermissionsBitField } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leaderboardCommand } from "../src/commands/leaderboard.js";
 import { leaderboardComponents } from "../src/components/leaderboard.js";
@@ -136,6 +137,13 @@ describe("/leaderboard", () => {
     const shared = await press("me", share.custom_id);
     expect(shared).toMatchObject({ method: "followUp", ephemeral: false, allowedMentions: { parse: [] } });
     expect(shared.embeds).toEqual(reply.embeds);
+
+    // Nobody speaks through the bot where they may not write.
+    const muted = fakeInteraction({ userId: "me", customId: share.custom_id });
+    muted.memberPermissions = new PermissionsBitField(0n);
+    await leaderboardComponents.execute(muted as never, share.custom_id.split(":").slice(1));
+    expect(muted.sent).toMatchObject([{ method: "reply", ephemeral: true }]);
+    expect(muted.text()).toContain("yazmaq icazən yoxdur");
   });
 
   it("renders every board in both languages when empty", async () => {

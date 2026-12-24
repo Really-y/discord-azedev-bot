@@ -148,13 +148,18 @@ function introEmbed(
   return embed;
 }
 
-type IntroProblem = Exclude<IntroStatus, "available"> | "failed" | "timed_out";
+type IntroProblem =
+  Exclude<IntroStatus, "available"> | "empty" | "failed" | "timed_out";
 
-function problemEmbed(lang: Lang, reason: IntroProblem): EmbedBuilder {
-  return infoEmbed(
-    tOnboarding(lang, "modal_title"),
-    tOnboarding(lang, `intro_${reason}`),
-  );
+/** `text` is what they wrote, so that it is not lost. */
+function problemEmbed(
+  lang: Lang,
+  reason: IntroProblem,
+  text = "",
+): EmbedBuilder {
+  const lines = [tOnboarding(lang, `intro_${reason}`)];
+  if (text) lines.push("", tOnboarding(lang, "intro_your_text"), "", text);
+  return infoEmbed(tOnboarding(lang, "modal_title"), lines.join("\n"));
 }
 
 /** Checked before the form opens, so nobody fills it in for nothing. */
@@ -162,7 +167,9 @@ async function openIntro(
   interaction: ButtonInteraction,
   lang: Lang,
 ): Promise<void> {
-  const status = await introStatus(interaction.user.id);
+  const status = isTimedOut(interaction)
+    ? "timed_out"
+    : await introStatus(interaction.user.id);
   if (status === "available") {
     await interaction.showModal(introModal(lang));
     return;
@@ -213,8 +220,12 @@ async function submitIntro(
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const { channel, guild } = interaction;
   const { id: discordId, username } = interaction.user;
+  const answers = INTRO_FIELDS.map(({ id }) =>
+    interaction.fields.getTextInputValue(id).trim(),
+  );
+  const written = answers.filter((answer) => answer !== "").join("\n");
   const say = (reason: IntroProblem) =>
-    interaction.editReply({ embeds: [problemEmbed(lang, reason)] });
+    interaction.editReply({ embeds: [problemEmbed(lang, reason, written)] });
 
   if (!guild || !channel?.isSendable()) {
     await say("failed");
@@ -222,6 +233,11 @@ async function submitIntro(
   }
   if (isTimedOut(interaction)) {
     await say("timed_out");
+    return;
+  }
+  // Discord accepts a required field that holds only spaces.
+  if (answers[0] === "") {
+    await say("empty");
     return;
   }
   const claim = await claimIntro(discordId, username);
@@ -254,10 +270,7 @@ async function submitIntro(
     messageId,
   });
   await noteMemberPost(discordId, messageId, "intro");
-  const answers = INTRO_FIELDS.map(({ id }) =>
-    interaction.fields.getTextInputValue(id),
-  );
-  const topics = topicsOf(answers.join("\n"));
+  const topics = topicsOf(written);
   await addWaiting(discordId, { channelId: channel.id, messageId, topics });
   const events = await track({
     discordId,

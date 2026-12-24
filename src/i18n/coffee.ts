@@ -23,13 +23,16 @@ const az = {
     "{questions}\n\nBirincidən başlayın, hər suala ikiniz də cavab verin. İstəmədiyiniz sualı ötürə bilərsiniz. Uyğun vaxtı elə burada razılaşdırın.\n\nGörüşəndən sonra hər ikiniz “Görüşdük” düyməsini basın: hər birinizə +{points} AzC, +{xp} XP verilir.",
   channel_body:
     "{questions}\n\nHər suala ikiniz də cavab verin, istəmədiyinizi ötürə bilərsiniz. Söhbəti burada və ya sizə rahat olan başqa yerdə apara bilərsiniz.\n\nGörüşəndən sonra hər ikiniz “Görüşdük” düyməsini basın: hər birinizə +{points} AzC, +{xp} XP verilir.",
-  not_member_title: "Bu cütlərin arasında deyilsən",
-  not_member_body: "Görüşü yalnız cütün iki üzvü təsdiqləyə bilər.",
+  not_member_title: "Belə bir cütün yoxdur",
+  not_member_body:
+    "Görüşü yalnız cütün iki üzvü təsdiqləyə bilər. Üzvlərdən biri öz məlumatlarını silibsə, cüt də silinir.",
   expired_title: "Vaxt keçib",
   expired_body:
     "Görüşü təsdiqləmək üçün cütlər elan olunandan sonra {days} gün vaxt var. Gələn dəfə görüşənədək!",
   waiting_title: "Qeyd olundu",
   waiting_body: "İndi {user} də təsdiqləsə, mükafatı ikiniz də alacaqsınız.",
+  waiting_gone:
+    "{user} serverdən çıxıb, ona görə görüşü təsdiqləyə bilmir. Mükafat yalnız ikiniz də təsdiqləyəndə verilir.",
   waiting_thread:
     "{user} görüşü təsdiqlədi. {partner}, görüşmüsünüzsə, sən də “Görüşdük” düyməsini bas.",
   complete_title: "Görüş təsdiqləndi",
@@ -44,6 +47,8 @@ const az = {
   joined_title: "Coffee Roulette-ə qoşuldun",
   joined_body:
     "Cütlər cümə günləri seçilir və kanalda elan olunur, cütü olmayanlar üçün şənbə saat 12:00-da bir də seçim olur. Həmin günə qədərki {days} gündə serverdə aktiv olmusansa, sənə də həmsöhbət seçilir. İştirakçı az olanda bəzi həftələr cüt alınmaya bilər.\n\nÇıxana qədər hər həftə iştirak edirsən. Çıxmaq üçün aşağıdakı düyməni bas və ya `/preferences` yaz.",
+  off_title: "Coffee Roulette bağlıdır",
+  off_body: "Bu serverdə hazırda cütlər seçilmir, ona görə qoşulmaq olmur.",
   untracked_title: "Hələ qoşula bilmirsən",
   untracked_body:
     "Fəaliyyətinin qeydini dayandırmısan, ona görə bot səni cütlərə daxil edə bilmir. Əvvəlcə `/mydata resume` yaz, sonra yenidən “Qoşul” düyməsini bas.",
@@ -76,13 +81,16 @@ const en: Record<keyof typeof az, string> = {
     "{questions}\n\nStart with the first one, and both answer each question. Skip any you don't feel like answering. You can agree on a time right here.\n\nAfterwards you both press “We met”: each of you gets +{points} AzC, +{xp} XP.",
   channel_body:
     "{questions}\n\nBoth of you answer each question, and skip any you don't feel like answering. Talk here or anywhere else that suits you.\n\nAfterwards you both press “We met”: each of you gets +{points} AzC, +{xp} XP.",
-  not_member_title: "You are not in these pairs",
-  not_member_body: "Only the two members of a pair can confirm that they met.",
+  not_member_title: "You have no such pair",
+  not_member_body:
+    "Only the two members of a pair can confirm that they met. When one of them deletes their data, the pair is deleted too.",
   expired_title: "Too late to confirm",
   expired_body:
     "A meeting can be confirmed for {days} days after the pairs are announced. See you in the next round!",
   waiting_title: "Noted",
   waiting_body: "Once {user} confirms too, you will both get the reward.",
+  waiting_gone:
+    "{user} has left the server and cannot confirm. The reward is given only when you both do.",
   waiting_thread:
     "{user} confirmed that you met. {partner}, if you did, press “We met” too.",
   complete_title: "Meeting confirmed",
@@ -96,6 +104,8 @@ const en: Record<keyof typeof az, string> = {
   joined_title: "You joined Coffee Roulette",
   joined_body:
     "Pairs are drawn on Fridays and announced in the channel, with a second draw on Saturday at 12:00 for those without a partner. If you were active in the server in the {days} days before, you get a partner. While few people take part, some weeks may pass without a pair.\n\nYou take part every week until you leave. To leave, press the button below or use `/preferences`.",
+  off_title: "Coffee Roulette is off",
+  off_body: "No pairs are drawn in this server right now, so you can't join.",
   untracked_title: "You can't join yet",
   untracked_body:
     "You turned activity recording off, so the bot cannot include you in the pairs. Use `/mydata resume` first, then press “Join” again.",

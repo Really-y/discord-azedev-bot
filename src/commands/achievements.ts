@@ -9,6 +9,7 @@ import type { Lang } from "../i18n/translate.js";
 import { db } from "../services/database.js";
 import { getAchievementStats } from "../services/progress.js";
 import { getLang } from "../services/settings.js";
+import { plainText } from "../utils/text.js";
 import type { SlashCommand } from "../types/index.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
 
@@ -67,7 +68,7 @@ export const achievementsCommand: SlashCommand = {
     const owned = new Set(rows.map(({ key }) => key));
     const earned = ACHIEVEMENTS.filter(({ key }) => owned.has(key));
     const embed = brandEmbed(
-      tProfile(lang, "earned_title", { name: target.displayName }),
+      tProfile(lang, "earned_title", { name: plainText(target.displayName) }),
       [
         tProfile(lang, "earned_count", {
           earned: earned.length,

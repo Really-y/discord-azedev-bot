@@ -24,9 +24,12 @@ const az = {
     "Bu arada mövzuna yaxın bir mesaj cavab gözləyir: <#{channel}> · [bax]({url}). Bir cümlə də bəs edir.",
   meanwhile_question: "Bu arada günün sualına bax: **{question}**",
   intro_already_posted:
-    "Sən artıq özünü təqdim etmisən. Yeni xəbərin varsa, birbaşa kanalda yaz.",
+    "Bu forma yalnız bir dəfə doldurulur. Özün haqqında nəsə əlavə etmək istəsən, birbaşa kanalda yaz.",
   intro_opted_out:
     "Bot sənin haqqında qeyd aparmır, ona görə təqdimatı onun vasitəsilə paylaşmaq olmur. Özün haqqında birbaşa kanalda yaza bilərsən.",
+  intro_empty:
+    "Birinci sual boş qalıb. Nə ilə məşğul olduğunu bir neçə sözlə yaz.",
+  intro_your_text: "Yazdıqların:",
   intro_timed_out:
     "Hazırda serverdə yazmağın müvəqqəti dayandırılıb. Müddət bitəndən sonra yenidən cəhd et.",
   intro_failed:
@@ -74,9 +77,11 @@ const en: Record<keyof typeof az, string> = {
     "Meanwhile, a message close to your topic is waiting for an answer: <#{channel}> · [look]({url}). One sentence is enough.",
   meanwhile_question: "Meanwhile, here is today's question: **{question}**",
   intro_already_posted:
-    "You've already introduced yourself. If you have news, just write in the channel.",
+    "This form can be used only once. To add something about yourself, just write in the channel.",
   intro_opted_out:
     "The bot records nothing about you, so it can't post an introduction for you. You can write about yourself in the channel directly.",
+  intro_empty: "The first question is empty. Say in a few words what you do.",
+  intro_your_text: "What you wrote:",
   intro_timed_out:
     "You are timed out in this server. Try again once that is over.",
   intro_failed:

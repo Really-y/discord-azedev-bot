@@ -60,6 +60,10 @@ describe("/preferences", () => {
     expect(await open()).not.toContain("prefs:coffee");
     await db.user.create({ data: { discordId: id, username: "", coffeeOptIn: true } });
     expect(await open()).toContain("prefs:coffee:off");
+    // Neither does the button of an old panel sign anyone up.
+    const old = fakeId();
+    expect(buttonIds((await press(old, "prefs:coffee:on")).last())).not.toContain("prefs:coffee:off");
+    expect(await db.user.count({ where: { discordId: old, coffeeOptIn: true } })).toBe(0);
   });
 
   it("shows private defaults without storing anything", async () => {

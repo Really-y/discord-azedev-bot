@@ -448,13 +448,20 @@ export function reservePost(questionId: string, discordId: string): boolean {
   return true;
 }
 
+/** Gives a post back that did not reach any channel. */
+export function releasePost(questionId: string, discordId: string): void {
+  const key = `${questionId}:${discordId}`;
+  posts.set(key, Math.max(0, (posts.get(key) ?? 0) - 1));
+}
+
 /**
- * Posts an answer written in the modal where everyone can discuss it. Returns
- * the channel it went to, or null when the bot cannot write anywhere.
+ * Posts an answer written in the modal in the first of these channels that the
+ * bot can write in, and returns its ID. Null when there is none.
  */
 export async function postAnswer(
   client: Client,
   question: DailyQuestion,
+  places: string[],
   discordId: string,
   text: string,
 ): Promise<string | null> {
@@ -464,7 +471,7 @@ export async function postAnswer(
     embeds: [infoEmbed(tDaily(lang, "answer_title"), exposeLinks(text))],
     allowedMentions: { parse: [] },
   };
-  for (const channelId of [question.threadId, question.channelId]) {
+  for (const channelId of places) {
     const channel = await fetchSendable(client, channelId);
     if (!channel) continue;
     const reply =

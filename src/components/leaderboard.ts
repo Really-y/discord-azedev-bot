@@ -135,7 +135,7 @@ export const leaderboardComponents: ComponentHandler = {
       viewerId: interaction.user.id,
     };
     const board = await renderLeaderboard(view, lang);
-    if (action === "share") await shareInChannel(interaction, board);
+    if (action === "share") await shareInChannel(interaction, board, lang);
     else await interaction.update(board);
   },
 };

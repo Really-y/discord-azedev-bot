@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { messageCreateEvent } from "../src/events/messageCreate.js";
 import { db } from "../src/services/database.js";
 import { getTodayQuests, rerollQuest, track } from "../src/services/progress.js";
 import { noteMemberPost } from "../src/services/memberPosts.js";
@@ -163,6 +164,17 @@ describe("messages", () => {
     }
     const day = await db.dailyActivity.findFirstOrThrow({ where: { user: { discordId: author.id } } });
     expect(day).toMatchObject({ messages: 4, replies: 2, peopleReached: 1 });
+  });
+
+  it("leaves commands of other bots alone, but not a message that starts with \"!\"", async () => {
+    const written = async (content: string) => {
+      const author = fakeUser(newId(), "writer");
+      await messageCreateEvent.execute(fakeMessage({ author, content }) as never);
+      return db.dailyActivity.count({ where: { user: { discordId: author.id } } });
+    };
+    expect(await written("!play bir az musiqi olsun")).toBe(0);
+    expect(await written("!!! Salam, React ilə kömək lazımdır")).toBe(1);
+    expect(await written("Salam, React ilə kömək lazımdır")).toBe(1);
   });
 
   it("counts the same person and channel once a day, and again the next day", async () => {

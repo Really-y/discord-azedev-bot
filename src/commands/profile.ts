@@ -23,6 +23,7 @@ import { levelFromXp, xpForNextLevel } from "../services/gamification.js";
 import { getBoard } from "../services/leaderboard.js";
 import { getAchievementStats } from "../services/progress.js";
 import { getLang } from "../services/settings.js";
+import { plainText } from "../utils/text.js";
 import type { ComponentHandler, SlashCommand } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { shareInChannel } from "../utils/share.js";
@@ -99,7 +100,7 @@ async function profileEmbed(
   const standing = standingOf(board, member.discordId);
 
   const embed = brandEmbed(
-    tProfile(lang, "profile_title", { name: target.displayName }),
+    tProfile(lang, "profile_title", { name: plainText(target.displayName) }),
   )
     .setThumbnail(target.displayAvatarURL())
     .addFields(
@@ -237,6 +238,6 @@ export const profileComponents: ComponentHandler = {
     }
     // As others would see it, without the personal next goal.
     const embed = await profileEmbed(user, found.member, false, lang);
-    await shareInChannel(interaction, { embeds: [embed] });
+    await shareInChannel(interaction, { embeds: [embed] }, lang);
   },
 };

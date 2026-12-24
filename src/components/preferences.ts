@@ -180,6 +180,12 @@ export const preferencesComponents: ComponentHandler = {
         }
       : CHANGES[args.join(":")]?.();
     if (!change) return;
+    // The button of an old panel outlives the feature.
+    if (change.coffeeOptIn && !(await getChannelIds()).coffeeRoulette) {
+      const current = await getPreferences(interaction.user.id);
+      await interaction.update(await showPreferences(current));
+      return;
+    }
     const preferences = await updatePreferences(
       {
         discordId: interaction.user.id,

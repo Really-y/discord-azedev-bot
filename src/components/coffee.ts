@@ -17,7 +17,7 @@ import {
   leaveButton,
 } from "../services/roulette.js";
 import type { ConfirmResult } from "../services/roulette.js";
-import { getLang } from "../services/settings.js";
+import { getChannelIds, getLang } from "../services/settings.js";
 import { tCoffee } from "../i18n/coffee.js";
 import type { Lang } from "../i18n/translate.js";
 import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
@@ -126,11 +126,15 @@ async function confirm(
         embeds: [
           infoEmbed(
             tCoffee(lang, "waiting_title"),
-            tCoffee(lang, "waiting_body", { user: partner }),
+            tCoffee(
+              lang,
+              result.isPartnerGone ? "waiting_gone" : "waiting_body",
+              { user: partner },
+            ),
           ),
         ],
       });
-      if (result.first) {
+      if (result.first && !result.isPartnerGone) {
         await postInThread(
           interaction,
           tCoffee(lang, "waiting_thread", {
@@ -169,6 +173,17 @@ async function setParticipation(
   joining: boolean,
 ): Promise<void> {
   const { id: discordId, username } = interaction.user;
+  const lang = await getLang();
+  // The button of an old message outlives the feature.
+  if (joining && !(await getChannelIds()).coffeeRoulette) {
+    await interaction.reply({
+      embeds: [
+        infoEmbed(tCoffee(lang, "off_title"), tCoffee(lang, "off_body")),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
   const { trackingOptOut } = await updatePreferences(
     { discordId, username },
     // Joining is a sign of life, also from someone who only reads.
@@ -176,7 +191,6 @@ async function setParticipation(
       ? { coffeeOptIn: true, lastActive: new Date() }
       : { coffeeOptIn: false },
   );
-  const lang = await getLang();
   if (joining && trackingOptOut) {
     await interaction.reply({
       embeds: [

@@ -180,9 +180,9 @@ describe("replies to newcomers", () => {
 
 describe("introduction", () => {
   const fields = { doing: "Backend [x](https://evil.example)", learning: "Rust", fun: "" };
-  const submit = async (member: ReturnType<typeof fakeMember>, channel = fakeChannel()) => {
+  const submit = async (member: ReturnType<typeof fakeMember>, channel = fakeChannel(), written: Record<string, string> = fields) => {
     const interaction = fakeInteraction({
-      userId: member.id, username: member.user.username, customId: "welcome:submit", fields, member, channel,
+      userId: member.id, username: member.user.username, customId: "welcome:submit", fields: written, member, channel,
     });
     await onboardingComponents.execute(interaction as never, ["submit"]);
     return { interaction, channel };
@@ -221,7 +221,7 @@ describe("introduction", () => {
     expect(channel.sent[0].allowedMentions).toEqual({ parse: [] });
     expect(channel.sent[0].embeds[0].fields).toHaveLength(2);
     expect(channel.sent[0].embeds[0].fields![0].value).toContain("[x]\u200b");
-    expect(interaction.text()).toContain("artıq özünü təqdim");
+    expect(interaction.text()).toContain("yalnız bir dəfə");
     const button = fakeInteraction({ userId: member.id, customId: "welcome:intro" });
     await onboardingComponents.execute(button as never, ["intro"]);
     expect(button.modals).toHaveLength(0);
@@ -281,9 +281,25 @@ describe("introduction", () => {
     const member = fakeMember();
     const broken = fakeChannel();
     broken.send = async () => { throw new Error("Missing Permissions"); };
-    await submit(member, broken);
+    expect((await submit(member, broken)).interaction.last().embeds[0].description).toContain("\nRust");
     expect(await watchOf(member.id)).toBeNull();
     expect((await submit(member)).channel.sent).toHaveLength(1);
+  });
+
+  it("is not used up by empty fields, and not offered during a timeout", async () => {
+    const member = fakeMember();
+    const { interaction, channel } = await submit(member, undefined, { doing: "   ", learning: "Rust", fun: "" });
+    expect(interaction.text()).toContain("Birinci sual boş qalıb");
+    expect(interaction.text()).toContain("Rust");
+    expect(channel.sent).toEqual([]);
+    const press = async () => {
+      const button = fakeInteraction({ member, userId: member.id, customId: "welcome:intro" });
+      await onboardingComponents.execute(button as never, ["intro"]);
+      return button.modals.length;
+    };
+    expect(await press()).toBe(1);
+    Object.assign(member, { communicationDisabledUntilTimestamp: Date.now() + 60_000 });
+    expect(await press()).toBe(0);
   });
 
   it("is not available to members who opted out", async () => {

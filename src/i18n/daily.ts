@@ -30,12 +30,16 @@ const az = {
   answered_first:
     "İlk cavab səninkidir. Kimsə ona cavab yazsa, bildiriş alacaqsan.",
   too_short_title: "Cavab çox qısadır",
-  too_short_body: "Ən azı {min} simvol yaz.",
+  too_short_body: "Bir neçə sözlə yaz, ən azı {min} simvol.",
   gone_title: "Sual tapılmadı",
   gone_body: "Bu sual dəyişdirilib. Bugünkü sual: `/daily view`",
+  closed_title: "Bu sual bağlanıb",
+  closed_body: "Bugünkü suala `/daily view` ilə cavab verə bilərsən.",
   answer_failed_title: "Cavab göndərilmədi",
   answer_failed_body:
     "Bot sualın kanalına yaza bilmir. Cavabını itirməmək üçün bu mətni kopyala və adminə xəbər ver:\n\n{answer}",
+  refused_gone:
+    "Sən yazarkən bu sual dəyişdirilib. Yeni suala `/daily view` ilə baxa bilərsən. Mətnin:\n\n{answer}",
   refused_old:
     "Bu sual bağlanıb. Bugünkü suala `/daily view` ilə cavab verə bilərsən. Mətnin:\n\n{answer}",
   refused_muted:
@@ -99,13 +103,17 @@ const en: Record<keyof typeof az, string> = {
   answered_first:
     "Yours is the first answer. You will be told when someone replies to it.",
   too_short_title: "That answer is too short",
-  too_short_body: "Write at least {min} characters.",
+  too_short_body: "Use a few words, at least {min} characters.",
   gone_title: "Question not found",
   gone_body:
     "This question was replaced. See today's question with `/daily view`",
+  closed_title: "This question is closed",
+  closed_body: "Use `/daily view` to answer today's.",
   answer_failed_title: "Your answer was not posted",
   answer_failed_body:
     "The bot cannot write in the question's channel. Copy your text so you do not lose it, and let an admin know:\n\n{answer}",
+  refused_gone:
+    "This question was replaced while you were writing. See the new one with `/daily view`. Your text:\n\n{answer}",
   refused_old:
     "This question is closed. Use `/daily view` to answer today's. Your text:\n\n{answer}",
   refused_muted:
