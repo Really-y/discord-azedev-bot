@@ -85,7 +85,7 @@ export class MockDiscord {
   private memberListAt = 0;
 
   constructor() {
-    this.addRole(GUILD, "@everyone", 0, bits("view", "send", "readHistory", "connect").toString());
+    this.addRole(GUILD, "@everyone", 0, bits("view", "send", "sendInThreads", "readHistory", "connect").toString());
     this.addRole("100000000000000003", "Azedev OS", 50, invited);
     this.addMember(BOT, "azedev-bot", { bot: true, roles: ["100000000000000003"] });
   }

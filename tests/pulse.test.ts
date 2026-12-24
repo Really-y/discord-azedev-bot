@@ -147,7 +147,7 @@ describe("weekly pulse", () => {
 
   it("closes on Thursday, erases the secret and posts the result once", async () => {
     const { id } = await openPulse();
-    for (const score of [5, 4, 4, 3, 5, 5]) await vote(id, score);
+    for (const score of [5, 4, 4, 3, 5, 5, 5, 4, 4, 4]) await vote(id, score);
     at(Date.parse(THURSDAY_NOON) - 60_000);
     await runPulse(client());
     expect(await db.pulse.findUnique({ where: { id } })).toMatchObject({ closedAt: null });
@@ -162,6 +162,16 @@ describe("weekly pulse", () => {
     expect(channel.sent).toHaveLength(2);
     expect(channel.sent[1].embeds[0].description).toContain("4,3");
     expect((await vote(id, 1)).content).toBe("Bu sorğu artıq bağlanıb.");
+  });
+
+  it("gives no figure from which the last vote could be worked out", async () => {
+    const { id } = await openPulse();
+    for (const score of [1, 1, 1, 1, 4]) await vote(id, score);
+    at(THURSDAY_NOON);
+    await runPulse(client());
+    const { description } = channel.sent[1].embeds[0];
+    expect(description).toContain("**aşağı**");
+    expect(description).not.toMatch(/1,6|5 cavab/);
   });
 
   it("continues in the next daily question, once, and only with a daily channel", async () => {
@@ -234,14 +244,14 @@ describe("weekly pulse", () => {
       data: { week: "2026-W20", dimension: "belonging", openedAt: new Date("2026-05-11"), closedAt: new Date("2026-05-14") },
     });
     await db.pulseResponse.createMany({
-      data: [1, 2, 2, 2, 3].map((score, i) => ({ pulseId: before.id, voterKey: String(i), score })),
+      data: [1, 2, 2, 2, 3, 1, 2, 2, 2, 3].map((score, i) => ({ pulseId: before.id, voterKey: String(i), score })),
     });
     await db.pulse.create({
       data: { week: "2026-W27", dimension: "usefulness", openedAt: new Date("2026-06-29"), closedAt: new Date("2026-07-02") },
     });
     const { id, dimension } = await openPulse();
     expect(dimension).toBe("belonging");
-    for (const score of [4, 4, 4, 4, 4]) await vote(id, score);
+    for (let i = 0; i < 10; i++) await vote(id, 4);
     at(THURSDAY_NOON);
     await runPulse(client());
     expect(channel.sent[1].embeds[0].description).toContain("orta bal 2,0 idi, indi ondan yüksəkdir");

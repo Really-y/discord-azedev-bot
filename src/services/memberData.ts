@@ -5,6 +5,8 @@ import { ensureUser } from "./points.js";
 import { withMemberLock } from "./progress.js";
 import { withdrawVote } from "./pulse.js";
 
+const KEEP_AFTER_LEAVING_MS = 180 * 24 * 60 * 60 * 1000;
+
 export interface Preferences {
   trackingOptOut: boolean;
   dmOptIn: boolean;
@@ -122,32 +124,57 @@ export async function exportMemberData(discordId: string) {
  */
 export function deleteMemberData(discordId: string): Promise<boolean> {
   return withMemberLock(discordId, async () => {
+    // Votes are taken from those who opted out, too.
+    await withdrawVote(discordId);
     const user = await db.user.findUnique({ where: { discordId } });
     if (user?.trackingOptOut) return false;
 
-    const tombstone = db.user.create({
-      data: { discordId, username: "", trackingOptOut: true },
-    });
-    if (user) {
-      const userId = user.id;
-      await db.$transaction([
-        db.transaction.deleteMany({ where: { userId } }),
-        db.dailyParticipation.deleteMany({ where: { userId } }),
-        db.coffeePair.deleteMany({
-          where: { OR: [{ user1Id: userId }, { user2Id: userId }] },
-        }),
-        // The remaining tables cascade.
-        db.user.delete({ where: { id: userId } }),
-        tombstone,
-      ]);
-    } else {
-      await tombstone;
-    }
-    await withdrawVote(discordId);
+    await db.$transaction([
+      ...(user ? erase(user.id) : []),
+      db.user.create({
+        data: { discordId, username: "", trackingOptOut: true },
+      }),
+    ]);
     forgetNewcomer(discordId);
     forgetBoards();
     return true;
   });
+}
+
+function erase(userId: string) {
+  return [
+    db.transaction.deleteMany({ where: { userId } }),
+    db.dailyParticipation.deleteMany({ where: { userId } }),
+    db.coffeePair.deleteMany({
+      where: { OR: [{ user1Id: userId }, { user2Id: userId }] },
+    }),
+    // The remaining tables cascade.
+    db.user.deleteMany({ where: { id: userId } }),
+  ];
+}
+
+/**
+ * Commands only work in the server, so members who left can no longer delete
+ * their data themselves. Whoever returns within half a year finds everything
+ * as it was. Marks not to record someone hold nothing else and are kept.
+ */
+export async function forgetGoneMembers(): Promise<void> {
+  const gone = {
+    trackingOptOut: false,
+    leftAt: { lt: new Date(Date.now() - KEEP_AFTER_LEAVING_MS) },
+  };
+  const users = await db.user.findMany({
+    where: gone,
+    select: { id: true, discordId: true },
+  });
+  for (const { id, discordId } of users) {
+    await withMemberLock(discordId, async () => {
+      // Not if they came back meanwhile.
+      if (!(await db.user.findFirst({ where: { id, ...gone } }))) return;
+      await db.$transaction(erase(id));
+      forgetNewcomer(discordId);
+    });
+  }
 }
 
 /** Undoes the opt-out. Returns false when recording was not off. */

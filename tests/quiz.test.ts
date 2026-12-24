@@ -12,7 +12,7 @@ import {
 } from "../src/domain/quiz.js";
 import { db } from "../src/services/database.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
-import { fakeChannel, fakeId, fakeInteraction } from "./helpers/discord.js";
+import { fakeChannel, fakeId, fakeInteraction, fakeMember, fakeUser } from "./helpers/discord.js";
 
 const answers = (code: string) => decodeAnswers(code) as MotivationType[];
 
@@ -155,6 +155,20 @@ describe("/quiz", () => {
     expect(channel.sent[0].allowedMentions).toEqual({ parse: [] });
     const final = clicks.find((c) => c.last().method === "editReply");
     expect(buttons(final!.last()).map((b) => b.custom_id)).toEqual(["quiz:start", "quiz:delete"]);
+  });
+
+  it("shares once a day, and only where the member may write", async () => {
+    const userId = fakeId();
+    const channel = fakeChannel();
+    const share = async (by: object = {}) => {
+      await click("quiz:submit:hhhhcc", { userId, channel });
+      return click("quiz:share:hhhhcc", { userId, channel, ...by });
+    };
+    const silenced = { ...fakeMember(fakeUser(userId)), communicationDisabledUntilTimestamp: Date.now() + 60_000 };
+    expect((await share({ member: silenced })).text()).toContain("yazmaq icazən yoxdur");
+    await share();
+    expect((await share()).text()).toContain("artıq paylaşmısan");
+    expect(channel.sent).toHaveLength(1);
   });
 
   it("lets the member retry when posting failed", async () => {

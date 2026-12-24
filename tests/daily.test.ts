@@ -22,7 +22,7 @@ import { processMessage } from "../src/services/messageActivity.js";
 import { getDailyHour, SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { DAILY_PARTICIPATION_POINTS } from "../src/utils/constants.js";
 import { addDays, dayKeyToDate } from "../src/utils/time.js";
-import { BOT_USER, fakeChannel, fakeGuild, fakeId, fakeInteraction, fakeMessage, fakeUser } from "./helpers/discord.js";
+import { BOT_USER, fakeChannel, fakeGuild, fakeId, fakeInteraction, fakeMember, fakeMessage, fakeUser } from "./helpers/discord.js";
 
 vi.mock("../src/services/ai.js", () => ({ generateDailyQuestion: vi.fn() }));
 const ai = vi.mocked(generateDailyQuestion);
@@ -414,6 +414,27 @@ describe("answering", () => {
     const old = await db.dailyQuestion.create({ data: { question: "?", createdBy: "x", date, threadId: env.thread.id } });
     await submit(env, old.id, newId(), "Uzun bir cavab").run();
     expect(env.thread.sent).toHaveLength(3);
+  });
+
+  it("does not write for someone who may not write there", async () => {
+    const env = await posted();
+    const guild = fakeGuild();
+    const channel = { ...env.channel, permissionsFor: vi.fn() };
+    guild.channels.cache.set(env.question.channelId!, channel as never);
+    const answer = async (permissions: bigint, until = 0) => {
+      channel.permissionsFor.mockReturnValue(new PermissionsBitField(permissions));
+      const member = { ...fakeMember(), communicationDisabledUntilTimestamp: until };
+      const form = fakeInteraction({ guild, member, customId: `daily:submit:${env.question.id}`, fields: { answer: "Uzun bir cavab" } });
+      Object.assign(form, { client: env.client });
+      await dailyComponents.execute(form as never, ["submit", env.question.id]);
+      return form.text().includes("yazmaq icazən yoxdur");
+    };
+    const { SendMessages, SendMessagesInThreads } = PermissionsBitField.Flags;
+    expect(await answer(SendMessages)).toBe(true);
+    expect(await answer(SendMessagesInThreads, Date.now() + 60_000)).toBe(true);
+    expect(await answer(SendMessagesInThreads)).toBe(false);
+    await db.dailyQuestion.update({ where: { id: env.question.id }, data: { threadId: null } });
+    expect(await answer(SendMessagesInThreads)).toBe(true);
   });
 
   it("explains blank answers and replaced questions", async () => {

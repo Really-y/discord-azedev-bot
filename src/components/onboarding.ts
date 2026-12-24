@@ -36,6 +36,7 @@ import { XP_VALUES } from "../utils/constants.js";
 import { brandEmbed, infoEmbed, successEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
 import { messageUrl, plainText } from "../utils/text.js";
+import { isTimedOut } from "../utils/timeout.js";
 
 /** Escaping can double the length, and a field holds 1024 characters. */
 const ANSWER_MAX = 400;
@@ -147,7 +148,7 @@ function introEmbed(
   return embed;
 }
 
-type IntroProblem = Exclude<IntroStatus, "available"> | "failed";
+type IntroProblem = Exclude<IntroStatus, "available"> | "failed" | "timed_out";
 
 function problemEmbed(lang: Lang, reason: IntroProblem): EmbedBuilder {
   return infoEmbed(
@@ -217,6 +218,10 @@ async function submitIntro(
 
   if (!guild || !channel?.isSendable()) {
     await say("failed");
+    return;
+  }
+  if (isTimedOut(interaction)) {
+    await say("timed_out");
     return;
   }
   const claim = await claimIntro(discordId, username);

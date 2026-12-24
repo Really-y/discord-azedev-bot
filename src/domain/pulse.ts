@@ -60,8 +60,17 @@ export function isPulseOver(
   return day > closeDay || (day === closeDay && hour >= PULSE_HOUR);
 }
 
-/** How the votes are spread is only published from here on. */
+/**
+ * The exact average and how the votes are spread are only published from here
+ * on: with fewer votes, whoever knows most of them could work out the rest.
+ */
 export const MIN_VOTES_FOR_SPLIT = 2 * MIN_GROUP_SIZE;
+
+export type PulseLevel = "low" | "medium" | "high";
+
+export function pulseLevel(average: number): PulseLevel {
+  return average <= 2.5 ? "low" : average >= 3.5 ? "high" : "medium";
+}
 
 export interface PulseResult {
   votes: number;

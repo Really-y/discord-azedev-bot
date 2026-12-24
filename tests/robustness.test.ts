@@ -85,6 +85,20 @@ it("forgets who thanked whom the following night, however late it was", async ()
   expect(rows.map((row) => row.description)).toEqual(["Thanks received", "Thanks received #abc"]);
 });
 
+it("forgets members half a year after they left, but not that someone opted out", async () => {
+  const old = new Date("2026-06-20T00:00:00Z");
+  const add = (discordId: string, leftAt: Date | null, trackingOptOut = false) =>
+    db.user.create({ data: { discordId, username: "", leftAt, trackingOptOut, transactions: { create: { amount: 1, type: "EARN", description: "x" } } } });
+  const [gone] = [await add("gone", old), await add("away", new Date("2026-07-01T00:00:00Z")), await add("here", null), await add("marked", old, true)];
+  const here = await db.user.findUniqueOrThrow({ where: { discordId: "here" } });
+  await db.coffeePair.create({ data: { week: "2026-W10", user1Id: gone.id, user2Id: here.id } });
+  at("2026-12-23T04:20:00");
+  await cleanUp();
+  const left = await db.user.findMany({ where: { discordId: { in: ["gone", "away", "here", "marked"] } }, orderBy: { discordId: "asc" } });
+  expect(left.map(({ discordId }) => discordId)).toEqual(["away", "here", "marked"]);
+  expect(await db.coffeePair.count()).toBe(0);
+});
+
 it("cleans up at startup only when the night's run was missed", async () => {
   const rewrites = vi.spyOn(db, "$executeRaw");
   at("2026-12-23T04:20:00");

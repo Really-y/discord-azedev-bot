@@ -1,5 +1,6 @@
 import { db } from "./database.js";
 import { THANKS_ENTRY } from "./kudos.js";
+import { forgetGoneMembers } from "./memberData.js";
 import { forgetOldPosts } from "./memberPosts.js";
 import { forgetOldWaiting } from "./waitingMessages.js";
 import { dayKey, localMoment } from "../utils/time.js";
@@ -25,6 +26,7 @@ export async function cleanUp(): Promise<void> {
     },
     data: { description: THANKS_ENTRY },
   });
+  await forgetGoneMembers();
   await forgetOldPosts();
   await forgetOldWaiting();
   await db.$executeRaw`VACUUM`;

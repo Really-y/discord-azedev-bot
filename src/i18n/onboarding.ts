@@ -27,6 +27,8 @@ const az = {
     "Sən artıq özünü təqdim etmisən. Yeni xəbərin varsa, birbaşa kanalda yaz.",
   intro_opted_out:
     "Bot sənin haqqında qeyd aparmır, ona görə təqdimatı onun vasitəsilə paylaşmaq olmur. Özün haqqında birbaşa kanalda yaza bilərsən.",
+  intro_timed_out:
+    "Hazırda serverdə yazmağın müvəqqəti dayandırılıb. Müddət bitəndən sonra yenidən cəhd et.",
   intro_failed:
     "Bot bu kanala yaza bilmədi. Bir az sonra yenidən cəhd et və ya birbaşa kanalda yaz.",
   about_title: "Rahat başlanğıc",
@@ -75,6 +77,8 @@ const en: Record<keyof typeof az, string> = {
     "You've already introduced yourself. If you have news, just write in the channel.",
   intro_opted_out:
     "The bot records nothing about you, so it can't post an introduction for you. You can write about yourself in the channel directly.",
+  intro_timed_out:
+    "You are timed out in this server. Try again once that is over.",
   intro_failed:
     "The bot couldn't write in this channel. Try again in a moment, or write in the channel directly.",
   about_title: "Easy ways to start",

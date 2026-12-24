@@ -28,7 +28,7 @@ import type {
   RuleKey,
   Value,
 } from "../domain/health.js";
-import { isPulseDimension } from "../domain/pulse.js";
+import { isPulseDimension, pulseLevel } from "../domain/pulse.js";
 import { tHealth } from "../i18n/health.js";
 import { tPulse } from "../i18n/pulse.js";
 import type { Lang } from "../i18n/translate.js";
@@ -79,8 +79,8 @@ const FORMATS: Record<RuleKey, Format> = {
   first_reply_time: minutes,
   activation: percent,
   retention: percent,
-  pulse_low: (value, lang) =>
-    tHealth(lang, "pulse_value", { average: formatAverage(lang, value) }),
+  // In words: with few votes the exact average would tell what someone answered.
+  pulse_low: (value, lang) => tPulse(lang, `level_${pulseLevel(value)}`),
   concentration: percent,
   cooling: percent,
   daily_question: percent,

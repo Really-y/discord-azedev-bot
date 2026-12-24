@@ -31,6 +31,13 @@ export async function resolveHomeGuild(client: Client): Promise<void> {
     pinned = saved.value;
     return;
   }
+  if (saved) {
+    pinned = null;
+    logger.error(
+      `The bot is no longer in its server ${saved.value} and serves no other one. To move it, set DISCORD_GUILD_ID`,
+    );
+    return;
+  }
   const only = guilds.size === 1 ? guilds.first() : undefined;
   if (!only) {
     pinned = null;

@@ -18,6 +18,11 @@ const az = {
     "**{statement}**\n\nCavab verənlərə təşəkkürlər. 5-dən az cavab gəldi. Heç kimin cavabı bilinməsin deyə nəticə göstərilmir.",
   result_title: "📊 Nəticə: {dimension}",
   average: "Orta bal: **{average}** / 5 · cavab sayı: {votes}",
+  level:
+    "Ümumi bal: **{level}**. Dəqiq rəqəm yalnız ən azı {min} cavab olanda göstərilir ki, kimin necə cavab verdiyi bilinməsin.",
+  level_low: "aşağı",
+  level_medium: "orta",
+  level_high: "yüksək",
   compare_up:
     "Bu sual əvvəl veriləndə orta bal {average} idi, indi ondan yüksəkdir.",
   compare_down:
@@ -69,6 +74,11 @@ const en: Record<keyof typeof az, string> = {
     "**{statement}**\n\nThanks to everyone who answered. There were fewer than 5 answers, so no result is shown, to keep everyone's answer private.",
   result_title: "📊 Result: {dimension}",
   average: "Average: **{average}** / 5 · answers: {votes}",
+  level:
+    "Overall score: **{level}**. The exact figure is shown only from {min} answers on, so that nobody's own answer can be worked out.",
+  level_low: "low",
+  level_medium: "medium",
+  level_high: "high",
   compare_up:
     "Last time this question averaged {average}, so it is higher now.",
   compare_down:

@@ -32,6 +32,7 @@ import {
   warningEmbed,
 } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
+import { isTimedOut } from "../utils/timeout.js";
 
 const MIN_ANSWER_LENGTH = 10;
 const MAX_ANSWER_LENGTH = 1000;
@@ -82,17 +83,23 @@ async function openAnswerModal(
 /** Checked where the answer goes: the form can be opened in any channel. */
 function canWrite(
   interaction: ModalSubmitInteraction,
-  { channelId }: DailyQuestion,
+  { channelId, threadId }: DailyQuestion,
 ): boolean {
+  if (isTimedOut(interaction)) return false;
   const channel =
     channelId && interaction.inCachedGuild()
       ? interaction.guild.channels.cache.get(channelId)
       : null;
-  const permissions =
-    channel?.permissionsFor(interaction.user.id) ??
-    interaction.memberPermissions;
+  const permissions = channel?.permissionsFor(interaction.user.id);
+  if (permissions) {
+    return permissions.has(
+      threadId
+        ? PermissionFlagsBits.SendMessagesInThreads
+        : PermissionFlagsBits.SendMessages,
+    );
+  }
   return (
-    permissions?.any([
+    interaction.memberPermissions?.any([
       PermissionFlagsBits.SendMessages,
       PermissionFlagsBits.SendMessagesInThreads,
     ]) ?? true

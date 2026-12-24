@@ -145,6 +145,7 @@ Xallar, XP və səviyyələr qalır. Bunlar dəyişir:
 - Fərdi icmalı yalnız üzvün özü görür. Adminə 5 nəfərdən kiçik qruplar göstərilmir.
 - Həftəlik sorğu bağlananda səsləri üzvlərlə əlaqələndirən açar silinir.
 - `/mydata delete` hər şeyi silir və bot həmin üzvü bir daha qeyd etmir. Silinənlərin izi hər gecə 04:20-də baza faylından da təmizlənir. Öz ehtiyat nüsxələrini (backup) köhnələndə özün sil.
+- Serverdən çıxan üzvün məlumatları 180 gündən sonra özü silinir, çünki o, `/mydata` əmrini daha işlədə bilmir. Bu müddətdə qayıtsa, xalları və səviyyəsi yerində qalır.
 - Kimin kimə təşəkkür etdiyi bir gündən sonra bazadan silinir.
 
 ## İnkişaf etdirənlər üçün

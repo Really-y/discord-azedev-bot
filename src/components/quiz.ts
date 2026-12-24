@@ -3,6 +3,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   MessageFlags,
+  PermissionFlagsBits,
 } from "discord.js";
 import type { APIEmbedField, EmbedBuilder } from "discord.js";
 import { isMotivationType, MOTIVATION_TYPES } from "../domain/motivation.js";
@@ -29,6 +30,7 @@ import { getLang } from "../services/settings.js";
 import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
+import { isTimedOut } from "../utils/timeout.js";
 
 const PREFIX = "quiz";
 const LETTERS = ["A", "B", "C", "D"] as const;
@@ -242,6 +244,17 @@ async function replyStale(
   });
 }
 
+/** The bot must not write where the member could not. */
+function mayPostHere(interaction: ComponentInteraction): boolean {
+  const needed = interaction.channel?.isThread()
+    ? PermissionFlagsBits.SendMessagesInThreads
+    : PermissionFlagsBits.SendMessages;
+  return (
+    !isTimedOut(interaction) &&
+    (interaction.memberPermissions?.has(needed) ?? false)
+  );
+}
+
 async function shareResult(
   interaction: ComponentInteraction,
   answers: MotivationType[],
@@ -253,8 +266,14 @@ async function shareResult(
   if (!preferred || (await getMotivation(discordId)) !== preferred) {
     return replyStale(interaction, lang);
   }
-  const resultKey = `${interaction.message?.id}:${encodeAnswers(answers)}`;
-  if (!claimShare(discordId, resultKey)) {
+  if (!mayPostHere(interaction)) {
+    await interaction.reply({
+      content: tQuiz(lang, "share_not_allowed"),
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+  if (!claimShare(discordId)) {
     await interaction.reply({
       content: tQuiz(lang, "already_shared"),
       flags: MessageFlags.Ephemeral,

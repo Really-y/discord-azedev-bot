@@ -165,6 +165,18 @@ describe("roles", () => {
   });
 });
 
+it("takes back the vote of someone whose data was already deleted", async () => {
+  const id = fakeId();
+  await deleteMemberData(id);
+  await db.pulse.deleteMany();
+  const pulse = await db.pulse.create({ data: { week: "2026-W01", dimension: "energy", openedAt: new Date(), secret: "s".repeat(64) } });
+  await votePulse(pulse.id, id, 1);
+  expect(await db.pulseResponse.count()).toBe(1);
+  expect(await deleteMemberData(id)).toBe(false);
+  expect(await db.pulseResponse.count()).toBe(0);
+  await db.pulse.deleteMany();
+});
+
 describe("home server", () => {
   const client = (...ids: string[]) => {
     const cache = new Map(ids.map((id) => [id, { id }]));
@@ -178,6 +190,12 @@ describe("home server", () => {
     await resolveHomeGuild(client("a"));
     await resolveHomeGuild(client("b", "a"));
     expect([isHomeGuild("a"), isHomeGuild("b")]).toEqual([true, false]);
+    // Removed from its server, the bot does not hand its data to another one.
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await resolveHomeGuild(client("b"));
+    expect(homeGuildId()).toBeNull();
+    await resolveHomeGuild(client("b", "a"));
+    expect(isHomeGuild("a")).toBe(true);
   });
 });
 

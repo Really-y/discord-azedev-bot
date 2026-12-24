@@ -81,7 +81,6 @@ const az = {
   hours: "{value} saat",
   with_usual: "{value} (adətən {usual})",
   with_last_week: "{value} (keçən həftə {last})",
-  pulse_value: "{average} / 5",
   pulse_question: "{value} (mövzu: {question})",
 
   activity_title: "Fəaliyyət",
@@ -153,7 +152,7 @@ const az = {
     "3 yeni üzvün hər birini eyni mövzu ilə məşğul olan köhnə bir üzvlə tanış et: ikisinin də adını kanalda @ ilə yaz və bir ortaq sual ver.",
   done_retention: "3 yeni üzvlə söhbət davam edir.",
 
-  label_pulse_low: "Son sorğunun orta balı",
+  label_pulse_low: "Son sorğunun nəticəsi",
   reason_pulse_low:
     "Bunu üzvlər özləri deyib. Nəticədən sonra bir şeyin dəyişdiyini görsünlər.",
   step_pulse_low: "Sorğunun nəticəsinə cavab olaraq bir iş gör",
@@ -301,7 +300,6 @@ const en: Record<keyof typeof az, string> = {
   hours: "{value} h",
   with_usual: "{value} (usually {usual})",
   with_last_week: "{value} (last week {last})",
-  pulse_value: "{average} / 5",
   pulse_question: "{value} (topic: {question})",
 
   activity_title: "Activity",
@@ -377,7 +375,7 @@ const en: Record<keyof typeof az, string> = {
     "Introduce 3 newcomers to a longer-standing member with the same interest: mention both in the channel and ask one shared question.",
   done_retention: "The conversation goes on with 3 newcomers.",
 
-  label_pulse_low: "Average of the last poll",
+  label_pulse_low: "Result of the last poll",
   reason_pulse_low:
     "Members said this themselves. Let them see that something changes after a result.",
   step_pulse_low: "Do one thing in answer to the poll",

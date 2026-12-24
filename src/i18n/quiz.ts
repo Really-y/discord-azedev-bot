@@ -39,7 +39,9 @@ const az = {
   shared: "✅ Nəticə kanalda paylaşıldı.",
   share_failed:
     "Bu kanala yaza bilmədim. Botun burada mesaj yazmaq icazəsi olmaya bilər.",
-  already_shared: "Bu nəticəni artıq paylaşmısan.",
+  share_not_allowed:
+    "Bu kanalda yazmaq icazən yoxdur, ona görə nəticəni burada paylaşa bilmirəm.",
+  already_shared: "Bu gün nəticəni artıq paylaşmısan.",
   delete: "Nəticəni sil",
   deleted_title: "Nəticə silindi",
   deleted_body:
@@ -165,7 +167,9 @@ const en: Record<keyof typeof az, string> = {
   shared: "✅ Your result was shared in the channel.",
   share_failed:
     "I could not post in this channel. The bot may not have permission to write here.",
-  already_shared: "You already shared this result.",
+  share_not_allowed:
+    "You aren't allowed to write in this channel, so I can't share your result here.",
+  already_shared: "You already shared a result today.",
   delete: "Delete my result",
   deleted_title: "Result deleted",
   deleted_body:

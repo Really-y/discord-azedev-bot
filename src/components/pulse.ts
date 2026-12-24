@@ -8,6 +8,7 @@ import type { EmbedBuilder } from "discord.js";
 import { progressBar } from "../domain/bars.js";
 import {
   MIN_VOTES_FOR_SPLIT,
+  pulseLevel,
   PULSE_SCORES,
   comparePulse,
 } from "../domain/pulse.js";
@@ -66,8 +67,8 @@ export function resultEmbed(
   /** Whether the question about it is asked as the next daily question. */
   isAskedDaily: boolean,
 ): EmbedBuilder {
-  // With few votes, someone who knows most of them could work out the rest.
-  const shown = result.votes >= MIN_VOTES_FOR_SPLIT ? result.distribution : [];
+  const isExact = result.votes >= MIN_VOTES_FOR_SPLIT;
+  const shown = isExact ? result.distribution : [];
   const bars = shown.map((votes, i) => {
     const share = Math.round((votes / result.votes) * 100);
     return `${PULSE_SCORES[i]} ${progressBar(votes, result.votes)} ${share}%`;
@@ -77,12 +78,17 @@ export function resultEmbed(
     ...(bars.length > 0
       ? [`\`\`\`\n${bars.reverse().join("\n")}\n\`\`\``]
       : []),
-    tPulse(lang, "average", {
-      average: formatAverage(lang, result.average),
-      votes: result.votes,
-    }),
+    isExact
+      ? tPulse(lang, "average", {
+          average: formatAverage(lang, result.average),
+          votes: result.votes,
+        })
+      : tPulse(lang, "level", {
+          level: tPulse(lang, `level_${pulseLevel(result.average)}`),
+          min: MIN_VOTES_FOR_SPLIT,
+        }),
   ];
-  if (previous) {
+  if (previous && isExact && previous.votes >= MIN_VOTES_FOR_SPLIT) {
     const change = comparePulse(result, previous);
     lines.push(
       tPulse(lang, `compare_${change}`, {
