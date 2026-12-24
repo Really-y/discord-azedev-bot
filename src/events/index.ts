@@ -5,8 +5,11 @@ import { messageCreateEvent } from "./messageCreate.js";
 import { messageBulkDeleteEvent, messageDeleteEvent } from "./messageDelete.js";
 import { interactionCreateEvent } from "./interactionCreate.js";
 import { messageReactionAddEvent } from "./messageReactionAdd.js";
-import { guildCreateEvent } from "./guildCreate.js";
-import { guildMemberAddEvent } from "./guildMemberAdd.js";
+import { guildAvailableEvent, guildCreateEvent } from "./guildCreate.js";
+import {
+  guildMemberAddEvent,
+  guildMemberUpdateEvent,
+} from "./guildMemberAdd.js";
 import { guildMemberRemoveEvent } from "./guildMemberRemove.js";
 import { isHomeGuild } from "../services/homeGuild.js";
 import { untilDone } from "../utils/inFlight.js";
@@ -20,7 +23,9 @@ const events: BotEvent[] = [
   interactionCreateEvent as BotEvent,
   messageReactionAddEvent as BotEvent,
   guildCreateEvent as BotEvent,
+  guildAvailableEvent as BotEvent,
   guildMemberAddEvent as BotEvent,
+  guildMemberUpdateEvent as BotEvent,
   guildMemberRemoveEvent as BotEvent,
 ];
 

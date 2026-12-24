@@ -25,6 +25,7 @@ import {
 import {
   CHANNEL_SPECS,
   channelProblem,
+  countHiddenChannels,
   ensureSetup,
   ROLE_SPECS,
   roleProblem,
@@ -220,6 +221,9 @@ async function setup(interaction: Command, lang: Lang): Promise<EmbedBuilder> {
   if (madePrivateChannel) lines.push("", tAdmin(lang, "setup_private_note"));
   if (results.some(({ status }) => status === "created")) {
     lines.push("", tAdmin(lang, "setup_created_note"));
+  }
+  if (countHiddenChannels(interaction.guild) > 0) {
+    lines.push("", tAdmin(lang, "setup_hidden_note"));
   }
   lines.push("", tAdmin(lang, "setup_next"));
   return infoEmbed(tAdmin(lang, "setup_title"), lines.join("\n"));

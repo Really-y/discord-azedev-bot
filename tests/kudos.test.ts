@@ -33,6 +33,19 @@ async function prefix(input: Parameters<typeof fakeMessage>[0], targets: FakeUse
   return message;
 }
 
+it("shows recorded thanks even when Discord no longer takes the reply", async () => {
+  const [giver, target] = [fakeUser(), fakeUser()];
+  const channel = fakeChannel();
+  const interaction = fakeInteraction({
+    userId: giver.id, username: giver.username, channel,
+    guild: fakeGuild([fakeMember(giver), fakeMember(target)]), options: { user: target },
+  });
+  interaction.reply = vi.fn(async () => { throw new Error("Unknown interaction"); }) as never;
+  await thanksSlashCommand.execute(interaction as never);
+  expect(channel.sent[0]).toMatchObject({ content: `<@${target.id}>`, allowedMentions: { users: [target.id] } });
+  expect((await today(target.id))?.thanksReceived).toBe(1);
+});
+
 describe("thanks rules", () => {
   it("rejects impossible recipients and enforces limits", () => {
     expect(checkRecipient("a", { id: "a", bot: false, isMember: true })).toBe("self");

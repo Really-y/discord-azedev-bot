@@ -191,6 +191,27 @@ describe("weekly round", () => {
     expect((await user(users[0].discordId)).azcPoints).toBe(0);
   });
 
+  it("brings a pair together in the channel when one cannot be added to the thread", async () => {
+    const users = await Promise.all([addUser(), addUser()]);
+    const env = setup();
+    const create = env.channel.threads.create;
+    const removed = vi.fn(async () => undefined);
+    env.channel.threads.create = vi.fn(async () => {
+      const thread: any = await (create as any)();
+      thread.members.add = vi.fn(async (id: string) => {
+        if (id === users[1].discordId) throw new Error("Missing Access");
+      });
+      thread.delete = removed;
+      return thread;
+    }) as never;
+    await setSetting(SETTING_KEYS.coffeeRouletteChannelId, env.channel.id);
+    await runCoffeeRound(env.client);
+    expect(env.threads[0].sent).toHaveLength(0);
+    expect(removed).toHaveBeenCalledTimes(1);
+    expect(env.channel.sent).toHaveLength(2);
+    expect([...env.channel.sent[1].allowedMentions!.users!].sort()).toEqual(users.map(({ discordId }) => discordId).sort());
+  });
+
   it("runs once per week", async () => {
     await Promise.all(Array.from({ length: 2 }, () => addUser()));
     const env = await round();

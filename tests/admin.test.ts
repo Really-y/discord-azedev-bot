@@ -1,4 +1,4 @@
-import { ChannelType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
+import { ChannelFlags, ChannelFlagsBitField, ChannelType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ayarCommand } from "../src/commands/ayar.js";
 import { notifyCommand, notifyComponents, readyAnnouncement } from "../src/commands/notify.js";
@@ -14,7 +14,7 @@ import {
   setSetting,
   SETTING_KEYS,
 } from "../src/services/settings.js";
-import { ensureSetup, roleProblem } from "../src/services/setup.js";
+import { ensureSetup, isPlainRole, roleProblem } from "../src/services/setup.js";
 import { fakeChannel, fakeGuild, fakeId, fakeInteraction, fakeUser } from "./helpers/discord.js";
 
 interface GuildOptions {
@@ -111,6 +111,19 @@ describe("setup", () => {
     expect(channels.adminReport).not.toBe(report.id);
     expect(roles.veteran).toBe(veteran.id);
     expect(roles.elit).not.toBe(elite.id);
+  });
+
+  it("does not take over a role while there are channels it cannot see", async () => {
+    const guild = setupGuild();
+    const role = addRole(guild, "Veteran");
+    const hidden = addChannel(guild, "___hidden___", true);
+    (hidden as any).flags = new ChannelFlagsBitField(ChannelFlags.ChannelObfuscated);
+    const results = await ensureSetup(guild, "core", "az");
+    expect(results.find(({ type }) => type === "veteran")).toMatchObject({ status: "created" });
+    expect((await getRoleIds()).veteran).not.toBe(role.id);
+    // Neither may an admin who could not hand the role out in Discord.
+    expect(isPlainRole(guild, role as never)).toBe(false);
+    expect(JSON.stringify(await ayar(guild, { subcommand: "setup" }))).toContain("botun görmədiyi gizli kanallar");
   });
 
   it("replaces deleted items but not ones it merely failed to look up", async () => {

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadMembers } from "../src/events/ready.js";
 import { buildHealth } from "../src/domain/health.js";
 import { db } from "../src/services/database.js";
 import { syncMembership } from "../src/services/newcomers.js";
@@ -22,6 +23,34 @@ describe("startup membership sync", () => {
     expect(rows.returned.leftAt).toBeNull();
     expect(rows.erased).toMatchObject({ joinedAt: null, leftAt: null });
     expect(rows.stranger).toBeUndefined();
+  });
+});
+
+describe("the member list at startup", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("is asked for again when Discord refuses it, without holding up the start", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    await db.user.create({ data: { discordId: "gone-while-off", username: "" } });
+    const fetch = vi.fn()
+      .mockRejectedValueOnce(new Error("Request with opcode 8 was rate limited"))
+      .mockResolvedValue(new Map());
+    await loadMembers({ members: { fetch } } as never);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.waitFor(async () => {
+      const user = await db.user.findUnique({ where: { discordId: "gone-while-off" } });
+      expect(user?.leftAt).toBeInstanceOf(Date);
+    });
+  });
+
+  it("is given up after a few tries", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const fetch = vi.fn().mockRejectedValue(new Error("down"));
+    await loadMembers({ members: { fetch } } as never);
+    for (let i = 0; i < 8; i++) await vi.advanceTimersByTimeAsync(35_000);
+    expect(fetch).toHaveBeenCalledTimes(5);
   });
 });
 

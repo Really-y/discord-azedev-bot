@@ -2,7 +2,7 @@ import { ChannelType, Collection, PermissionsBitField } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onboardingComponents } from "../src/components/onboarding.js";
 import { runNewcomerAlerts } from "../src/cron/newcomerAlerts.js";
-import { guildMemberAddEvent } from "../src/events/guildMemberAdd.js";
+import { guildMemberAddEvent, guildMemberUpdateEvent } from "../src/events/guildMemberAdd.js";
 import { guildMemberRemoveEvent } from "../src/events/guildMemberRemove.js";
 import { noteMemberPost } from "../src/services/memberPosts.js";
 import { db } from "../src/services/database.js";
@@ -16,6 +16,7 @@ import {
   recordJoin,
   recordLeave,
 } from "../src/services/newcomers.js";
+import * as gamification from "../src/services/gamification.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { fakeChannel, fakeGuild, fakeId, fakeInteraction, fakeMember, fakeMessage, fakeUser } from "./helpers/discord.js";
 
@@ -118,6 +119,25 @@ describe("first message", () => {
     expect((await user(id)).firstMessageAt).not.toBeNull();
     expect(await watchOf(id)).toBeNull();
     expect(await noteReplyTo(id)).toBe(false);
+  });
+
+  it("gives a returning member their role back only after they accept the rules", async () => {
+    const id = fakeId();
+    await db.user.create({ data: { discordId: id, username: "n", firstMessageAt: new Date(0), xp: 5000, level: 8 } });
+    await setSetting(SETTING_KEYS.activMemberRoleId, "77");
+    const restore = vi.spyOn(gamification, "restoreRole").mockResolvedValue(undefined);
+    const member = Object.assign(fakeMember(fakeUser(id)), { pending: true });
+    await join(member);
+    expect(restore).not.toHaveBeenCalled();
+    const update = (before: boolean, after: boolean) =>
+      guildMemberUpdateEvent.execute({ pending: before } as never, { ...member, pending: after } as never);
+    await update(true, true);
+    await update(false, false);
+    expect(restore).not.toHaveBeenCalled();
+    await update(true, false);
+    expect(restore).toHaveBeenCalledTimes(1);
+    restore.mockRestore();
+    await setSetting(SETTING_KEYS.activMemberRoleId, "");
   });
 
   it("does not make someone who rejoins new again", async () => {

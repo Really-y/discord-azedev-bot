@@ -1,4 +1,9 @@
-import { ChannelType, OverwriteType, PermissionFlagsBits } from "discord.js";
+import {
+  ChannelFlags,
+  ChannelType,
+  OverwriteType,
+  PermissionFlagsBits,
+} from "discord.js";
 import type {
   Client,
   Guild,
@@ -176,15 +181,27 @@ function overwritesOf(guild: Guild, role: Role): PermissionOverwrites[] {
 }
 
 /**
+ * Channels the bot may not see. Discord tells neither their names nor which
+ * roles open them.
+ */
+export function countHiddenChannels(guild: Guild): number {
+  return [...guild.channels.cache.values()].filter((channel) =>
+    channel.flags?.has(ChannelFlags.ChannelObfuscated),
+  ).length;
+}
+
+/**
  * Whether the role is only a label. One that opens or closes anything, such as
  * a perk, a staff room or a mute, may only be chosen by someone who manages
- * roles in Discord.
+ * roles in Discord. The same goes for every role while there are channels the
+ * bot cannot see, because the role may open one of them.
  */
 export function isPlainRole(guild: Guild, role: Role): boolean {
   const extra =
     role.permissions.bitfield & ~guild.roles.everyone.permissions.bitfield;
   return (
     extra === 0n &&
+    countHiddenChannels(guild) === 0 &&
     overwritesOf(guild, role).every(
       ({ allow, deny }) => allow.bitfield === 0n && deny.bitfield === 0n,
     )

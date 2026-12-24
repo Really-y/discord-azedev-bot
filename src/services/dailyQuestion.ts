@@ -157,24 +157,23 @@ async function removePost(
   client: Client,
   post: Pick<DailyQuestion, "channelId" | "messageId" | "threadId">,
 ): Promise<void> {
-  try {
-    if (post.threadId) {
-      const thread = await client.channels
-        .fetch(post.threadId)
-        .catch(() => null);
-      if (thread?.isThread() && thread.messageCount === 0) {
-        await thread.delete();
-      }
-    }
-    const channel = await fetchSendable(client, post.channelId);
-    if (channel && post.messageId) {
-      await channel.messages.delete(post.messageId);
-    }
-  } catch (error) {
-    logger.warn("Daily question: could not remove a replaced question", {
-      error: error instanceof Error ? error.message : String(error),
+  const { channelId, messageId, threadId } = post;
+  const attempt = (remove: () => Promise<unknown>) =>
+    remove().catch((error: unknown) => {
+      logger.warn("Daily question: could not remove a replaced question", {
+        error: error instanceof Error ? error.message : String(error),
+      });
     });
-  }
+  await attempt(async () => {
+    const channel = await fetchSendable(client, channelId);
+    if (channel && messageId) await channel.messages.delete(messageId);
+  });
+  // Separately, because it needs Manage Threads.
+  await attempt(async () => {
+    if (!threadId) return;
+    const thread = await client.channels.fetch(threadId).catch(() => null);
+    if (thread?.isThread() && thread.messageCount === 0) await thread.delete();
+  });
 }
 
 /**

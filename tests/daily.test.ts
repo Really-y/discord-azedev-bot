@@ -463,7 +463,14 @@ describe("/daily", () => {
     expect(rows[0].question).toBe("Yeni sual nədir?");
     expect(rows[0].id).not.toBe(env.question.id);
     expect(env.channel.sent[1].content).toBeUndefined();
-    expect(env.deleted).toEqual([env.question.threadId, env.question.messageId]);
+    expect(env.deleted).toEqual([env.question.messageId, env.question.threadId]);
+  });
+
+  it("removes the old question even when it may not delete its thread", async () => {
+    const env = await posted();
+    env.thread.delete = vi.fn(async () => { throw new Error("Missing Permissions"); });
+    await postDailyQuestion(env.client, { replace: true });
+    expect(env.deleted).toEqual([env.question.messageId]);
   });
 
   it("refuses to replace an answered question, even one answered meanwhile", async () => {

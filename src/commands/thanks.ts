@@ -27,6 +27,7 @@ import type { ProgressEvent } from "../services/progress.js";
 import { getLang } from "../services/settings.js";
 import type { PrefixCommand, SlashCommand } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
+import { logger } from "../utils/logger.js";
 import { plainText } from "../utils/text.js";
 
 type Accepted = Extract<ThanksResult, { status: "ok" }>;
@@ -239,10 +240,20 @@ export const thanksSlashCommand: SlashCommand = {
       category: isThanksCategory(category) ? category : undefined,
       reason: interaction.options.getString("reason")?.trim() || undefined,
     });
-    await interaction.reply({
+    const message = {
       content: `<@${target.id}>`,
       embeds: [embed],
       allowedMentions: { users: [target.id] },
+    };
+    // The thanks are recorded, so they must be seen even if Discord gave up
+    // waiting for the answer. Answering first would hide the mention.
+    await interaction.reply(message).catch(async (error: unknown) => {
+      logger.warn("Thanks: could not reply to the command", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      if (interaction.channel?.isSendable()) {
+        await interaction.channel.send(message);
+      }
     });
     await celebrateBoth(
       interaction.guild,

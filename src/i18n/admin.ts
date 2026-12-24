@@ -65,7 +65,7 @@ const az = {
   greeters_none:
     "⚠️ Bu rolda heç kim yoxdur, ona görə yeni üzvlər haqqında bildiriş getmir. Rolu 2-3 nəfərə ver.",
   role_problem_private:
-    "Bu rol bəzi kanal və ya icazələri dəyişir. Onu yalnız serverdə **Manage Roles** icazəsi olan admin seçə bilər.",
+    "Bu rol bəzi kanal və ya icazələri dəyişir, ya da serverdə botun görmədiyi gizli kanallar var və bot bunu yoxlaya bilmir. Rolu yalnız serverdə **Manage Roles** icazəsi olan admin seçə bilər.",
 
   daily_hour_title: "Vaxt dəyişdi",
   daily_hour_set:
@@ -87,6 +87,8 @@ const az = {
   setup_private_note:
     "Admin hesabatı kanalını yalnız administratorlar və bot görür. Başqalarına girişi kanalın öz tənzimləmələrindən verə bilərsən.",
 
+  setup_hidden_note:
+    "ℹ️ Serverdə botun görmədiyi gizli kanallar var. Bot onların adını və hansı rolun onları açdığını bilmir. Rol seçəndə yoxla ki, o rol gizli kanal açmasın. Hesabat üçün gizli kanalın varsa, bota orada baxmaq icazəsi ver və onu `/ayar channel` ilə seç.",
   setup_created_note:
     "Oxşar kanalın və ya rolun artıq varsa, onu `/ayar channel` və ya `/ayar role` ilə seç. Sonra botun yaratdığını silə bilərsən.",
   setup_next: [
@@ -224,7 +226,7 @@ const en: Record<keyof typeof az, string> = {
   greeters_none:
     "⚠️ Nobody has this role, so nobody is told about new members. Give it to 2-3 people.",
   role_problem_private:
-    "This role changes channels or permissions. Only an admin with the **Manage Roles** permission in this server can choose it.",
+    "This role changes channels or permissions, or the server has hidden channels where the bot cannot check that. Only an admin with the **Manage Roles** permission in this server can choose it.",
 
   daily_hour_title: "Time changed",
   daily_hour_set:
@@ -247,6 +249,8 @@ const en: Record<keyof typeof az, string> = {
   setup_private_note:
     "Only administrators and the bot can see the admin report channel. Give others access in the channel's own settings.",
 
+  setup_hidden_note:
+    "ℹ️ This server has hidden channels that the bot cannot see. It does not know their names or which roles open them. When you choose a role, check that it opens no hidden channel. If you have a private channel for reports, let the bot view it and choose it with `/ayar channel`.",
   setup_created_note:
     "If you already have a channel or role like one of the new ones, choose yours with `/ayar channel` or `/ayar role`, then delete the bot's.",
   setup_next: [

@@ -140,6 +140,13 @@ starts nothing new and waits up to 10 seconds for running jobs and events
 At startup the bot registers commands, creates missing core channels and roles,
 updates who has left, and posts today's question and goal if they are missing.
 Missing level roles come last: they take one request each.
+Discord gives out the member list once per 30 seconds, so after a quick restart it
+is asked for again in the background. `guildAvailable` repeats all this when the
+server was out of reach.
+
+Since November 2026 bots get no name and no role settings of channels they cannot
+see. While there are any, the bot takes no role for a harmless label by itself
+(`isPlainRole` in `services/setup.ts`), because it may open one of them.
 
 A load test with 10,000 invented members and 18 months of history found SQLite
 and one process to be enough. The slowest read is the all-time board, so

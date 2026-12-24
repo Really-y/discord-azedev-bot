@@ -30,6 +30,8 @@ function validateEnv(): void {
 
 function createClient(): Client {
   const created = new Client({
+    // A send that is repeated after a timeout then does not post twice.
+    enforceNonce: true,
     intents: [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMessages,

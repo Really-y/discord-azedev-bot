@@ -304,13 +304,14 @@ async function openThread(
     invitable: false,
     autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek,
   });
-  // Being added may be silent, so the greeting is what notifies them.
-  for (const { discordId } of [user1, user2]) {
-    await thread.members.add(discordId).catch((error: unknown) =>
-      logger.warn("Coffee roulette: could not add a member to a thread", {
-        error: errorText(error),
-      }),
-    );
+  // Being added may be silent, so the greeting is what notifies them. A thread
+  // that one of them cannot see is no use: they then meet in the channel.
+  try {
+    await thread.members.add(user1.discordId);
+    await thread.members.add(user2.discordId);
+  } catch (error) {
+    await thread.delete().catch(() => undefined);
+    throw error;
   }
   await thread.send({
     content: tCoffee(lang, "thread_hello", {

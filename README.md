@@ -57,11 +57,12 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
 2. Botu serverə dəvət et (`CLIENT_ID` yerinə öz tətbiqinin ID-sini yaz):
 
    ```
-   https://discord.com/oauth2/authorize?client_id=CLIENT_ID&permissions=17970411850768&scope=bot%20applications.commands
+   https://discord.com/oauth2/authorize?client_id=CLIENT_ID&permissions=17987591719952&scope=bot%20applications.commands
    ```
 
-   Bu linkdəki icazələr: kanalları görmək, mesaj, embed, fayl və mövzu (thread) göndərmək, mesaj tarixçəsini oxumaq, rolları qeyd etmək, kanal və rolları idarə etmək, tədbir yaratmaq (**Create Events**). Administrator icazəsi lazım deyil.
-   Bot bir icma üçündür. **Bot** bölməsində **Public Bot** seçimini söndür və `DISCORD_GUILD_ID` yaz: bot başqa serverlərdə heç nə etmir.
+   Bu linkdəki icazələr: kanalları görmək, mesaj, embed, fayl və mövzu (thread) göndərmək, mesaj tarixçəsini oxumaq, rolları qeyd etmək, kanal, rol və mövzuları idarə etmək (**Manage Threads**), tədbir yaratmaq (**Create Events**). Administrator icazəsi lazım deyil.
+   Bot bir icma üçündür. Əvvəlcə **Installation** bölməsində **Install Link** üçün **None** seç, sonra **Bot** bölməsində **Public Bot** seçimini söndür. `.env` faylında `DISCORD_GUILD_ID` yaz: bot başqa serverlərdə heç nə etmir.
+   Serverdə moderasiya üçün iki mərhələli giriş (2FA) tələb olunursa, botun sahibinin Discord hesabında da 2FA açıq olmalıdır, yoxsa bot kanal və rol yarada bilmir.
 3. Kodu hazırla və işə sal:
 
    ```bash
@@ -109,7 +110,7 @@ npm start                                # daimi işləmək üçün: yuxarıdak�
 2. `/ayar view` yaz və ⚠️ ilə başlayan sətirləri düzəlt.
 3. “Greeter” rolunu 2-3 nəfərə ver.
 4. “Active Member”, “Veteran” və “Elite” rollarını indi hər üzv qeyd (ping) edə bilir. Server tənzimləmələrində bu üç rolda **Allow anyone to @mention this role** seçimini söndür. “Greeter” rolunda açıq qalsın.
-5. “Canlı görüş yarat” düyməsi üçün botun roluna **Create Events** icazəsi ver. Görüş gizli səsli kanalda olacaqsa, bot həmin kanalı görməli və ona qoşula bilməlidir (**View Channel**, **Connect**).
+5. “Canlı görüş yarat” düyməsi üçün botun roluna **Create Events** icazəsi ver. Görüş gizli səsli kanalda olacaqsa, bot həmin kanalı görməli və ona qoşula bilməlidir (**View Channel**, **Connect**). Botun roluna **Manage Threads** icazəsi də ver: onsuz dəyişdirilən günün sualının boş mövzusu kanalda qalır.
 6. Yeni üzvləri başqa bot da salamlayırsa, birini söndür.
 7. Üzvlərə `/notify` ilə xəbər ver.
 

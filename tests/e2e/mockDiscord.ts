@@ -458,6 +458,11 @@ export class MockDiscord {
       const channel = this.channels.get(match[1]);
       return channel ? ok(channel) : { status: 404, body: { code: 10003, message: "Unknown Channel" } };
     }
+    if ((match = route.match(/^DELETE \/channels\/(\d+)$/))) {
+      const channel = this.channels.get(match[1]);
+      this.channels.delete(match[1]);
+      return channel ? ok(channel) : { status: 404, body: { code: 10003, message: "Unknown Channel" } };
+    }
     if (route === `POST /guilds/${GUILD}/channels`) {
       const channel = this.addChannel(body.name, { topic: body.topic, permission_overwrites: body.permission_overwrites ?? [] });
       this.dispatch("CHANNEL_CREATE", channel);

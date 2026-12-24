@@ -8,6 +8,16 @@ import {
 } from "../services/homeGuild.js";
 import { logger } from "../utils/logger.js";
 
+/** The server is back after an outage at Discord, maybe one during startup. */
+export const guildAvailableEvent = {
+  name: Events.GuildAvailable,
+  async execute(guild: Guild): Promise<void> {
+    if (!isHomeGuild(guild.id)) return;
+    await prepareGuild(guild);
+    await prepareLevelRoles(guild);
+  },
+};
+
 export const guildCreateEvent = {
   name: Events.GuildCreate,
   async execute(guild: Guild): Promise<void> {

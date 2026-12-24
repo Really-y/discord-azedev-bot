@@ -1,5 +1,5 @@
 import { Events } from "discord.js";
-import type { GuildMember } from "discord.js";
+import type { GuildMember, PartialGuildMember } from "discord.js";
 import { welcomeButtons } from "../components/onboarding.js";
 import { tOnboarding } from "../i18n/onboarding.js";
 import { restoreRole } from "../services/gamification.js";
@@ -17,7 +17,20 @@ export const guildMemberAddEvent = {
       joinedAt: member.joinedAt ?? new Date(),
     });
     if (firstVisit) await postWelcome(member);
-    else await restoreRole(member.guild, member.id);
+    // A role would let them skip the rules of the server.
+    else if (!member.pending) await restoreRole(member.guild, member.id);
+  },
+};
+
+/** Gives a returning member their role back once they accepted the rules. */
+export const guildMemberUpdateEvent = {
+  name: Events.GuildMemberUpdate,
+  async execute(
+    before: GuildMember | PartialGuildMember,
+    member: GuildMember,
+  ): Promise<void> {
+    if (member.user.bot || !before.pending || member.pending) return;
+    await restoreRole(member.guild, member.id);
   },
 };
 

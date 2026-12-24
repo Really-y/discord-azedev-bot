@@ -26,7 +26,8 @@ export const readyEvent = {
     await catchUp("command registration", () => registerCommands(client));
 
     const home = client.guilds.cache.get(homeGuildId() ?? "");
-    if (home) await prepareGuild(home);
+    // During an outage guildAvailable does the rest later.
+    if (home?.available) await prepareGuild(home);
 
     startAllCronJobs(client);
     logger.info("Cron jobs started");
@@ -40,7 +41,7 @@ export const readyEvent = {
     else reportNoHome(client);
 
     // Last: one request per missing role, which can take a long time.
-    if (home) await prepareLevelRoles(home);
+    if (home?.available) await prepareLevelRoles(home);
   },
 };
 
@@ -74,9 +75,33 @@ async function catchUp(name: string, run: () => Promise<void>): Promise<void> {
 
 export async function prepareGuild(guild: Guild): Promise<void> {
   await catchUp("server setup", () => autoSetupGuild(guild));
-  await catchUp("membership", async () =>
-    syncMembership(await guild.members.fetch()),
-  );
+  await loadMembers(guild);
+}
+
+/** Discord hands out the whole list once per 30 seconds and server. */
+const MEMBERS_RETRY_MS = 35_000;
+const MEMBERS_TRIES = 5;
+
+/**
+ * Greeters and helpers are looked up in the member list, so without it nobody
+ * is called. After a quick restart Discord refuses the list; it is then asked
+ * for again while the bot is already running.
+ */
+export async function loadMembers(guild: Guild, tries = 1): Promise<void> {
+  try {
+    await syncMembership(await guild.members.fetch());
+  } catch (error) {
+    const isLast = tries >= MEMBERS_TRIES;
+    logger.warn("Could not load the member list", {
+      error: error instanceof Error ? error.message : String(error),
+      next: isLast ? "none" : `in ${MEMBERS_RETRY_MS / 1000} s`,
+    });
+    if (isLast) return;
+    setTimeout(
+      () => void loadMembers(guild, tries + 1),
+      MEMBERS_RETRY_MS,
+    ).unref();
+  }
 }
 
 export function prepareLevelRoles(guild: Guild): Promise<void> {
