@@ -24,9 +24,16 @@ export interface Standing {
 
 /** Welcoming a newcomer weighs double: it is rarer and matters more. */
 export function helperScore(
-  counts: Pick<MetricCounts, "thanksReceived" | "newcomerReplies">,
+  counts: Pick<
+    MetricCounts,
+    "thanksReceived" | "newcomerReplies" | "questionsAnswered"
+  >,
 ): number {
-  return counts.thanksReceived + counts.newcomerReplies * 2;
+  return (
+    counts.thanksReceived +
+    counts.questionsAnswered +
+    counts.newcomerReplies * 2
+  );
 }
 
 /** Sorts by score, drops zeros, and gives equal scores the same rank (1, 1, 3). */
@@ -57,31 +64,15 @@ export function standingOf(
   };
 }
 
-/** XP a member needs in the earlier week for a comparison to mean anything. */
-export const IMPROVEMENT_BASELINE_XP = 50;
-const IMPROVEMENT_RATIO = 1.25;
+const PODIUM_PLACES = 3;
+const PODIUM_LIMIT = 6;
 
 /**
- * The member who grew most against their own previous week. Members in
- * `excluded` are already celebrated elsewhere, so someone new gets the mention.
+ * The first three places. Members with the same score are all named or none is,
+ * because picking among them would be unfair.
  */
-export function mostImproved(
-  current: readonly Score[],
-  previous: ReadonlyMap<string, number>,
-  excluded: ReadonlySet<string>,
-): string | null {
-  const improved = current
-    .filter(({ discordId }) => !excluded.has(discordId))
-    .map(({ discordId, score }) => {
-      const before = previous.get(discordId) ?? 0;
-      return {
-        discordId,
-        ratio: before >= IMPROVEMENT_BASELINE_XP ? score / before : 0,
-      };
-    })
-    .filter(({ ratio }) => ratio >= IMPROVEMENT_RATIO)
-    .sort(
-      (a, b) => b.ratio - a.ratio || a.discordId.localeCompare(b.discordId),
-    );
-  return improved[0]?.discordId ?? null;
+export function podium(scores: readonly Score[]): RankedScore[] {
+  const placed = rankScores(scores).filter(({ rank }) => rank <= PODIUM_PLACES);
+  const next = placed[PODIUM_LIMIT];
+  return next ? placed.filter(({ rank }) => rank < next.rank) : placed;
 }

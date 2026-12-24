@@ -3,7 +3,7 @@ import { leaderboardCommand } from "../src/commands/leaderboard.js";
 import { leaderboardComponents } from "../src/components/leaderboard.js";
 import { recapEmbed, runWeeklyRecap } from "../src/cron/weeklyRecap.js";
 import {
-  mostImproved,
+  podium,
   rankScores,
   standingOf,
 } from "../src/domain/leaderboard.js";
@@ -69,16 +69,12 @@ describe("ranking", () => {
     expect(standingOf(board, "z")).toBeNull();
   });
 
-  it("finds improvement only with a real baseline", () => {
-    const now = [
-      { discordId: "tiny", score: 100 },
-      { discordId: "grew", score: 200 },
-      { discordId: "same", score: 100 },
-      { discordId: "star", score: 900 },
-    ];
-    const before = new Map([["tiny", 1], ["grew", 100], ["same", 100], ["star", 100]]);
-    expect(mostImproved(now, before, new Set(["star"]))).toBe("grew");
-    expect(mostImproved(now, new Map(), new Set())).toBeNull();
+  it("names everyone with the same score or none of them", () => {
+    const scores = (...list: number[]) => list.map((score, i) => ({ discordId: `m${i}`, score }));
+    expect(podium(scores(5, 4, 3, 3, 1)).map(({ rank }) => rank)).toEqual([1, 2, 3, 3]);
+    expect(podium(scores(5, 4, ...Array(9).fill(1)))).toHaveLength(2);
+    expect(podium(scores(...Array(9).fill(1)))).toEqual([]);
+    expect(podium(scores(2, 0))).toHaveLength(1);
   });
 });
 
@@ -189,7 +185,7 @@ describe("weekly recap", () => {
     await member("quiet", { activity: { thanksReceived: 1 } });
 
     expect(await getWeekRecap("1", "2026-07-12")).toMatchObject({
-      active: 5, improved: "up", newcomers: 1, thanks: 2, answers: 3, goal: null, question: null,
+      active: 5, newcomers: 1, thanks: 2, answers: 3, goal: null, question: null,
     });
     await runWeeklyRecap(client);
     await runWeeklyRecap(client);
@@ -197,7 +193,7 @@ describe("weekly recap", () => {
     expect(channel.sent[0].allowedMentions).toEqual({ parse: [] });
     expect(channel.sent[0].content).toBeUndefined();
     const text = JSON.stringify(channel.sent[0].embeds);
-    for (const part of ["🥇 <@c>", "<@up>", "**5 üzv**"]) expect(text).toContain(part);
+    for (const part of ["🥇 <@c>", "gözləyən mesaja cavab 1", "**5 üzv**"]) expect(text).toContain(part);
     expect(text).not.toMatch(/\{\w+\}/);
     // Whoever turned announcements off is counted, but not named.
     await db.user.updateMany({ where: { discordId: { in: ["c", "up"] } }, data: { levelUpNotices: false } });

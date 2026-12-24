@@ -6,6 +6,7 @@ import {
   TimestampStyles,
 } from "discord.js";
 import type { BaseInteraction } from "discord.js";
+import type { User } from "@prisma/client";
 import { progressBar } from "../domain/bars.js";
 import { ALL_QUESTS_BONUS, QUEST_SLOTS } from "../domain/quests.js";
 import type { QuestKey } from "../domain/quests.js";
@@ -32,7 +33,9 @@ import { findWaiting } from "../services/waitingMessages.js";
 import type { ComponentHandler } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { messageUrl } from "../utils/text.js";
-import { dayKey, localHour } from "../utils/time.js";
+import { addDays, dayKey, localHour } from "../utils/time.js";
+
+const THANKED_DAYS = 28;
 
 function streakLine(state: StreakState, today: string, lang: Lang): string {
   const weeks = visibleStreak(state, today);
@@ -81,6 +84,16 @@ export async function waitingLines(
   return [[tQuestsUi(lang, "waiting"), ...links].join("\n")];
 }
 
+/** Thanked for helping lately, but not on the list of those who are asked. */
+async function couldHelp({ id, helpTopics }: User): Promise<boolean> {
+  if (helpTopics) return false;
+  const since = addDays(dayKey(), -THANKED_DAYS);
+  const thanked = await db.dailyActivity.findFirst({
+    where: { userId: id, day: { gte: since }, thanksReceived: { gt: 0 } },
+  });
+  return thanked !== null;
+}
+
 /** The member's quests for today, optionally with a remark on top. */
 export async function renderQuests(
   interaction: BaseInteraction,
@@ -102,6 +115,7 @@ export async function renderQuests(
     where: { discordId: user.id },
   });
   const allDone = quests.every((view) => view.completed);
+  const waiting = await waitingLines(interaction, lang);
 
   const embed = brandEmbed(
     tQuestsUi(lang, "title"),
@@ -109,7 +123,10 @@ export async function renderQuests(
       ...(remark ? [`*${remark}*`] : []),
       ...quests.map((view) => questLine(view, lang)),
       tQuestsUi(lang, allDone ? "bonus_done" : "bonus", ALL_QUESTS_BONUS),
-      ...(await waitingLines(interaction, lang)),
+      ...waiting,
+      ...(waiting.length > 0 && (await couldHelp(member))
+        ? [tQuestsUi(lang, "offer_help")]
+        : []),
       streakLine(member, today, lang),
     ].join("\n\n"),
   ).setFooter({

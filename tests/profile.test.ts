@@ -47,6 +47,13 @@ describe("progress display", () => {
     expect(nearestGoal([{ current: 5, target: 5 }, { current: 1, target: 4 }, { current: 3, target: 4 }])).toEqual({ current: 3, target: 4 });
     expect(nearestGoal([])).toBeNull();
   });
+
+  it("does not count the level everyone starts with as progress", async () => {
+    const { closestAchievements } = await import("../src/domain/achievements.js");
+    const { emptyCounts } = await import("../src/domain/metrics.js");
+    const stats = { totals: emptyCounts(), longestStreak: 0, level: 1, coffeeChats: 0 };
+    expect(closestAchievements(stats, new Set(), 1)[0].achievement.target).toBe(1);
+  });
 });
 
 describe("/profile", () => {

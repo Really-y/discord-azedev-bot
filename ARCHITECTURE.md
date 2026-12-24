@@ -122,6 +122,7 @@ skips overlapping runs.
 | `communityGoal` | every hour at :30 | One row per ISO week |
 | `pulse` | hourly | One row per ISO week; opens Tue 12:00, closes Thu 12:00 |
 | `coffeeRoulette` | Fri hourly 12–20 | `onceAWeek`; `CoffeePair.threadId` records how far each pair got. With nobody to pair, one invitation in four weeks |
+| `coffeeLate` | Sat hourly 12–20 | `onceAWeek`; pairs those who joined after Friday's draw or were left over |
 | `coffeeNudge` | Sun hourly 18–21 | `onceAWeek` |
 | `weeklyRecap` | Sun hourly 20–23 | `onceAWeek` |
 | `healthReport` | Mon hourly 9–20 | `onceAWeek`; then stores the step it gave in `Setting` (`HEALTH_STEPS`) |

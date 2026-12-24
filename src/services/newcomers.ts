@@ -305,10 +305,21 @@ export async function findWaitingNewcomers(
       user: { trackingOptOut: false, leftAt: null },
     },
     orderBy: { createdAt: "asc" },
-    take: limit,
     include: { user: { select: { discordId: true } } },
   });
-  return watches.map(({ userId, channelId, messageId, user }) => ({
+  // Someone was already asked by name: a third appeal by the bot under the same
+  // message would not bring a person either.
+  const asked = await db.waitingMessage.findMany({
+    where: {
+      messageId: { in: watches.map(({ messageId }) => messageId) },
+      askedAt: { not: null },
+    },
+  });
+  const wasAsked = new Set(asked.map(({ messageId }) => messageId));
+  const open = alertedBefore
+    ? watches.filter(({ messageId }) => !wasAsked.has(messageId))
+    : watches;
+  return open.slice(0, limit).map(({ userId, channelId, messageId, user }) => ({
     userId,
     discordId: user.discordId,
     channelId,

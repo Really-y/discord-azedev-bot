@@ -30,6 +30,10 @@ const az = {
   waiting_step:
     "**Cavab gözləyən mesajlara cavab yaz**\n**Niyə:** cavabsız qalan adam növbəti sualını çox vaxt burada vermir.\n**Hədəf:** aşağıdakı mesajların hər birinin ən azı bir cavabı var.",
   waiting_newcomer: "• 🌱 {url} · yeni üzv, bundan başla",
+  waiting_asked: "köməkçi çağırılıb, cavab hələ yoxdur",
+  waiting_more: "Bunlardan başqa daha {count} mesaj cavab gözləyir.",
+  uncovered:
+    "Bu mövzularda köməkçi yoxdur: {topics}. Bilən bir üzvə `/preferences` ilə mövzu seçməyi təklif et.",
   hour_hint:
     "Günün sualının indiki saatı: {now}. Daha canlı vaxta keçirmək üçün: `/ayar daily-hour hour:{hour}`.",
   fine_title: "✅ Bu həftə düzəldiləsi bir şey yoxdur",
@@ -68,10 +72,11 @@ const az = {
 
   figure: "{label}: **{value}**",
   under_five: "5 nəfərdən az",
-  all_but_few: "demək olar ki, hamısı (qalanı 5 nəfərdən az)",
+  all_but_few: "çoxu (qalanı 5 nəfərdən az)",
   minutes: "{value} dəq",
   hours: "{value} saat",
   with_usual: "{value} (adətən {usual})",
+  with_last_week: "{value} (keçən həftə {last})",
   pulse_value: "{average} / 5",
   pulse_question: "{value} (mövzu: {question})",
 
@@ -187,7 +192,7 @@ const az = {
     "Əvvəllər canlı keçən bir söhbəti və ya görüşü bərpa et və {community} kanalında elan et. Heç kimə “niyə yoxsan?” yazma.",
   done_cooling: "Mövzu açılıb və ən azı 5 nəfər yazıb.",
 
-  label_daily_question: "Günün sualına cavab verənlər",
+  label_daily_question: "Günün sualına ən azı bir dəfə cavab verənlər",
   reason_daily_question:
     "İlk iki-üç cavab görünəndə qalanları daha rahat yazır.",
   step_daily_question: "Günün sualına ilk cavabı özün yaz",
@@ -243,6 +248,10 @@ const en: Record<keyof typeof az, string> = {
   waiting_step:
     "**Answer the messages that are waiting**\n**Why:** people who get no answer often take their next question elsewhere.\n**Done when:** each message below has at least one answer.",
   waiting_newcomer: "• 🌱 {url} · new member, start here",
+  waiting_asked: "helpers were called, no answer yet",
+  waiting_more: "{count} more are waiting besides these.",
+  uncovered:
+    "Nobody has offered to help with: {topics}. Suggest to a member who knows it that they pick topics in `/preferences`.",
   hour_hint:
     "The daily question goes out at {now} now. For a livelier time: `/ayar daily-hour hour:{hour}`.",
   fine_title: "✅ Nothing needs fixing this week",
@@ -281,10 +290,11 @@ const en: Record<keyof typeof az, string> = {
 
   figure: "{label}: **{value}**",
   under_five: "fewer than 5 people",
-  all_but_few: "all but fewer than 5",
+  all_but_few: "most (all but fewer than 5)",
   minutes: "{value} min",
   hours: "{value} h",
   with_usual: "{value} (usually {usual})",
+  with_last_week: "{value} (last week {last})",
   pulse_value: "{average} / 5",
   pulse_question: "{value} (topic: {question})",
 
@@ -402,7 +412,7 @@ const en: Record<keyof typeof az, string> = {
     "Bring back a discussion or meetup that used to be lively and announce it in {community}. Don't write “why are you gone?” to anyone.",
   done_cooling: "The topic is open and at least 5 people have written.",
 
-  label_daily_question: "Answered a daily question",
+  label_daily_question: "Answered at least one daily question",
   reason_daily_question:
     "Once two or three answers are visible, others write more easily.",
   step_daily_question: "Write the first answer to the daily question yourself",

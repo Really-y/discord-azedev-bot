@@ -48,7 +48,12 @@ export function updatePreferences(
       Preferences,
       "dmOptIn" | "coffeeOptIn" | "levelUpNotices" | "helpTopics"
     >
-  > & { insightsConsentAt?: null; insightsStep?: null; lastActive?: Date },
+  > & {
+    insightsConsentAt?: null;
+    insightsStep?: null;
+    lastActive?: Date;
+    helpMissed?: 0;
+  },
 ): Promise<Preferences> {
   const { discordId, username } = member;
   return withMemberLock(discordId, async () => {

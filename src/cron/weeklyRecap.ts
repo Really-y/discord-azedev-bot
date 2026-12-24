@@ -10,7 +10,7 @@ import { getWeekRecap } from "../services/recap.js";
 import type { WeekRecap } from "../services/recap.js";
 import { getChannelIds, getLang } from "../services/settings.js";
 import { fetchSendable } from "../services/setup.js";
-import { findOverlooked } from "../services/waitingMessages.js";
+import { findOverlooked, MAX_OVERLOOKED } from "../services/waitingMessages.js";
 import { brandEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
 import { messageUrl } from "../utils/text.js";
@@ -20,13 +20,13 @@ const GOAL_IN_SIGHT = 0.7;
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
-function podium(entries: RankedScore[], lang: Lang): string {
-  return entries
-    .map(({ discordId, rank, score }) => {
-      const value = tLeaderboard(lang, "score_helpers", { score });
-      return `${MEDALS[rank - 1]} <@${discordId}> · ${value}`;
-    })
-    .join("\n");
+function podiumLines(entries: RankedScore[], lang: Lang): string {
+  if (entries.length === 0) return "";
+  const places = entries.map(({ discordId, rank, score }) => {
+    const value = tLeaderboard(lang, "score_helpers", { score });
+    return `${MEDALS[rank - 1]} <@${discordId}> · ${value}`;
+  });
+  return [...places, `-# ${tLeaderboard(lang, "note_helpers")}`].join("\n");
 }
 
 function goalLine(goal: NonNullable<WeekRecap["goal"]>, lang: Lang): string {
@@ -68,15 +68,7 @@ export function recapEmbed(
     },
     {
       name: tLeaderboard(lang, "recap_helpers"),
-      value: podium(recap.helpers, lang),
-    },
-    {
-      name: tLeaderboard(lang, "recap_improved"),
-      value: recap.improved
-        ? tLeaderboard(lang, "recap_improved_value", {
-            user: `<@${recap.improved}>`,
-          })
-        : "",
+      value: podiumLines(recap.helpers, lang),
     },
     {
       name: tLeaderboard(lang, "recap_question"),
@@ -119,10 +111,12 @@ async function postWeeklyRecap(client: Client): Promise<boolean> {
     return false;
   }
   const open = await findOverlooked(channel.guild);
-  const links = open.map(
-    ({ channelId, messageId }) =>
-      `• ${messageUrl(channel.guildId, channelId, messageId)}`,
-  );
+  const links = open
+    .slice(0, MAX_OVERLOOKED)
+    .map(
+      ({ channelId, messageId }) =>
+        `• ${messageUrl(channel.guildId, channelId, messageId)}`,
+    );
   await channel.send({
     embeds: [recapEmbed(recap, links, await getLang())],
     allowedMentions: { parse: [] },

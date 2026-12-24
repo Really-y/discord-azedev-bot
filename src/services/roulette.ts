@@ -128,7 +128,8 @@ async function findWaiting(
 }
 
 /**
- * Pairs everyone eligible and stores the pairs for `week` in one transaction.
+ * Pairs everyone eligible who has no pair in `week` yet, and stores the new
+ * pairs in one transaction.
  * A small group gets no pair when all of them have met recently. Returns the
  * Discord ID of the member left over, if any.
  */
@@ -142,6 +143,8 @@ export async function createPairs(
     where: {
       ...AVAILABLE,
       lastActive: { gte: new Date(now - ROULETTE_ACTIVE_WINDOW_DAYS * DAY_MS) },
+      coffeePairsAsUser1: { none: { week } },
+      coffeePairsAsUser2: { none: { week } },
     },
     select: { id: true, discordId: true, joinedAt: true, firstMessageAt: true },
   });
@@ -167,20 +170,16 @@ export async function createPairs(
       : null,
   );
 
-  const members = users.map(
-    (user): CoffeeMember => ({
-      id: user.id,
-      isNewcomer: isNewcomer(user),
-      waiting: waiting.has(user.id),
-    }),
-  );
-  const past = history.map(
-    (pair): PastPair => ({
-      a: pair.user1Id,
-      b: pair.user2Id,
-      weeksAgo: daysBetween(weekStart(dayKey(pair.pairedAt)), thisWeek) / 7,
-    }),
-  );
+  const members = users.map((user): CoffeeMember => ({
+    id: user.id,
+    isNewcomer: isNewcomer(user),
+    waiting: waiting.has(user.id),
+  }));
+  const past = history.map((pair): PastPair => ({
+    a: pair.user1Id,
+    b: pair.user2Id,
+    weeksAgo: daysBetween(weekStart(dayKey(pair.pairedAt)), thisWeek) / 7,
+  }));
   const { pairs, sittingOut } =
     members.length < SMALL_GROUP
       ? matchFew(members, past, SMALL_GROUP_WEEKS, random)
@@ -237,6 +236,7 @@ async function announcePairs(
   week: string,
   lang: Lang,
   sittingOut: string | null,
+  kind: "announce" | "late" = "announce",
 ): Promise<void> {
   const groups = await pairsAt(week, null);
   for (const [i, pairs] of groups.entries()) {
@@ -253,8 +253,8 @@ async function announcePairs(
         i === 0
           ? [
               brandEmbed(
-                tCoffee(lang, "announce_title"),
-                tCoffee(lang, "announce_body"),
+                tCoffee(lang, `${kind}_title`),
+                tCoffee(lang, `${kind}_body`),
               ),
             ]
           : [],
@@ -359,6 +359,23 @@ async function notifyPairs(
     });
     await markPairs(pairs, NO_THREAD);
   }
+}
+
+/**
+ * A second, quiet draw the day after for whoever has no partner: members who
+ * joined because they saw the pairs, and the one who was left over.
+ */
+export async function runLateRound(client: Client): Promise<boolean> {
+  const channel = await fetchCoffeeChannel(client);
+  if (!channel) return false;
+  const lang = await getLang();
+  const week = isoWeek(dayKey());
+  if ((await db.coffeePair.count({ where: { week, threadId: null } })) === 0) {
+    await createPairs(week);
+  }
+  await announcePairs(channel, week, lang, null, "late");
+  await notifyPairs(channel, week, lang);
+  return true;
 }
 
 /** Asks for more people, at most once in SMALL_GROUP_WEEKS. */

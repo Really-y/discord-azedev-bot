@@ -173,7 +173,11 @@ export const preferencesComponents: ComponentHandler = {
     }
     const change: Change | undefined = interaction.isStringSelectMenu()
       ? // Offering help is a sign of life, also from someone who only reads.
-        { helpTopics: joinTopics(interaction.values), lastActive: new Date() }
+        {
+          helpTopics: joinTopics(interaction.values),
+          lastActive: new Date(),
+          helpMissed: 0,
+        }
       : CHANGES[args.join(":")];
     if (!change) return;
     const preferences = await updatePreferences(

@@ -400,7 +400,7 @@ describe("the step for the week", () => {
 
 describe("the report as text", () => {
   const view = (report: HealthReport, given: GivenStep[] = [], extra: Partial<HealthView> = {}): HealthView => ({
-    report, plan: planWeek(report, given, TODAY), hasWeeklyReport: true, dailyHour: 10, overlooked: [],
+    report, plan: planWeek(report, given, TODAY), hasWeeklyReport: true, dailyHour: 10, overlooked: [], uncoveredTopics: [],
     places: { welcome: "11", community: "22", daily: "33", greeters: "44" }, ...extra,
   });
   const render = (lang: "az" | "en", input: HealthView) => healthEmbeds(lang, input).map((embed) => embed.toJSON());
@@ -489,7 +489,7 @@ describe("the report as text", () => {
     expect(fine.title).toBe("✅ Nothing needs fixing this week");
     expect(fine.description).toContain("• A newcomer's wait for the first reply (median, 30 days): **12 min**");
     // Not while people are waiting, though.
-    const [busy] = render("en", view(excellent, [], { overlooked: [{ url: "u", isNewcomer: true }] }));
+    const [busy] = render("en", view(excellent, [], { overlooked: [{ url: "u", isNewcomer: true, helpersAsked: false }] }));
     expect(busy.title).toBe("🧭 This week's step");
     expect(busy.description).toContain("**Answer the messages that are waiting**");
     // A few days with one good figure prove nothing.
@@ -506,14 +506,31 @@ describe("the report as text", () => {
   it("links to what waits for an answer, and to a livelier hour, whatever the step is", () => {
     const url = "https://discord.com/channels/1/2/3";
     const lively = { hours: Array.from({ length: 24 }, (_, i) => i), bestHour: 19 };
-    const [step, figures] = render("en", view({ ...problem("daily_question"), ...lively }, [], { overlooked: [{ url, isNewcomer: false }, { url: "u", isNewcomer: true }] }));
+    const [step, figures] = render("en", view({ ...problem("daily_question"), ...lively }, [], { overlooked: [{ url, isNewcomer: false, helpersAsked: true }, { url: "u", isNewcomer: true, helpersAsked: false }] }));
     expect(step.fields?.[0]).toEqual({
       name: "💬 Waiting for an answer for more than a day",
-      value: `One sentence is enough. Answer yourself or pass it to someone who knows:\n• ${url}\n• 🌱 u · new member, start here`,
+      value: `One sentence is enough. Answer yourself or pass it to someone who knows:\n• ${url} · helpers were called, no answer yet\n• 🌱 u · new member, start here`,
     });
     expect(step.description).toContain("The daily question goes out at 10:00 now. For a livelier time: `/ayar daily-hour hour:19`.");
     expect(JSON.stringify(figures)).toContain("hour:19");
     expect(JSON.stringify(render("en", view({ ...healthy, ...lively }, [], { dailyHour: 18 })))).not.toContain("daily-hour");
+  });
+
+  it("says how many more are waiting, and which topics have no helper", () => {
+    const overlooked = Array.from({ length: 5 }, (_, i) => ({ url: `u${i}`, isNewcomer: false, helpersAsked: false }));
+    const [step] = render("az", view(healthy, [], { overlooked, uncoveredTopics: ["data", "design"] }));
+    const { value } = step.fields![0];
+    expect(value).toContain("• u2\nBunlardan başqa daha 2 mesaj cavab gözləyir.");
+    expect(value).not.toContain("u3");
+    expect(value).toMatch(/Bu mövzularda köməkçi yoxdur: .*Verilənlər bazası/);
+  });
+
+  it("compares with last week while there is no usual number, and praises nothing after a weak week", () => {
+    const weak = { ...excellent, usualActive: "early" as const, weeklyActive: 15, lastWeekActive: 22 };
+    expect(strengths(weak)).toEqual([]);
+    expect(JSON.stringify(render("az", view(weak)))).toContain("**15 (keçən həftə 22)**");
+    expect(strengths({ ...weak, weeklyActive: 19 })).not.toEqual([]);
+    expect(strengths({ ...weak, weeklyActive: "few" })).toEqual([]);
   });
 
   it.each(["belonging", "competence", "autonomy", "energy", "safety", "usefulness"])("answers a low score for %s with its own action", (dimension) => {

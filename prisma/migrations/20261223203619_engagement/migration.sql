@@ -16,6 +16,7 @@ CREATE TABLE "DailyActivity" (
     "thanksGiven" INTEGER NOT NULL DEFAULT 0,
     "thanksReceived" INTEGER NOT NULL DEFAULT 0,
     "newcomerReplies" INTEGER NOT NULL DEFAULT 0,
+    "questionsAnswered" INTEGER NOT NULL DEFAULT 0,
     "dailyAnswers" INTEGER NOT NULL DEFAULT 0,
     "voiceMinutes" INTEGER NOT NULL DEFAULT 0,
     "questsCompleted" INTEGER NOT NULL DEFAULT 0,
@@ -192,6 +193,7 @@ CREATE TABLE "new_User" (
     "motivationType" TEXT,
     "helpTopics" TEXT,
     "helpAskedAt" DATETIME,
+    "helpMissed" INTEGER NOT NULL DEFAULT 0,
     "lastReminderAt" DATETIME,
     "reminderCount" INTEGER NOT NULL DEFAULT 0
 );

@@ -15,7 +15,7 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 | **Seriya** | Ardıcıl aktiv həftələr. Həftədə bir gün yazmaq bəsdir, bir həftə buraxanda seriya itmir | Hər həftə |
 | **Birgə hədəf** | Adi həftədən bir az aşağı, yəni çatmaq mümkün olan hədəf; töhfə verən hər kəsə eyni mükafat | Bazar ertəsi 10:30 |
 | **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Çərşənbə axşamı 12:00 – cümə axşamı 12:00 |
-| **Coffee Roulette** | Yalnız özü qoşulanlar üçün: təsadüfi cütə gizli mövzu (thread) və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir. İştirakçı çatmasa, ən çoxu 4 həftədə bir dəfə qısa dəvət paylaşılır | Cümə 12:00 |
+| **Coffee Roulette** | Yalnız özü qoşulanlar üçün: təsadüfi cütə gizli mövzu (thread) və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir. İştirakçı çatmasa, ən çoxu 4 həftədə bir dəfə qısa dəvət paylaşılır | Cümə 12:00, cütsüz qalanlar üçün şənbə 12:00 |
 | **Həftənin yekunu** | Birlikdə görülən işlər, kömək edənlər və ən çox cavab alan sual | Bazar 20:00 |
 | **İcmanın vəziyyəti** | Admin üçün həftənin bir addımı (nə, niyə, necə), bir gündən çox cavab gözləyən mesajların linkləri, əvvəlki addımın nəticəsi, sonra ümumi rəqəmlər. Addım canlı görüşdürsə, “Canlı görüş yarat” düyməsi Discord tədbiri yaradır | Bazar ertəsi 09:00 və ya `/health` |
 

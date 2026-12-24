@@ -7,7 +7,7 @@ import {
 import type { Client, GuildTextBasedChannel } from "discord.js";
 import type { Prisma } from "@prisma/client";
 import { db } from "./database.js";
-import { findMemberPost, noteMemberPost } from "./memberPosts.js";
+import { noteMemberPost } from "./memberPosts.js";
 import { getLang } from "./settings.js";
 import {
   chooseHelpers,
@@ -27,6 +27,16 @@ const MIN_WAIT_MS = HOUR_MS;
 const MAX_WAIT_MS = 2 * DAY_MS;
 /** Someone who offered help and then went quiet should not be called back. */
 const RECENTLY_ACTIVE_MS = 14 * DAY_MS;
+
+/** A newcomer's introduction may reach someone who was asked earlier today. */
+const INTRO_GAP_MS = 4 * HOUR_MS;
+/**
+ * After this many calls without answering anyone, a helper is asked once a week.
+ * They may be busy, and a call that is ignored helps nobody. Two are asked at a
+ * time, so one or two without an answer say little.
+ */
+const MISSED_CALLS = 4;
+const PAUSE_MS = 7 * DAY_MS;
 
 const DAY_STARTS_AT = 9;
 const DAY_ENDS_AT = 22;
@@ -50,10 +60,11 @@ async function findChannel(
   return channel;
 }
 
-/** Members who offered help, were not asked today and can read the channel. */
+/** Members who offered help, were not asked lately and can read the channel. */
 async function availableHelpers(
   channel: GuildTextBasedChannel,
   authorId: string,
+  gapMs: number,
 ): Promise<(Helper & { discordId: string })[]> {
   const now = Date.now();
   const users = await db.user.findMany({
@@ -65,7 +76,11 @@ async function availableHelpers(
       lastActive: { gte: new Date(now - RECENTLY_ACTIVE_MS) },
       OR: [
         { helpAskedAt: null },
-        { helpAskedAt: { lte: new Date(now - DAY_MS) } },
+        {
+          helpAskedAt: { lte: new Date(now - gapMs) },
+          helpMissed: { lt: MISSED_CALLS },
+        },
+        { helpAskedAt: { lte: new Date(now - PAUSE_MS) } },
       ],
     },
     select: { id: true, discordId: true, helpTopics: true, helpAskedAt: true },
@@ -85,14 +100,35 @@ async function availableHelpers(
     }));
 }
 
-async function askHelpers(client: Client, question: Question): Promise<void> {
+/** Which of these topics nobody has offered to help with. */
+export async function topicsWithoutHelper(
+  topics: readonly HelpTopic[],
+): Promise<HelpTopic[]> {
+  const helpers = await db.user.findMany({
+    where: { helpTopics: { not: null }, trackingOptOut: false, leftAt: null },
+    select: { helpTopics: true },
+  });
+  const covered = new Set(
+    helpers.flatMap(({ helpTopics }) => parseTopics(helpTopics)),
+  );
+  return [...new Set(topics)].filter((topic) => !covered.has(topic));
+}
+
+async function askHelpers(
+  client: Client,
+  question: Question,
+  isIntro: boolean,
+): Promise<void> {
   const channel = await findChannel(client, question.channelId);
   if (!channel) return;
   const topics = parseTopics(question.topics);
-  const helpers = chooseHelpers(
-    topics,
-    await availableHelpers(channel, question.userId),
-  );
+  const choose = async (gapMs: number) =>
+    chooseHelpers(
+      topics,
+      await availableHelpers(channel, question.userId, gapMs),
+    );
+  let helpers = await choose(DAY_MS);
+  if (helpers.length === 0 && isIntro) helpers = await choose(INTRO_GAP_MS);
   // Tried again later: someone may offer help or be free tomorrow.
   if (helpers.length === 0) return;
 
@@ -110,7 +146,6 @@ async function askHelpers(client: Client, question: Question): Promise<void> {
     .setCustomId("prefs:open")
     .setLabel(tHelpers(lang, "join"))
     .setStyle(ButtonStyle.Secondary);
-  const isIntro = (await findMemberPost(messageId))?.kind === "intro";
   const { id } = await channel.send({
     content: tHelpers(lang, isIntro ? "ask_intro" : "ask", {
       user: `<@${user.discordId}>`,
@@ -130,12 +165,17 @@ async function askHelpers(client: Client, question: Question): Promise<void> {
   await noteMemberPost(user.discordId, id, "question");
   await db.user.updateMany({
     where: { id: { in: helpers.map(({ id }) => id) } },
-    data: { helpAskedAt: askedAt },
+    data: { helpAskedAt: askedAt, helpMissed: { increment: 1 } },
   });
 }
 
-/** The latest question of each member in each channel, once it is due. */
-async function dueQuestions(): Promise<Question[]> {
+/**
+ * The latest question of each member in each channel, once it is due.
+ * Introductions come first: a first answer decides whether someone stays.
+ */
+async function dueQuestions(): Promise<
+  { question: Question; isIntro: boolean }[]
+> {
   const now = Date.now();
   const questions = await db.waitingMessage.findMany({
     where: {
@@ -153,18 +193,34 @@ async function dueQuestions(): Promise<Question[]> {
       question,
     ]),
   );
-  return [...latest.values()].filter(
+  const due = [...latest.values()].filter(
     ({ createdAt }) => now - createdAt.getTime() >= MIN_WAIT_MS,
   );
+  const messageIds = due.map(({ messageId }) => messageId);
+  const [intros, reminded] = await Promise.all([
+    db.memberPost.findMany({
+      where: { messageId: { in: messageIds }, kind: "intro" },
+    }),
+    // The greeters were just told that they will not be reminded again.
+    db.newcomerWatch.findMany({
+      where: { messageId: { in: messageIds }, remindedAt: { not: null } },
+    }),
+  ]);
+  const isIn = (list: { messageId: string }[], { messageId }: Question) =>
+    list.some((entry) => entry.messageId === messageId);
+  return due
+    .filter((question) => !isIn(reminded, question))
+    .map((question) => ({ question, isIntro: isIn(intros, question) }))
+    .sort((a, b) => Number(b.isIntro) - Number(a.isIntro));
 }
 
 /** Passes unanswered questions on to members who offered to help. */
 export async function askAboutWaitingQuestions(client: Client): Promise<void> {
   const hour = localHour();
   if (hour < DAY_STARTS_AT || hour >= DAY_ENDS_AT) return;
-  for (const question of await dueQuestions()) {
+  for (const { question, isIntro } of await dueQuestions()) {
     try {
-      await askHelpers(client, question);
+      await askHelpers(client, question, isIntro);
     } catch (error) {
       logger.warn("Could not ask helpers", {
         error: error instanceof Error ? error.message : String(error),

@@ -4,12 +4,15 @@ import type { Lang } from "./translate.js";
 const az = {
   announce_title: "☕ Bu həftənin qəhvə cütləri",
   announce_body:
-    "Cütlər 15-20 dəqiqə vaxt ayırıb tanış olur: yazışma, səsli söhbət və ya üz-üzə görüş, hansı rahatdırsa.\n\nSən də istəyirsənsə, “Qoşul” düyməsini bas: gələn cümədən sən də cütlərə qatılırsan.",
+    "Cütlər 15-20 dəqiqə vaxt ayırıb tanış olur: yazışma, səsli söhbət və ya üz-üzə görüş, hansı rahatdırsa.\n\nSən də istəyirsənsə, “Qoşul” düyməsini bas: cütü olmayanlar üçün şənbə günü bir də seçim olur.",
+  late_title: "☕ Bu həftəyə qoşulan yeni cütlər",
+  late_body:
+    "15-20 dəqiqə vaxt ayırıb tanış olun, necə rahatdırsa. Növbəti cütlər cümə günü seçilir.",
   invite_title: "☕ Hər cümə bir üzvlə tanışlıq",
   invite_body:
     "Coffee Roulette hər cümə iştirakçılardan təsadüfi cütlər seçir. Hər cüt üçün ayrıca gizli mövzu (thread) açılır və söhbətə başlamaq üçün 3 sual verilir. 15-20 dəqiqə kifayətdir: yazışma, zəng və ya üz-üzə görüş.\n\nYalnız özü qoşulanlar seçilir. Cütlər bu kanalda elan olunur, istədiyin vaxt çıxa bilərsən.",
   sitting_out:
-    "{user}, bu həftə iştirakçıların sayı tək oldu, ona görə sənə həmsöhbət düşmədi. Gələn dəfə birinci növbə sənindir.",
+    "{user}, bu həftə iştirakçıların sayı tək oldu, ona görə sənə həmsöhbət düşmədi. Sabaha qədər kimsə qoşulsa, onunla cüt olursan, qoşulmasa, gələn həftə birinci növbə sənindir.",
   button_done: "Görüşdük",
   button_leave: "Coffee Roulette-dən çıx",
   button_join: "Qoşul",
@@ -40,7 +43,7 @@ const az = {
     "Daha cütlərə daxil edilməyəcəksən. Bu həftə cütün varsa, o qalır. Fikrini dəyişsən, aşağıdakı düymə ilə və ya `/preferences` ilə yenidən qoşula bilərsən.",
   joined_title: "Coffee Roulette-ə qoşuldun",
   joined_body:
-    "Cütlər cümə günləri seçilir və kanalda elan olunur. Həmin günə qədərki {days} gündə serverdə aktiv olmusansa, sənə də həmsöhbət seçilir. İştirakçı az olanda bəzi həftələr cüt alınmaya bilər.\n\nÇıxana qədər hər həftə iştirak edirsən. Çıxmaq üçün aşağıdakı düyməni bas və ya `/preferences` yaz.",
+    "Cütlər cümə günləri seçilir və kanalda elan olunur, cütü olmayanlar üçün şənbə günü bir də seçim olur. Həmin günə qədərki {days} gündə serverdə aktiv olmusansa, sənə də həmsöhbət seçilir. İştirakçı az olanda bəzi həftələr cüt alınmaya bilər.\n\nÇıxana qədər hər həftə iştirak edirsən. Çıxmaq üçün aşağıdakı düyməni bas və ya `/preferences` yaz.",
   untracked_title: "Hələ qoşula bilmirsən",
   untracked_body:
     "Fəaliyyətinin qeydini dayandırmısan, ona görə bot səni cütlərə daxil edə bilmir. Əvvəlcə `/mydata resume` yaz, sonra yenidən “Qoşul” düyməsini bas.",
@@ -53,12 +56,15 @@ const az = {
 const en: Record<keyof typeof az, string> = {
   announce_title: "☕ This week's coffee pairs",
   announce_body:
-    "Each pair takes 15-20 minutes to get to know each other: by text, on a call or in person, whatever suits them.\n\nWant to take part too? Press “Join” and you are in the draw from next Friday.",
+    "Each pair takes 15-20 minutes to get to know each other: by text, on a call or in person, whatever suits them.\n\nWant to take part too? Press “Join” and there is a second draw on Saturday for everyone without a partner.",
+  late_title: "☕ More coffee pairs this week",
+  late_body:
+    "Take 15-20 minutes to get to know each other, whatever way suits you. The next pairs are drawn on Friday.",
   invite_title: "☕ Meet one member every Friday",
   invite_body:
     "Every Friday Coffee Roulette draws random pairs from those who joined. Each pair gets a private thread and 3 questions to start with. 15-20 minutes is enough: by text, on a call or in person.\n\nOnly people who joined are drawn. Pairs are announced in this channel, and you can leave at any time.",
   sitting_out:
-    "{user}, we had an odd number of people this week, so you have no partner. You are first in line next time.",
+    "{user}, we had an odd number of people this week, so you have no partner. If someone joins by tomorrow, you are paired with them; if not, you are first in line next week.",
   button_done: "We met",
   button_leave: "Leave Coffee Roulette",
   button_join: "Join",
@@ -89,7 +95,7 @@ const en: Record<keyof typeof az, string> = {
     "You will not be in any more pairs. If you have a partner this week, that pair stays. If you change your mind, join again with the button below or with `/preferences`.",
   joined_title: "You joined Coffee Roulette",
   joined_body:
-    "Pairs are drawn on Fridays and announced in the channel. If you were active in the server in the {days} days before, you get a partner. While few people take part, some weeks may pass without a pair.\n\nYou take part every week until you leave. To leave, press the button below or use `/preferences`.",
+    "Pairs are drawn on Fridays and announced in the channel, with a second draw on Saturday for those without a partner. If you were active in the server in the {days} days before, you get a partner. While few people take part, some weeks may pass without a pair.\n\nYou take part every week until you leave. To leave, press the button below or use `/preferences`.",
   untracked_title: "You can't join yet",
   untracked_body:
     "You turned activity recording off, so the bot cannot include you in the pairs. Use `/mydata resume` first, then press “Join” again.",

@@ -112,6 +112,8 @@ export interface HealthReport {
   /** Complete days of data. */
   historyDays: number;
   weeklyActive: Figure;
+  /** The week before that one. */
+  lastWeekActive: Figure;
   /** Average weekly active members over the four weeks before. */
   usualActive: Figure;
   /** Average daily active / weekly active over 28 days: 1 = everyone comes daily. */
@@ -259,6 +261,7 @@ function weeklyFigures(
 ): Pick<
   HealthReport,
   | "weeklyActive"
+  | "lastWeekActive"
   | "usualActive"
   | "stickiness"
   | "thanksPerActive"
@@ -291,6 +294,8 @@ function weeklyFigures(
 
   return {
     weeklyActive: groupSize(people(week(0))),
+    lastWeekActive:
+      historyDays < 2 * WEEK ? "early" : groupSize(people(week(1))),
     usualActive:
       before.length < MIN_USUAL_WEEKS
         ? "early"
@@ -604,8 +609,23 @@ export function canJudge(report: HealthReport): boolean {
 /** "All but a few" of a small group can still be a third of it. */
 const PRAISED_LIMIT = 0.75;
 
+/**
+ * Much fewer people than the week before. Most figures cover four weeks and
+ * still look good then, so nothing is praised.
+ */
+function isWeakWeek({ weeklyActive, lastWeekActive }: HealthReport): boolean {
+  if (typeof lastWeekActive !== "number") return false;
+  if (weeklyActive === "few") return true;
+  return (
+    typeof weeklyActive === "number" &&
+    lastWeekActive - weeklyActive >=
+      Math.max(DROP_PEOPLE, lastWeekActive * DROP_SHARE)
+  );
+}
+
 /** What is going well. */
 export function strengths(report: HealthReport): RuleFigure[] {
+  if (isWeakWeek(report)) return [];
   return select(report, ({ better, good }, low, high) =>
     better === "higher"
       ? low >= good(report) && (low === high || low >= PRAISED_LIMIT)
@@ -661,12 +681,7 @@ const FORGET_DAYS = 56;
 const LATER_STEPS = 2;
 
 export type Reading =
-  | "early"
-  | "better"
-  | "worse"
-  | "same"
-  | "unclear"
-  | "other_question";
+  "early" | "better" | "worse" | "same" | "unclear" | "other_question";
 
 export interface FollowUp {
   key: RuleKey;
@@ -772,8 +787,11 @@ export function planWeek(
   report: HealthReport,
   remembered: readonly GivenStep[],
   today: string,
-  /** Unanswered people come before anything that is merely worth improving. */
-  arePeopleWaiting = false,
+  /**
+   * People wait for an answer, and it cannot wait either. That comes before
+   * anything that is merely worth improving.
+   */
+  isAnswerUrgent = false,
 ): Plan {
   const given = remembered.filter(
     ({ key, day }) => ruleFor(key) && daysBetween(day, today) <= FORGET_DAYS,
@@ -790,7 +808,7 @@ export function planWeek(
   const last = given.at(-1);
   const isUnderway = last && age(last) < WEEK;
   const optional = improvable(report).filter(
-    ({ key }) => !arePeopleWaiting || (isUnderway && key === last.key),
+    ({ key }) => !isAnswerUrgent || (isUnderway && key === last.key),
   );
   const chosen = chooseStep(isOptional ? optional : needed, given, today);
   // The first value stays the one to compare with, also after an interruption.

@@ -29,7 +29,7 @@ const MIN_WAIT_MS = 30 * MINUTE_MS;
 const SAME_TALK_MS = 30 * MINUTE_MS;
 const MAX_AGE_MS = 7 * DAY_MS;
 const MAX_LINKS = 2;
-const MAX_OVERLOOKED = 3;
+export const MAX_OVERLOOKED = 3;
 
 export interface WaitingEntry {
   channelId: string;
@@ -75,8 +75,9 @@ export function asksEveryone(message: Message): boolean {
 
 /**
  * Takes messages off the list that this one answers. `target` is the member it
- * replies to, also when the bot stood in between. Returns whether there was
- * anything to take off.
+ * replies to, also when the bot stood in between. `isAnswer` tells whether
+ * there was anything to take off, `helped` whether someone else had clearly
+ * been answered.
  *
  * Without "reply" or a mention, a message counts as an answer only shortly
  * after the question or the bot's call for help. What is said hours later is
@@ -86,7 +87,7 @@ export function asksEveryone(message: Message): boolean {
 export async function closeWaiting(
   message: Message,
   target: ReplyTarget | null,
-): Promise<boolean> {
+): Promise<{ isAnswer: boolean; helped: boolean }> {
   const { channelId, author, content } = message;
   const others = { channelId, user: { discordId: { not: author.id } } };
   const recently = { gte: new Date(Date.now() - SAME_TALK_MS) };
@@ -153,10 +154,22 @@ export async function closeWaiting(
     // Days later the thanks are for something else.
     closed.push({ ...own, createdAt: { gte: new Date(Date.now() - DAY_MS) } });
   }
-  const { count } = await db.waitingMessage.deleteMany({
+  const settled = await db.waitingMessage.findMany({
     where: { OR: closed },
+    select: { messageId: true, user: { select: { discordId: true } } },
   });
-  return count > 0;
+  if (settled.length === 0) return { isAnswer: false, helped: false };
+  await forgetWaiting(settled.map(({ messageId }) => messageId));
+  const isForOthers = settled.some(({ user }) => user.discordId !== author.id);
+  if (isForOthers) {
+    await db.user.updateMany({
+      where: { discordId: author.id, helpMissed: { gt: 0 } },
+      data: { helpMissed: 0 },
+    });
+  }
+  // Without a reply or a thread it may have been talk about something else.
+  const isExplicit = target !== null || answered !== null;
+  return { isAnswer: true, helped: isForOthers && isExplicit };
 }
 
 /** Forgets deleted messages, so that nobody is sent to them. */
@@ -228,10 +241,20 @@ export async function findWaiting(
     .slice(0, MAX_LINKS);
 }
 
-/** What everyone can see and nobody has answered for a day, for the admins. */
+export interface OverlookedMessage extends WaitingEntry {
+  isNewcomer: boolean;
+  /** Members who offered help were called, without success so far. */
+  helpersAsked: boolean;
+  topics: HelpTopic[];
+}
+
+/**
+ * What everyone can see and nobody has answered for a day, for the admins:
+ * newcomers first. Show no more than MAX_OVERLOOKED at once.
+ */
 export async function findOverlooked(
   guild: Guild,
-): Promise<(WaitingEntry & { isNewcomer: boolean })[]> {
+): Promise<OverlookedMessage[]> {
   const entries = await listWaiting(DAY_MS);
   const visible = entries.filter(({ channelId }) => {
     const channel = guild.channels.cache.get(channelId);
@@ -239,9 +262,15 @@ export async function findOverlooked(
     return isPublicChannel(guild, channel);
   });
   return visible
-    .map((entry) => ({ ...entry, isNewcomer: isNewcomer(entry.user) }))
-    .sort((a, b) => Number(b.isNewcomer) - Number(a.isNewcomer))
-    .slice(0, MAX_OVERLOOKED);
+    .map(({ channelId, messageId, createdAt, topics, askedAt, user }) => ({
+      channelId,
+      messageId,
+      createdAt,
+      isNewcomer: isNewcomer(user),
+      helpersAsked: askedAt !== null,
+      topics: parseTopics(topics),
+    }))
+    .sort((a, b) => Number(b.isNewcomer) - Number(a.isNewcomer));
 }
 
 type WaitingRow = Prisma.WaitingMessageGetPayload<{

@@ -310,6 +310,19 @@ describe("greeter alerts", () => {
     expect(channel.sent).toHaveLength(3);
   });
 
+  it("does not remind the greeters when members who know the topic were asked", async () => {
+    const id = fakeId();
+    const messageId = fakeId();
+    await firstMessage(id, new Date(), { channelId: channel.id, messageId });
+    await addWaiting(id, { channelId: channel.id, messageId, topics: ["data"] });
+    advance(30 * MINUTE);
+    await runNewcomerAlerts(client);
+    await db.waitingMessage.update({ where: { messageId }, data: { askedAt: new Date() } });
+    advance(24 * 60 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent).toHaveLength(1);
+  });
+
   it("takes a greeter's plain welcome for an answer, but nobody else's talk", async () => {
     const id = fakeId();
     const messageId = fakeId();

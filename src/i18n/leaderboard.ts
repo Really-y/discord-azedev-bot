@@ -22,7 +22,8 @@ const az = {
   you_unranked_streak: "{user}, bu həftə bir mesaj yaz, seriyan başlasın.",
   note_week: "Hər bazar ertəsi sıfırlanır",
   note_all: "Xal xərcləmək yerini aşağı salmır",
-  note_helpers: "Alınan təşəkkür: 1, yeni üzvə cavab: 2 kömək xalı",
+  note_helpers:
+    "Kömək xalı: alınan təşəkkür 1, gözləyən mesaja cavab 1, yeni üzvə cavab 2",
   page: "Səhifə {page}/{pages}",
   previous: "◀ Əvvəlki",
   next: "Növbəti ▶",
@@ -35,9 +36,6 @@ const az = {
   recap_open: "🙋 Hələ cavab gözləyir",
   recap_open_hint: "Birini bilirsənsə, bir cümlə yaz.",
   recap_helpers: "🤝 Ən çox kömək edənlər",
-  recap_improved: "🚀 Ən böyük irəliləyiş",
-  recap_improved_value:
-    "{user} keçən həftəki nəticəsini ən çox artıran üzv oldu.",
   recap_together: "💬 Birlikdə",
   recap_thanks: "🙏 Edilən təşəkkür: **{count}**",
   recap_answers: "💡 Günün suallarına cavab: **{count}**",
@@ -72,7 +70,8 @@ const en: Record<keyof typeof az, string> = {
   you_unranked_streak: "{user}, send a message this week to start your streak.",
   note_week: "Resets every Monday",
   note_all: "Spending points doesn't lower your place",
-  note_helpers: "A thanks received counts 1, a reply to a new member 2",
+  note_helpers:
+    "Helper score: thanks received 1, answering a waiting message 1, a reply to a new member 2",
   page: "Page {page}/{pages}",
   previous: "◀ Previous",
   next: "Next ▶",
@@ -85,8 +84,6 @@ const en: Record<keyof typeof az, string> = {
   recap_open: "🙋 Still waiting for an answer",
   recap_open_hint: "If you know one of them, write a sentence.",
   recap_helpers: "🤝 Most helpful",
-  recap_improved: "🚀 Biggest step forward",
-  recap_improved_value: "{user} improved most on their own previous week.",
   recap_together: "💬 Together",
   recap_thanks: "🙏 Thanks given: **{count}**",
   recap_answers: "💡 Daily question answers: **{count}**",

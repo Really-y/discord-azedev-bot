@@ -84,7 +84,7 @@ export async function processMessage(
     // Naming someone elsewhere is not a greeting: they may not even see it.
     if (id !== discordId) await recordReply(id, channelId);
   }
-  const isAnswer = await closeWaiting(message, target);
+  const { isAnswer, helped } = await closeWaiting(message, target);
 
   if (await isOptedOut(discordId)) return [];
   if (!isMeaningful(message.content) && message.attachments.size === 0) {
@@ -140,6 +140,11 @@ export async function processMessage(
       metrics.newcomerReplies = 1;
       xp += XP_VALUES.newcomerReply;
     }
+  }
+
+  // A newcomer's message already counts, and for more.
+  if (helped && !repeated && !metrics.newcomerReplies) {
+    metrics.questionsAnswered = 1;
   }
 
   const answered = await claimDailyAnswer({

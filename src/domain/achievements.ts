@@ -1,3 +1,4 @@
+import { emptyCounts } from "./metrics.js";
 import type { MetricCounts } from "./metrics.js";
 
 export interface AchievementStats {
@@ -165,20 +166,29 @@ export function newlyEarned(
   );
 }
 
+const NOTHING_YET: AchievementStats = {
+  totals: emptyCounts(),
+  coffeeChats: 0,
+  longestStreak: 0,
+  level: 1,
+};
+
 /** The unearned achievements a member is closest to, nearest first. */
 export function closestAchievements(
   stats: AchievementStats,
   owned: ReadonlySet<string>,
   limit: number,
 ): { achievement: AchievementDefinition; current: number }[] {
+  /** 0 = nothing done yet: everyone starts at level 1, which is no progress. */
+  const progress = ({ value, target }: AchievementDefinition) => {
+    const start = value(NOTHING_YET);
+    return (Math.min(value(stats), target) - start) / (target - start);
+  };
   return ACHIEVEMENTS.filter((achievement) => !owned.has(achievement.key))
     .map((achievement: AchievementDefinition) => ({
       achievement,
       current: Math.min(achievement.value(stats), achievement.target),
     }))
-    .sort(
-      (a, b) =>
-        b.current / b.achievement.target - a.current / a.achievement.target,
-    )
+    .sort((a, b) => progress(b.achievement) - progress(a.achievement))
     .slice(0, limit);
 }

@@ -145,6 +145,59 @@ describe("asking for help", () => {
     expect(channel.sent[0].allowedMentions).toEqual({ users: [id], repliedUser: false });
   });
 
+  it("puts introductions first, also for someone who was asked earlier today", async () => {
+    const { channel, run, helper, ask } = setup();
+    const id = await helper("data", { helpAskedAt: new Date(Date.now() - 5 * HOUR) });
+    await ask();
+    const newcomer = fakeUser();
+    await db.user.create({ data: { discordId: newcomer.id, username: "" } });
+    const messageId = fakeId();
+    await noteMemberPost(newcomer.id, messageId, "intro");
+    await addWaiting(newcomer.id, { channelId: channel.id, messageId, topics: ["data"] });
+    advance(HOUR);
+    await run();
+    expect(channel.sent).toHaveLength(1);
+    expect(channel.sent[0].content).toContain(`<@${id}>, <@${newcomer.id}> özünü təqdim edib`);
+  });
+
+  it("leaves an introduction to the greeters once they were reminded of it", async () => {
+    const { channel, run, helper } = setup();
+    await helper("data");
+    const newcomer = fakeUser();
+    const messageId = fakeId();
+    await db.user.create({
+      data: { discordId: newcomer.id, username: "", newcomer: { create: { channelId: channel.id, messageId, remindedAt: new Date() } } },
+    });
+    await addWaiting(newcomer.id, { channelId: channel.id, messageId, topics: ["data"] });
+    advance(HOUR);
+    await run();
+    expect(channel.sent).toHaveLength(0);
+  });
+
+  it("asks a helper less often after calls without an answer, until they answer someone", async () => {
+    const { channel, run, helper, ask } = setup();
+    const id = await helper("data");
+    const missed = async () => (await db.user.findUniqueOrThrow({ where: { discordId: id } })).helpMissed;
+    const day = async () => {
+      await db.user.update({ where: { discordId: id }, data: { lastActive: new Date() } });
+      const question = await ask();
+      advance(HOUR);
+      await run();
+      advance(23 * HOUR);
+      return question;
+    };
+    for (let i = 0; i < 6; i++) await day();
+    expect(channel.sent).toHaveLength(4);
+    expect(await missed()).toBe(4);
+    advance(24 * HOUR);
+    const question = await day();
+    expect(channel.sent).toHaveLength(4);
+    await processMessage(fakeMessage({ channel, author: { ...fakeUser(), id }, repliedUser: question.author, referenceId: question.id, content: "EXPLAIN ilə yoxla" }) as never);
+    expect(await missed()).toBe(0);
+    await day();
+    expect(channel.sent).toHaveLength(5);
+  });
+
   it("asks nobody when the answer came without reply", async () => {
     const { channel, run, helper, ask } = setup();
     await helper("data");

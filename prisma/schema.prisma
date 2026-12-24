@@ -45,6 +45,8 @@ model User {
   /// Topics the member offered to help with, as "backend,design".
   helpTopics  String?
   helpAskedAt DateTime?
+  /// Calls for help since they last answered anyone. Never shown to anyone.
+  helpMissed        Int       @default(0)
 
   // Re-engagement DM throttling
   lastReminderAt DateTime?
@@ -140,6 +142,8 @@ model DailyActivity {
   thanksGiven     Int @default(0)
   thanksReceived  Int @default(0)
   newcomerReplies Int @default(0)
+  /// Messages that had waited for an answer and got one from this member.
+  questionsAnswered Int @default(0)
   dailyAnswers    Int @default(0)
   voiceMinutes    Int @default(0)
   questsCompleted Int @default(0)

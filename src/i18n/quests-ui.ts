@@ -9,6 +9,8 @@ const az = {
   waiting: "💬 **Cavab gözləyən mesajlar**",
   waiting_line: "<#{channel}> · [mesaja bax]({url}) · {when}",
   waiting_topic: "sənin mövzun: {topic}",
+  offer_help:
+    "-# Köməyinə görə sənə təşəkkür ediblər. `/preferences` ilə mövzularını seçsən, cavabsız qalan uyğun suallarda bot səni çağırar.",
   streak_done: "🔥 Seriya: **{weeks} həftə**. Bu həftə artıq sayılıb.",
   streak_open:
     "🔥 Seriya: **{weeks} həftə**. Bu həftə bir gün yazmağın kifayətdir.",
@@ -32,6 +34,8 @@ const en: Record<keyof typeof az, string> = {
   waiting: "💬 **Messages waiting for an answer**",
   waiting_line: "<#{channel}> · [see the message]({url}) · {when}",
   waiting_topic: "your topic: {topic}",
+  offer_help:
+    "-# People have thanked you for helping. Choose your topics in `/preferences` and the bot will call you when a matching question stays unanswered.",
   streak_done: "🔥 Streak: **{weeks} wk**. This week already counts.",
   streak_open:
     "🔥 Streak: **{weeks} wk**. One active day this week keeps it going.",

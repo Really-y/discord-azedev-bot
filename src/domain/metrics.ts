@@ -8,6 +8,7 @@ export const ACTIVITY_METRICS = [
   "thanksGiven",
   "thanksReceived",
   "newcomerReplies",
+  "questionsAnswered",
   "dailyAnswers",
   "voiceMinutes",
   "questsCompleted",

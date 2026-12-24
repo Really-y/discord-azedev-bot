@@ -1,11 +1,7 @@
 import { db } from "./database.js";
 import { getGoalStatus } from "./communityGoal.js";
 import { memberTotals, VISIBLE_MEMBER } from "./leaderboard.js";
-import {
-  helperScore,
-  mostImproved,
-  rankScores,
-} from "../domain/leaderboard.js";
+import { helperScore, podium } from "../domain/leaderboard.js";
 import type { RankedScore } from "../domain/leaderboard.js";
 import { isOwnAction } from "../domain/metrics.js";
 import { NEWCOMER_DAYS } from "../utils/constants.js";
@@ -18,7 +14,6 @@ import {
   weekStart,
 } from "../utils/time.js";
 
-const PODIUM_SIZE = 3;
 /** Fewer answers than this are not a discussion worth pointing to. */
 const MIN_ANSWERS = 3;
 
@@ -27,7 +22,6 @@ export interface WeekRecap {
   /** The daily question that most members answered. */
   question: { text: string; url: string; answers: number } | null;
   helpers: RankedScore[];
-  improved: string | null;
   newcomers: number;
   thanks: number;
   answers: number;
@@ -86,31 +80,26 @@ export async function getWeekRecap(
   today: string,
 ): Promise<WeekRecap> {
   const from = weekStart(today);
-  const [current, previous, newcomers, goal, question] = await Promise.all([
+  const [current, newcomers, goal, question] = await Promise.all([
     memberTotals(from, today),
-    memberTotals(addDays(from, -7), addDays(from, -1)),
     countNewVoices(from, today),
     getGoalStatus(today),
     favouriteQuestion(guildId, from, today),
   ]);
 
-  const named = current.filter(({ celebrate }) => celebrate);
-  const helpers = rankScores(
-    named.map(({ discordId, counts }) => ({
-      discordId,
-      score: helperScore(counts),
-    })),
-  ).slice(0, PODIUM_SIZE);
+  const helpers = podium(
+    current
+      .filter(({ celebrate }) => celebrate)
+      .map(({ discordId, counts }) => ({
+        discordId,
+        score: helperScore(counts),
+      })),
+  );
 
   return {
     active: current.filter(({ counts }) => isOwnAction(counts)).length,
     question,
     helpers,
-    improved: mostImproved(
-      named.map(({ discordId, xp }) => ({ discordId, score: xp })),
-      new Map(previous.map(({ discordId, xp }) => [discordId, xp])),
-      new Set(helpers.map(({ discordId }) => discordId)),
-    ),
     newcomers,
     thanks: current.reduce((sum, { counts }) => sum + counts.thanksGiven, 0),
     answers: current.reduce((sum, { counts }) => sum + counts.dailyAnswers, 0),

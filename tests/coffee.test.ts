@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coffeeComponents } from "../src/components/coffee.js";
-import { runCoffeeRoulette } from "../src/cron/coffeeRoulette.js";
+import { runCoffeeRoulette, runLateCoffee } from "../src/cron/coffeeRoulette.js";
 import { matchFew, matchMembers, pickIcebreakers } from "../src/domain/coffeeMatching.js";
 import type { CoffeeMember, PastPair } from "../src/domain/coffeeMatching.js";
 import { ICEBREAKERS } from "../src/i18n/coffee.js";
@@ -198,6 +198,31 @@ describe("weekly round", () => {
     expect(env.channel.sent).toHaveLength(1);
     expect(env.threads).toHaveLength(1);
     expect(await db.coffeePair.count()).toBe(1);
+  });
+
+  it("pairs on Saturday whoever joined late or was left over, once", async () => {
+    const early = await Promise.all(Array.from({ length: 3 }, () => addUser()));
+    const env = await round();
+    expect(env.channel.sent[0].content).toContain("qoşulsa");
+    const friday = await db.coffeePair.findFirstOrThrow();
+    const left = early.find(({ id }) => id !== friday.user1Id && id !== friday.user2Id)!;
+    const late = await addUser();
+    vi.setSystemTime(new Date(FRIDAY.getTime() + 24 * 3_600_000));
+    await runLateCoffee(env.client);
+    await runLateCoffee(env.client);
+    expect(env.threads).toHaveLength(2);
+    expect(env.channel.sent).toHaveLength(2);
+    expect(env.channel.sent[1].embeds[0].title).toContain("Bu həftəyə qoşulan");
+    expect(env.channel.sent[1].content).toContain(`<@${left.discordId}>`);
+    expect(env.channel.sent[1].content).toContain(`<@${late.discordId}>`);
+    expect(await db.coffeePair.count()).toBe(2);
+  });
+
+  it("says nothing on Saturday when only one member is without a partner", async () => {
+    await Promise.all(Array.from({ length: 3 }, () => addUser()));
+    const env = await round();
+    await runLateCoffee(env.client);
+    expect(env.channel.sent).toHaveLength(1);
   });
 
   it("announces stored pairs after a crash before posting", async () => {

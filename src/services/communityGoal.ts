@@ -25,6 +25,8 @@ import {
 } from "../utils/time.js";
 
 const HISTORY_WEEKS = 4;
+/** With fewer, replies to them depend on whether one person writes at all. */
+const MIN_NEWCOMERS = 3;
 
 export interface Contribution {
   discordId: string;
@@ -99,7 +101,10 @@ export async function ensureGoal(today: string): Promise<void> {
       },
     }),
   ]);
-  const metric = nextGoalMetric(previous?.metric ?? null, newcomers > 0);
+  const metric = nextGoalMetric(
+    previous?.metric ?? null,
+    newcomers >= MIN_NEWCOMERS,
+  );
 
   const history: number[] = [];
   for (let i = 1; i <= HISTORY_WEEKS; i++) {

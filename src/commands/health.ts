@@ -34,7 +34,9 @@ import { tPulse } from "../i18n/pulse.js";
 import type { Lang } from "../i18n/translate.js";
 import { loadCommunityHealth } from "../services/health.js";
 import { isBotAdmin } from "../services/permissions.js";
-import { findOverlooked } from "../services/waitingMessages.js";
+import { findOverlooked, MAX_OVERLOOKED } from "../services/waitingMessages.js";
+import { topicLabel, topicsWithoutHelper } from "../services/helpers.js";
+import type { HelpTopic } from "../domain/helpTopics.js";
 import {
   DAILY_HOURS,
   getChannelIds,
@@ -56,7 +58,9 @@ export interface HealthView {
   hasWeeklyReport: boolean;
   dailyHour: number;
   /** Links to messages that nobody has answered for a day. */
-  overlooked: { url: string; isNewcomer: boolean }[];
+  overlooked: { url: string; isNewcomer: boolean; helpersAsked: boolean }[];
+  /** What they ask about and nobody has offered to help with. */
+  uncoveredTopics: HelpTopic[];
 }
 
 type Format = (value: number, lang: Lang) => string;
@@ -100,6 +104,10 @@ function showNow(
   if (key === "weekly_drop" && typeof report.usualActive === "number") {
     const usual = Math.round(report.usualActive);
     return tHealth(lang, "with_usual", { value, usual });
+  }
+  if (key === "weekly_drop" && typeof report.lastWeekActive === "number") {
+    const last = report.lastWeekActive;
+    return tHealth(lang, "with_last_week", { value, last });
   }
   const question = report.pulse?.dimension;
   if (key === "pulse_low" && isPulseDimension(question)) {
@@ -397,6 +405,38 @@ function followUpField(
   };
 }
 
+function waitingFields(
+  lang: Lang,
+  { overlooked, uncoveredTopics }: HealthView,
+): APIEmbedField[] {
+  if (overlooked.length === 0) return [];
+  const hidden = overlooked.length - MAX_OVERLOOKED;
+  const lines = overlooked
+    .slice(0, MAX_OVERLOOKED)
+    .map(({ url, isNewcomer, helpersAsked }) => {
+      const line = isNewcomer
+        ? tHealth(lang, "waiting_newcomer", { url })
+        : `• ${url}`;
+      return helpersAsked
+        ? `${line} · ${tHealth(lang, "waiting_asked")}`
+        : line;
+    });
+  if (hidden > 0) lines.push(tHealth(lang, "waiting_more", { count: hidden }));
+  if (uncoveredTopics.length > 0) {
+    const topics = uncoveredTopics.map((topic) => topicLabel(topic, lang));
+    lines.push(tHealth(lang, "uncovered", { topics: topics.join(", ") }));
+  }
+  return [
+    {
+      name: tHealth(lang, "waiting_title"),
+      value: [tHealth(lang, "waiting_body"), ...lines].join("\n"),
+    },
+  ];
+}
+
+/** So many open questions are a problem of their own. */
+const MANY_WAITING = 5;
+
 export function healthEmbeds(
   lang: Lang,
   view: HealthView | null,
@@ -417,25 +457,9 @@ export function healthEmbeds(
       }),
     );
   }
-  const waiting: APIEmbedField[] =
-    view.overlooked.length === 0
-      ? []
-      : [
-          {
-            name: tHealth(lang, "waiting_title"),
-            value: [
-              tHealth(lang, "waiting_body"),
-              ...view.overlooked.map(({ url, isNewcomer }) =>
-                isNewcomer
-                  ? tHealth(lang, "waiting_newcomer", { url })
-                  : `• ${url}`,
-              ),
-            ].join("\n"),
-          },
-        ];
   return [
     stepEmbed(lang, view).addFields(
-      ...waiting,
+      ...waitingFields(lang, view),
       ...plan.followUps.map((followUp) =>
         followUpField(lang, report, followUp),
       ),
@@ -472,13 +496,16 @@ export async function loadHealthView(guild: Guild): Promise<HealthView | null> {
     getDailyHour(),
     findOverlooked(guild),
   ]);
+  const isAnswerUrgent =
+    overlooked.length >= MANY_WAITING ||
+    overlooked.some(({ isNewcomer }) => isNewcomer);
   // Nobody can answer a question that is not posted.
   const report: HealthReport = channels.dailyQuestion
     ? health.report
     : { ...health.report, dailyParticipation: "few" };
   return {
     report,
-    plan: planWeek(report, health.given, dayKey(), overlooked.length > 0),
+    plan: planWeek(report, health.given, dayKey(), isAnswerUrgent),
     places: {
       welcome: channels.welcome,
       community: channels.community,
@@ -487,10 +514,13 @@ export async function loadHealthView(guild: Guild): Promise<HealthView | null> {
     },
     hasWeeklyReport: channels.adminReport !== "",
     dailyHour,
-    overlooked: overlooked.map(({ channelId, messageId, isNewcomer }) => ({
+    overlooked: overlooked.map(({ channelId, messageId, ...entry }) => ({
+      ...entry,
       url: messageUrl(guild.id, channelId, messageId),
-      isNewcomer,
     })),
+    uncoveredTopics: await topicsWithoutHelper(
+      overlooked.flatMap(({ topics }) => topics),
+    ),
   };
 }
 

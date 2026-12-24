@@ -280,6 +280,41 @@ describe("messages waiting for an answer", () => {
     expect((await findOverlooked(guild)).map((entry) => entry.messageId)).toEqual([asked.id]);
   });
 
+  it("offers thanked members a way to hear about questions, until they pick topics", async () => {
+    const user = fakeUser();
+    const channel = fakeChannel();
+    const guild: any = fakeGuild();
+    guild.channels.cache = new Map([[channel.id, channel]]);
+    await write({ channel, content: QUESTION });
+    advance(HOUR);
+    const show = async () => {
+      const member: any = { ...fakeMember(user), guild };
+      const interaction = fakeInteraction({ userId: user.id, member, guild });
+      await questsCommand.execute(interaction as never);
+      return interaction.last().embeds[0].description ?? "";
+    };
+    expect(await show()).not.toContain("/preferences");
+    const { id } = await db.user.findUniqueOrThrow({ where: { discordId: user.id } });
+    await db.dailyActivity.create({ data: { userId: id, day: dayKey(), thanksReceived: 1 } });
+    expect(await show()).toContain("/preferences");
+    await db.user.update({ where: { id }, data: { helpTopics: "data" } });
+    expect(await show()).not.toContain("/preferences");
+  });
+
+  it("count for the podium only when a reply clearly answers someone else", async () => {
+    const channel = fakeChannel();
+    const [author, helper] = [fakeUser(), fakeUser()];
+    const answered = async () =>
+      (await db.dailyActivity.aggregate({ where: { user: { discordId: helper.id } }, _sum: { questionsAnswered: true } }))._sum.questionsAnswered ?? 0;
+    const first = await write({ author, channel, content: QUESTION });
+    await write({ author: helper, channel, content: "Mən də baxıram buna" });
+    expect(await answered()).toBe(0);
+    const second = await write({ author, channel, content: "Bəs bu xətanı necə tapım?" });
+    await write({ author: helper, channel, content: "Log faylına bax", repliedUser: author, referenceId: second.id });
+    expect(await answered()).toBe(1);
+    expect(first.id).not.toBe(second.id);
+  });
+
   it("appear in /quests for others who can see the channel, newcomers first", async () => {
     const hidden = fakeChannel();
     hidden.permissionsFor = () => new PermissionsBitField(0n);
