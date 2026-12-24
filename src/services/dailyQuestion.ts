@@ -14,6 +14,7 @@ import { noteMemberPost } from "./memberPosts.js";
 import { ensureUser } from "./points.js";
 import { isOptedOut } from "./progress.js";
 import { fetchSendable } from "./setup.js";
+import { pulseQuestion } from "./pulse.js";
 import {
   getChannelIds,
   getDailyHour,
@@ -44,6 +45,7 @@ import {
 
 /** Questions sent to the AI as "do not repeat". */
 const RECENT_FOR_AI = 14;
+const MIN_ANSWERS = 3;
 /** Questions checked so that a fallback is not repeated. */
 const RECENT_FOR_FALLBACK = 60;
 
@@ -112,6 +114,8 @@ async function chooseQuestion(
   lang: Lang,
   day: string,
 ): Promise<{ question: string; createdBy: string }> {
+  const followUp = await pulseQuestion(lang);
+  if (followUp) return followUp;
   const rows = await db.dailyQuestion.findMany({
     orderBy: { date: "desc" },
     take: RECENT_FOR_FALLBACK,
@@ -305,6 +309,27 @@ async function postLocked(
     status: "posted",
     question: await db.dailyQuestion.findUniqueOrThrow({ where: { id } }),
   };
+}
+
+/**
+ * The question with the most answers in these days, or null when fewer than a
+ * handful of people answered: that is not a discussion worth pointing to.
+ */
+export async function mostAnswered(
+  from: string,
+  to: string,
+): Promise<{ question: DailyQuestion; answers: number } | null> {
+  const best = await db.dailyQuestion.findFirst({
+    where: {
+      date: { gte: dayKeyToDate(from), lte: dayKeyToDate(to) },
+      channelId: { not: null },
+      messageId: { not: null },
+    },
+    orderBy: [{ participations: { _count: "desc" } }, { date: "desc" }],
+    include: { _count: { select: { participations: true } } },
+  });
+  if (!best || best._count.participations < MIN_ANSWERS) return null;
+  return { question: best, answers: best._count.participations };
 }
 
 /** Posts today's question if it was missed and the day is not over yet. */

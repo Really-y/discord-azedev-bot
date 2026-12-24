@@ -63,6 +63,8 @@ export function resultEmbed(
   lang: Lang,
   { dimension, previous }: ClosedPulse,
   result: PulseResult,
+  /** Whether the question about it is asked as the next daily question. */
+  isAskedDaily: boolean,
 ): EmbedBuilder {
   // With few votes, someone who knows most of them could work out the rest.
   const shown = result.votes >= MIN_VOTES_FOR_SPLIT ? result.distribution : [];
@@ -88,7 +90,12 @@ export function resultEmbed(
       }),
     );
   }
-  lines.push("", tPulse(lang, `follow_${dimension}`));
+  lines.push(
+    "",
+    isAskedDaily
+      ? tPulse(lang, "next_daily")
+      : tPulse(lang, "talk", { question: tPulse(lang, `follow_${dimension}`) }),
+  );
   return brandEmbed(
     tPulse(lang, "result_title", {
       dimension: tPulse(lang, `name_${dimension}`),

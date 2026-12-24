@@ -8,6 +8,8 @@ import {
   summarisePulse,
 } from "../domain/pulse.js";
 import type { PulseDimension, PulseResult } from "../domain/pulse.js";
+import { tPulse } from "../i18n/pulse.js";
+import type { Lang } from "../i18n/translate.js";
 import { withLock } from "../utils/lock.js";
 import { dayKey, isoWeek, localHour } from "../utils/time.js";
 
@@ -18,12 +20,14 @@ export interface ClosedPulse {
   messageId: string | null;
   /** Null when fewer than five people voted. */
   result: PulseResult | null;
-  /** Average the last time this dimension was asked, when it had a result. */
   /** The result when the same question was asked before. */
   previous: PulseResult | null;
 }
 
-const ANNOUNCE_WITHIN_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const ANNOUNCE_WITHIN_MS = 24 * HOUR_MS;
+/** Until the end of Saturday, in case Thursday's question stays another day. */
+const FOLLOW_UP_MS = 60 * HOUR_MS;
 
 function pulseLock<T>(pulseId: string, task: () => Promise<T>): Promise<T> {
   return withLock(`pulse:${pulseId}`, task);
@@ -169,6 +173,20 @@ async function describePulse(pulse: Pulse): Promise<ClosedPulse | null> {
     result: await pulseResult(id),
     previous: before,
   };
+}
+
+/**
+ * A question about what the last poll measured, for the day after its result.
+ * `createdBy` tells that it was asked already.
+ */
+export async function pulseQuestion(
+  lang: Lang,
+): Promise<{ question: string; createdBy: string } | null> {
+  const pulse = await lastClosedPulse(new Date(Date.now() - FOLLOW_UP_MS));
+  if (!pulse?.result) return null;
+  const createdBy = `pulse:${pulse.id}`;
+  if (await db.dailyQuestion.count({ where: { createdBy } })) return null;
+  return { question: tPulse(lang, `follow_${pulse.dimension}`), createdBy };
 }
 
 /** The latest pulse, unless it closed so long ago that it says little about now. */

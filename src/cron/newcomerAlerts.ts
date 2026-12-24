@@ -7,6 +7,7 @@ import {
   findWaitingNewcomers,
   markAnswered,
 } from "../services/newcomers.js";
+import { closeCalls } from "../services/calls.js";
 import { noteMemberPost } from "../services/memberPosts.js";
 import { forgetWaiting } from "../services/waitingMessages.js";
 import type { WaitingNewcomer } from "../services/newcomers.js";
@@ -64,6 +65,7 @@ async function alertGreeters(
     if (answeredAt) {
       await forgetWaiting([newcomer.messageId]);
       await markAnswered(newcomer.userId, answeredAt);
+      await closeCalls(client, [newcomer.messageId]);
       return;
     }
   }
@@ -85,7 +87,7 @@ async function alertGreeters(
     allowedMentions: { roles: [roleId], repliedUser: false },
   });
   // Greeters may reply to the alert instead of the newcomer.
-  await noteMemberPost(newcomer.discordId, id, "alert");
+  await noteMemberPost(newcomer.discordId, id, "alert", newcomer);
 }
 
 export async function runNewcomerAlerts(client: Client): Promise<void> {

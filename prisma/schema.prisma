@@ -230,6 +230,12 @@ model MemberPost {
   kind      String
   createdAt DateTime  @default(now())
   repliedAt DateTime?
+  /// For a call to greeters or helpers: the message it is about, until that is
+  /// answered, and where the call was posted.
+  callFor   String?
+  channelId String?
+
+  @@index([callFor])
 }
 
 /// A question, or a newcomer's first message, that nobody has answered yet, so

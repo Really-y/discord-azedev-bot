@@ -6,7 +6,7 @@ import {
 } from "discord.js";
 import type { Client, EmbedBuilder } from "discord.js";
 import type { Prisma } from "@prisma/client";
-import { getOpenQuestion } from "./dailyQuestion.js";
+import { getOpenQuestion, mostAnswered } from "./dailyQuestion.js";
 import { db } from "./database.js";
 import { disableReminders } from "./memberData.js";
 import { getLang } from "./settings.js";
@@ -20,7 +20,7 @@ import { tReengagement } from "../i18n/reengagement.js";
 import type { Lang } from "../i18n/translate.js";
 import { infoEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
-import { dayKey } from "../utils/time.js";
+import { addDays, dayKey } from "../utils/time.js";
 
 /** Spacing between DMs. Discord flags bots that open many of them at once. */
 const SEND_DELAY_MS = 3_000;
@@ -55,10 +55,13 @@ async function locate(
   };
 }
 
-async function findTopic(client: Client): Promise<ReminderTopic | null> {
+type Topics = Parameters<typeof pickReminderTopic>[0];
+
+async function findTopics(client: Client): Promise<Topics> {
   const today = dayKey();
-  const [question, goal] = await Promise.all([
+  const [question, best, goal] = await Promise.all([
     getOpenQuestion(),
+    mostAnswered(addDays(today, -7), addDays(today, -1)),
     db.communityGoal.findFirst({
       where: {
         startDay: { lte: today },
@@ -68,13 +71,18 @@ async function findTopic(client: Client): Promise<ReminderTopic | null> {
     }),
   ]);
   const questionPost = await locate(client, question);
-  return pickReminderTopic({
+  const bestPost = await locate(client, best?.question ?? null);
+  return {
     question:
       question && questionPost
         ? { ...questionPost, text: question.question }
         : null,
+    read:
+      best && bestPost
+        ? { ...bestPost, text: best.question.question, answers: best.answers }
+        : null,
     goal: await locate(client, goal),
-  });
+  };
 }
 
 function reminderMessage(
@@ -83,9 +91,7 @@ function reminderMessage(
 ): { embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] } {
   const embed = infoEmbed(
     tReengagement(lang, `${topic.kind}_title`),
-    topic.kind === "question"
-      ? tReengagement(lang, "question_body", { question: topic.question })
-      : tReengagement(lang, "goal_body"),
+    tReengagement(lang, `${topic.kind}_body`, { ...topic }),
   ).setFooter({ text: tReengagement(lang, "why") });
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
@@ -115,15 +121,16 @@ export async function sendReminders(
 ): Promise<number> {
   const members = await db.user.findMany({
     where: dueMembers(new Date()),
-    select: { discordId: true },
+    select: { discordId: true, reminderCount: true },
   });
   if (members.length === 0) return 0;
-  const topic = await findTopic(client);
-  if (!topic) return 0;
-  const message = reminderMessage(topic, await getLang());
+  const [topics, lang] = await Promise.all([findTopics(client), getLang()]);
 
   let sent = 0;
-  for (const { discordId } of members) {
+  for (const { discordId, reminderCount } of members) {
+    const isLast = reminderCount === MAX_REMINDERS_PER_ABSENCE - 1;
+    const topic = pickReminderTopic(topics, isLast);
+    if (!topic) continue;
     // Same conditions again: they may have returned or opted out meanwhile.
     const claimed = await db.user.updateMany({
       where: { ...dueMembers(new Date()), discordId },
@@ -132,7 +139,7 @@ export async function sendReminders(
     if (claimed.count === 0) continue;
     try {
       const user = await client.users.fetch(discordId);
-      await user.send(message);
+      await user.send(reminderMessage(topic, lang));
       sent += 1;
     } catch (error) {
       if (isDmClosed(error)) await disableReminders(discordId);

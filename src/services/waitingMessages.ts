@@ -1,6 +1,7 @@
 import { ChannelType, PermissionFlagsBits } from "discord.js";
 import type { Guild, GuildMember, Message } from "discord.js";
 import type { Prisma } from "@prisma/client";
+import { closeCalls } from "./calls.js";
 import { db } from "./database.js";
 import { noteGreeting } from "./newcomers.js";
 import { repliedMessageId } from "./replies.js";
@@ -166,7 +167,9 @@ export async function closeWaiting(
     },
   });
   if (settled.length === 0) return { isAnswer: false, helped: null };
-  await forgetWaiting(settled.map(({ messageId }) => messageId));
+  const settledIds = settled.map(({ messageId }) => messageId);
+  await forgetWaiting(settledIds);
+  await closeCalls(message.client, settledIds);
   const fresh = Date.now() - HELP_AFTER_MS;
   const helped = settled.find(
     ({ createdAt, user }) =>

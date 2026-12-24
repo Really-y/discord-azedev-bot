@@ -10,6 +10,7 @@ import {
   summarisePulse,
 } from "../src/domain/pulse.js";
 import { db } from "../src/services/database.js";
+import { pulseQuestion } from "../src/services/pulse.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { fakeChannel, fakeId, fakeInteraction } from "./helpers/discord.js";
 
@@ -149,6 +150,32 @@ describe("weekly pulse", () => {
     expect(channel.sent).toHaveLength(2);
     expect(channel.sent[1].embeds[0].description).toContain("4,3");
     expect((await vote(id, 1)).content).toBe("Bu sorğu artıq bağlanıb.");
+  });
+
+  it("continues in the next daily question, once, and only with a daily channel", async () => {
+    await db.dailyQuestion.deleteMany();
+    const talk = async () => {
+      const { id } = await openPulse();
+      for (const score of [5, 4, 4, 3, 5]) await vote(id, score);
+      vi.setSystemTime(Date.now() + 2 * DAY);
+      await runPulse(client());
+      return channel.sent.at(-1)!.embeds[0].description!;
+    };
+    expect(await talk()).toContain("Söhbət üçün: ");
+    expect(await pulseQuestion("az")).not.toBeNull();
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, "9");
+    vi.setSystemTime(Date.now() + 5 * DAY);
+    expect(await talk()).toContain("Növbəti günün sualı bu mövzuda olacaq");
+
+    vi.setSystemTime(Date.now() + 22 * 3_600_000);
+    const next = (await pulseQuestion("az"))!;
+    expect(next.question).toMatch(/^\p{Lu}.*\?/u);
+    await db.dailyQuestion.create({ data: { ...next, date: new Date() } });
+    expect(await pulseQuestion("az")).toBeNull();
+    await db.dailyQuestion.deleteMany();
+    vi.setSystemTime(Date.now() + 2 * DAY);
+    expect(await pulseQuestion("az")).toBeNull();
+    await setSetting(SETTING_KEYS.dailyQuestionChannelId, "");
   });
 
   it("shows no numbers when fewer than five voted", async () => {

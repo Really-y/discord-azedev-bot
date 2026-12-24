@@ -118,7 +118,7 @@ skips overlapping runs.
 
 | Job | Runs | How it avoids duplicates and catches up |
 |---|---|---|
-| `dailyQuestion` | hourly 8–21, from `/ayar daily-hour` (default 10) | One row per day, written after sending. Skips a day when nobody answered yesterday's |
+| `dailyQuestion` | hourly 8–21, from `/ayar daily-hour` (default 10) | One row per day, written after sending. Skips a day when nobody answered yesterday's. After a poll result the question continues its topic (`pulseQuestion`) |
 | `communityGoal` | every hour at :30 | One row per ISO week |
 | `pulse` | hourly | One row per ISO week; opens Tue 12:00, closes Thu 12:00 |
 | `coffeeRoulette` | Fri hourly 12–20 | `onceAWeek`; `CoffeePair.threadId` records how far each pair got. With nobody to pair, one invitation in four weeks |
@@ -128,7 +128,7 @@ skips overlapping runs.
 | `healthReport` | Mon hourly 9–20 | `onceAWeek`; then stores the step it gave in `Setting` (`HEALTH_STEPS`) |
 | `newcomerAlerts` | every 5 min, 09–23 | `NewcomerWatch.alertedAt`, `remindedAt` |
 | `helpers` | every 10 min, 09–22 (weekends from 11) | `WaitingMessage.askedAt`; introductions first, each helper once in 24 hours, once a week after four calls without a reply to anyone |
-| `inactivityReminder` | daily 18:00 | `lastReminderAt`, at most two per absence |
+| `inactivityReminder` | daily 18:00 | `lastReminderAt`, at most two per absence: first a question, then a discussion to read |
 | `voiceActivity` | every 5 min | Needs at least two people who can hear each other |
 | `housekeeping` | daily 04:20, at startup only if that was missed | Safe to repeat; `VACUUM` stops all writes for a few seconds |
 

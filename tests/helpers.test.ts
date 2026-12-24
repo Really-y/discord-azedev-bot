@@ -90,6 +90,32 @@ describe("asking for help", () => {
     return { channel, members, run, helper, ask };
   }
 
+  it("marks its call as answered, once, and still passes on replies to it", async () => {
+    const { channel, run, helper, ask } = setup();
+    const id = await helper("data");
+    const { id: questionId } = await ask();
+    advance(HOUR);
+    await run();
+    const [call] = await db.memberPost.findMany({ where: { callFor: questionId } });
+    expect(call).toMatchObject({ kind: "question", channelId: channel.id });
+    const edits: any[] = [];
+    channel.messages.fetch = vi.fn(async (messageId: string) => {
+      expect(messageId).toBe(call.messageId);
+      return { content: "🙋 çağırış", edit: async (payload: unknown) => void edits.push(payload) };
+    }) as never;
+    const answer = async () => {
+      const message = fakeMessage({ author: fakeUser(id), channel, content: "EXPLAIN ilə yoxla", repliedUser: BOT_USER, referenceId: call.messageId });
+      Object.assign(message, { client: { ...message.client, channels: { fetch: async () => channel } } });
+      await processMessage(message as never);
+      return message;
+    };
+    await answer();
+    expect(edits).toEqual([{ content: "🙋 çağırış\n-# ✅ Cavab yazılıb.", components: [], allowedMentions: { parse: [] } }]);
+    await answer();
+    expect(edits).toHaveLength(1);
+    expect(await db.memberPost.count({ where: { messageId: call.messageId, callFor: null } })).toBe(1);
+  });
+
   it("lets people sleep in at the weekend", async () => {
     const { channel, run, helper, ask } = setup();
     await helper("data");

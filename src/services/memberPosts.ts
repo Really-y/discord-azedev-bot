@@ -14,6 +14,8 @@ export async function noteMemberPost(
   discordId: string,
   messageId: string,
   kind: PostKind,
+  /** For a call to others: the message they should answer. */
+  call?: { messageId: string; channelId: string },
 ): Promise<void> {
   const user = await db.user.findFirst({
     where: { discordId, trackingOptOut: false },
@@ -21,7 +23,14 @@ export async function noteMemberPost(
   });
   if (!user) return;
   await db.memberPost.create({
-    data: { messageId, kind, userId: user.id, createdAt: new Date() },
+    data: {
+      messageId,
+      kind,
+      userId: user.id,
+      createdAt: new Date(),
+      callFor: call?.messageId,
+      channelId: call?.channelId,
+    },
   });
 }
 

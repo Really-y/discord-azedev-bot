@@ -56,14 +56,14 @@ async function member(data: Partial<Parameters<typeof db.user.create>[0]["data"]
 describe("reminder topic", () => {
   const post = { guildId: "1", channelId: "2", messageId: "3" };
   it("prefers the question, then the goal, then nothing", () => {
-    expect(pickReminderTopic({ question: { ...post, text: "Sual?" }, goal: post })).toEqual({
+    expect(pickReminderTopic({ question: { ...post, text: "Sual?" }, read: null, goal: post }, true)).toEqual({
       kind: "question", question: "Sual?", url: "https://discord.com/channels/1/2/3",
     });
-    expect(pickReminderTopic({ question: null, goal: post })?.kind).toBe("goal");
-    expect(pickReminderTopic({ question: null, goal: null })).toBeNull();
+    expect(pickReminderTopic({ question: null, read: null, goal: post }, false)?.kind).toBe("goal");
+    expect(pickReminderTopic({ question: null, read: null, goal: null }, true)).toBeNull();
   });
   it("shortens an oversized question", () => {
-    const topic = pickReminderTopic({ question: { ...post, text: "a".repeat(5000) }, goal: null });
+    const topic = pickReminderTopic({ question: { ...post, text: "a".repeat(5000) }, read: null, goal: null }, false);
     expect(topic?.kind === "question" && topic.question.length).toBe(1000);
   });
 });
@@ -103,6 +103,27 @@ describe("sendReminders", () => {
     await track({ discordId: id, username: "m", metrics: { messages: 1 } });
     await run(25, 40);
     expect(days).toEqual([0, 7, 32, 39]);
+  });
+
+  it("offers something to read to whoever did not come back for a question", async () => {
+    const answered = await db.dailyQuestion.create({
+      data: { question: "Ən faydalı alətin?", date: dayKeyToDate(dayKey(daysAgo(3))), createdBy: "AI", channelId: "5", messageId: "60" },
+    });
+    for (let i = 0; i < 4; i++) {
+      const { id } = await db.user.create({ data: { discordId: fakeId(), username: "" } });
+      await db.dailyParticipation.create({ data: { questionId: answered.id, userId: id, response: "" } });
+    }
+    await postQuestion();
+    const first = await member();
+    const second = await member({ reminderCount: 1, lastReminderAt: daysAgo(8), lastActive: daysAgo(16) });
+    expect(await sendReminders(client, noWait)).toBe(2);
+    const to = (id: string) => JSON.stringify(sent.find((dm) => dm.to === id)!.payload);
+    expect(to(first)).toContain("Bu gün nə öyrəndin?");
+    expect(to(second)).toContain("Ən faydalı alətin?");
+    expect(to(second)).toContain("Cavab sayı: 4");
+    expect(to(second)).toContain("/77/5/60");
+    expect(to(second)).not.toMatch(/\{\w+\}/);
+    await db.dailyParticipation.deleteMany({ where: { questionId: answered.id } });
   });
 
   it("does not write twice when two runs overlap", async () => {

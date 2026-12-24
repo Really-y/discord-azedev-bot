@@ -76,6 +76,8 @@ CREATE TABLE "MemberPost" (
     "kind" TEXT NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "repliedAt" DATETIME,
+    "callFor" TEXT,
+    "channelId" TEXT,
     CONSTRAINT "MemberPost_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
@@ -227,6 +229,9 @@ CREATE UNIQUE INDEX "UserAchievement_userId_key_key" ON "UserAchievement"("userI
 
 -- CreateIndex
 CREATE INDEX "NewcomerWatch_messageId_idx" ON "NewcomerWatch"("messageId");
+
+-- CreateIndex
+CREATE INDEX "MemberPost_callFor_idx" ON "MemberPost"("callFor");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Pulse_week_key" ON "Pulse"("week");

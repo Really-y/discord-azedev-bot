@@ -1,5 +1,6 @@
 import { db } from "./database.js";
 import { getGoalStatus } from "./communityGoal.js";
+import { mostAnswered } from "./dailyQuestion.js";
 import { memberTotals, VISIBLE_MEMBER } from "./leaderboard.js";
 import { helperScore, podium } from "../domain/leaderboard.js";
 import type { RankedScore } from "../domain/leaderboard.js";
@@ -13,9 +14,6 @@ import {
   daysBetween,
   weekStart,
 } from "../utils/time.js";
-
-/** Fewer answers than this are not a discussion worth pointing to. */
-const MIN_ANSWERS = 3;
 
 export interface WeekRecap {
   active: number;
@@ -56,21 +54,13 @@ async function favouriteQuestion(
   from: string,
   to: string,
 ): Promise<WeekRecap["question"]> {
-  const best = await db.dailyQuestion.findFirst({
-    where: {
-      date: { gte: dayKeyToDate(from), lte: dayKeyToDate(to) },
-      channelId: { not: null },
-      messageId: { not: null },
-    },
-    orderBy: [{ participations: { _count: "desc" } }, { date: "desc" }],
-    include: { _count: { select: { participations: true } } },
-  });
-  const answers = best?._count.participations ?? 0;
-  if (!best?.channelId || !best.messageId || answers < MIN_ANSWERS) return null;
+  const best = await mostAnswered(from, to);
+  if (!best?.question.channelId || !best.question.messageId) return null;
+  const { question, channelId, messageId } = best.question;
   return {
-    text: best.question,
-    url: messageUrl(guildId, best.channelId, best.messageId),
-    answers,
+    text: question,
+    url: messageUrl(guildId, channelId, messageId),
+    answers: best.answers,
   };
 }
 

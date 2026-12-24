@@ -189,7 +189,10 @@ async function askHelpers(
     throw error;
   });
   // Helpers may reply to this message instead of the question.
-  await noteMemberPost(user.discordId, id, "question");
+  await noteMemberPost(user.discordId, id, "question", {
+    messageId,
+    channelId,
+  });
   await db.user.updateMany({
     where: { id: { in: helpers.map(({ id }) => id) } },
     data: { helpAskedAt: askedAt, helpMissed: { increment: 1 } },

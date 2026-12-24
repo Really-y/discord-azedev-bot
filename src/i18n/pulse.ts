@@ -39,18 +39,16 @@ const az = {
   statement_safety: "Sadə görünən sualı da burada çəkinmədən verə bilirəm.",
   statement_usefulness: "Son bir ayda burada işimə yarayan bir şey öyrənmişəm.",
 
+  next_daily: "💬 Növbəti günün sualı bu mövzuda olacaq.",
+  talk: "Söhbət üçün: {question}",
   follow_belonging:
-    "Söhbət üçün: özünü bu icmanın bir hissəsi kimi ilk dəfə nə vaxt hiss etdin, ya da buna nə mane olur?",
+    "Özünü bu icmanın bir hissəsi kimi ilk dəfə nə vaxt hiss etdin, ya da buna nə mane olur?",
   follow_competence:
-    "Söhbət üçün: hansı mövzuda kiməsə kömək edə bilərsən, amma hələ heç kim soruşmayıb?",
-  follow_autonomy:
-    "Söhbət üçün: burada nəyi başqa cür, öz bildiyin kimi etmək istərdin?",
-  follow_energy:
-    "Söhbət üçün: buradakı hansı söhbət sənə həvəs verir, hansı yorur?",
-  follow_safety:
-    "Söhbət üçün: yazıb sonra sildiyin sual olub? İstəsən, indi paylaş.",
-  follow_usefulness:
-    "Söhbət üçün: bu ay burada nə öyrəndin, ya da nə öyrənmək istərdin?",
+    "Hansı mövzuda kiməsə kömək edə bilərsən, amma hələ heç kim soruşmayıb?",
+  follow_autonomy: "Burada nəyi başqa cür, öz bildiyin kimi etmək istərdin?",
+  follow_energy: "Buradakı hansı söhbət sənə həvəs verir, hansı yorur?",
+  follow_safety: "Yazıb sonra sildiyin sual olub? İstəsən, indi paylaş.",
+  follow_usefulness: "Bu ay burada nə öyrəndin, ya da nə öyrənmək istərdin?",
 };
 
 const en: Record<keyof typeof az, string> = {
@@ -94,18 +92,19 @@ const en: Record<keyof typeof az, string> = {
   statement_usefulness:
     "In the last month I learned something here that helps my work.",
 
+  next_daily: "💬 The next daily question will be about this.",
+  talk: "To discuss: {question}",
   follow_belonging:
-    "To discuss: when did you first feel you fit in here, or what gets in the way?",
+    "When did you first feel you fit in here, or what gets in the way?",
   follow_competence:
-    "To discuss: what could you help someone with that nobody has asked about yet?",
-  follow_autonomy:
-    "To discuss: what would you like to do differently here, your own way?",
+    "What could you help someone with that nobody has asked about yet?",
+  follow_autonomy: "What would you like to do differently here, your own way?",
   follow_energy:
-    "To discuss: which conversations here give you energy, and which ones drain it?",
+    "Which conversations here give you energy, and which ones drain it?",
   follow_safety:
-    "To discuss: is there a question you wrote and then deleted? If you like, post it now.",
+    "Is there a question you wrote and then deleted? If you like, post it now.",
   follow_usefulness:
-    "To discuss: what is one thing you learned here this month, or would like to learn?",
+    "What is one thing you learned here this month, or would like to learn?",
 };
 
 export const tPulse = createTranslator({ az, en });

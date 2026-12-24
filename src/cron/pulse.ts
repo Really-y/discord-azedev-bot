@@ -72,7 +72,9 @@ async function announceResult(
       });
     }
     if (result) {
-      await channel.send({ embeds: [resultEmbed(lang, pulse, result)] });
+      const { dailyQuestion } = await getChannelIds();
+      const embed = resultEmbed(lang, pulse, result, Boolean(dailyQuestion));
+      await channel.send({ embeds: [embed] });
     }
     await markPulseAnnounced(pulse.id);
   } catch (error) {

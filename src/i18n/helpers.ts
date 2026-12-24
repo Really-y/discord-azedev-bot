@@ -14,6 +14,7 @@ const az = {
   ask: "🙋 {helpers}, bu sual hələ açıq görünür. Mövzu: **{topics}**. Bir cümləlik istiqamət də kömək edər.\n-# Yalnız bu mövzuda köməyə razı olanlara yazılır.",
   ask_intro:
     "👋 {helpers}, {user} özünü təqdim edib və ortaq mövzunuz var: **{topics}**. Salam və bir sual kifayətdir.\n-# Yalnız bu mövzuda köməyə razı olanlara yazılır.",
+  answered: "-# ✅ Cavab yazılıb.",
   join: "Mən də kömək edərəm",
 };
 
@@ -31,6 +32,7 @@ const en: Record<keyof typeof az, string> = {
   ask: "🙋 {helpers}, this question still looks open. Topic: **{topics}**. Even a one-line pointer helps.\n-# Only members who offered to help with this topic are asked.",
   ask_intro:
     "👋 {helpers}, {user} introduced themselves and you share a topic: **{topics}**. A hello and one question is enough.\n-# Only members who offered to help with this topic are asked.",
+  answered: "-# ✅ Answered.",
   join: "I can help too",
 };
 

@@ -93,7 +93,7 @@ it("does not count a voice channel where nobody can speak", () => {
 it("shows how votes are spread only when there are enough", () => {
   const text = (votes: number) => {
     const pulse = { id: "p", dimension: "energy", channelId: null, messageId: null, result: null, previous: null } as const;
-    return resultEmbed("az", pulse, summarisePulse(Array(votes).fill(4))!).data.description;
+    return resultEmbed("az", pulse, summarisePulse(Array(votes).fill(4))!, false).data.description;
   };
   expect(text(9)).not.toContain("%");
   expect(text(10)).toContain("100%");
