@@ -16,6 +16,8 @@ const az = {
   celebration_title: "🎉 Birlikdə bacardıq!",
   celebration:
     "Həftənin hədəfi tamamdır: **{total}/{target}**. Töhfə verən üzv sayı: **{contributors}**.\nHər birinə **+{points} AzC, +{xp} XP**. Təşəkkürlər!",
+  celebration_late:
+    "Keçən həftənin hədəfinə çatmışıq: **{total}/{target}**. Töhfə verən üzv sayı: **{contributors}**.\nHər birinə **+{points} AzC, +{xp} XP**. Təşəkkürlər!",
   yours: "Sənin töhfən",
   yours_value: "**{amount}**. Hər biri nəticəyə əlavə olunub.",
   yours_none:
@@ -46,6 +48,8 @@ const en: Record<keyof typeof az, string> = {
   celebration_title: "🎉 We did it together!",
   celebration:
     "This week's goal is complete: **{total}/{target}**. Members who contributed: **{contributors}**.\n**+{points} AzC, +{xp} XP** for each of them. Thank you!",
+  celebration_late:
+    "We reached last week's goal: **{total}/{target}**. Members who contributed: **{contributors}**.\n**+{points} AzC, +{xp} XP** for each of them. Thank you!",
   yours: "Your contribution",
   yours_value: "**{amount}**. Every one of them counted.",
   yours_none:

@@ -1,7 +1,8 @@
-import { PermissionsBitField } from "discord.js";
+import { Collection, PermissionsBitField } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { preferencesComponents } from "../src/components/preferences.js";
 import { chooseHelpers, HELP_TOPICS, joinTopics, parseTopics, topicsOf } from "../src/domain/helpTopics.js";
+import { answers } from "../src/services/answers.js";
 import { db } from "../src/services/database.js";
 import { askAboutWaitingQuestions, topicsWithoutHelper } from "../src/services/helpers.js";
 import { noteMemberPost } from "../src/services/memberPosts.js";
@@ -182,6 +183,53 @@ describe("asking for help", () => {
     await run();
     expect(channel.sent[0].content).toContain(`<@${id}>, <@${newcomer.id}> özünü təqdim edib və ortaq mövzunuz var`);
     expect(channel.sent[0].allowedMentions).toEqual({ users: [id], repliedUser: false });
+  });
+
+  it("finds answers from while the bot was offline, but not talk with the author", async () => {
+    const { channel, run, helper, ask } = setup();
+    await helper("data");
+    const question = await ask();
+    const asked = { messageId: question.id, discordId: question.author.id };
+    const say = (content: string, extra: object = {}) =>
+      ({ author: fakeUser(), content, channelId: channel.id, attachments: { size: 0 }, reference: null, mentions: { users: new Map() }, createdTimestamp: 1, ...extra }) as never;
+    const named = { mentions: { users: new Map([[question.author.id, {}]]) } };
+    const other = { reference: { messageId: "other" }, ...named };
+    for (const no of [
+      say("Sabah görüşərik, danışarıq", other),
+      say("sabahkı görüşə gəlirsən?", named),
+      say("👋", { reference: { messageId: question.id } }),
+      say("Mən də maraqlanıram bununla"),
+      say("Özüm tapdım, sağ olun", { author: question.author, ...named }),
+    ]) expect(answers(no, asked)).toBe(false);
+    for (const yes of [
+      say("EXPLAIN ilə yoxla", { reference: { messageId: question.id } }),
+      say("EXPLAIN ilə yoxlamaq lazımdır", named),
+      say("EXPLAIN ilə yoxlamaq lazımdır", { channelId: question.id }),
+    ]) expect(answers(yes, asked)).toBe(true);
+
+    // In the thread that someone opened on the question.
+    const thread = fakeChannel(question.id);
+    channel.threads.cache.set(question.id, thread);
+    thread.messages.fetch = vi.fn(async () => new Collection([["1", say("Bəlkə EXPLAIN kömək edər", { channelId: question.id })]]));
+    advance(HOUR);
+    await run();
+    expect(channel.sent).toHaveLength(0);
+    expect(await db.waitingMessage.count()).toBe(0);
+  });
+
+  it("does not call twice when only Discord's answer was lost", async () => {
+    const { channel, run, helper, ask } = setup();
+    await helper("data");
+    await ask();
+    advance(HOUR);
+    const { send } = channel;
+    channel.send = async (payload: unknown) => {
+      await send(payload);
+      throw Object.assign(new Error("This operation was aborted"), { name: "AbortError" });
+    };
+    await run();
+    await run();
+    expect(channel.sent).toHaveLength(1);
   });
 
   it("asks again after an outage, but not when the message is the problem", async () => {

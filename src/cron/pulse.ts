@@ -3,6 +3,7 @@ import { scheduleJob } from "./schedule.js";
 import { closedEmbed, pulseMessage, resultEmbed } from "../components/pulse.js";
 import { canOpenPulse, isPulseDimension } from "../domain/pulse.js";
 import type { Lang } from "../i18n/translate.js";
+import { checkWritable } from "../services/database.js";
 import {
   closeOverduePulses,
   markPulseAnnounced,
@@ -14,6 +15,7 @@ import type { ClosedPulse } from "../services/pulse.js";
 import { getChannelIds, getLang } from "../services/settings.js";
 import { fetchSendable, fetchTextChannel } from "../services/setup.js";
 import { logger } from "../utils/logger.js";
+import { isOutage } from "../utils/outage.js";
 import { dayKey, localHour } from "../utils/time.js";
 
 /**
@@ -64,9 +66,17 @@ async function announceResult(
       logger.warn("pulse: could not post the result, channel not reachable");
       return;
     }
+    // One that cannot be noted as posted would be posted every hour.
+    await checkWritable();
     const asked = await fetchTextChannel(client, channelId);
     if (asked && messageId) {
-      const question = await asked.messages.fetch(messageId).catch(() => null);
+      const question = await asked.messages
+        .fetch(messageId)
+        .catch((error: unknown) => {
+          // Tried again later, or the buttons would stay there forever.
+          if (isOutage(error)) throw error;
+          return null;
+        });
       await question?.edit({
         embeds: [closedEmbed(lang, pulse)],
         components: [],

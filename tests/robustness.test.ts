@@ -159,6 +159,18 @@ it("posts a poll result once Discord is back, and only once", async () => {
   expect(await db.pulse.findFirstOrThrow()).toMatchObject({ secret: null, closedAt: new Date() });
   expect(channel.sent).toHaveLength(1);
   state.up = true;
+  // The question cannot be fetched: its buttons must not stay there.
+  const { fetch } = channel.messages;
+  channel.messages.fetch = async () => { throw Object.assign(new Error("Bad Gateway"), { status: 502 }); };
+  await runPulse(client);
+  channel.messages.fetch = fetch;
+  expect(channel.sent).toHaveLength(1);
+  // The result could not be noted as posted.
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  await db.$queryRaw`PRAGMA query_only = ON`;
+  await runPulse(client).catch(() => undefined);
+  await db.$queryRaw`PRAGMA query_only = OFF`;
+  expect(channel.sent).toHaveLength(1);
   for (const hour of [13, 14]) {
     at(`2026-12-24T${hour}:00:00`);
     await runPulse(client);

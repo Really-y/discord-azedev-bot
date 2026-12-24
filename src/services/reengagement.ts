@@ -20,7 +20,7 @@ import { tReengagement } from "../i18n/reengagement.js";
 import type { Lang } from "../i18n/translate.js";
 import { infoEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
-import { isOutage } from "../utils/outage.js";
+import { wasNotSent } from "../utils/outage.js";
 import { addDays, dayKey } from "../utils/time.js";
 
 /** Spacing between DMs. Discord flags bots that open many of them at once. */
@@ -144,7 +144,7 @@ export async function sendReminders(
       sent += 1;
     } catch (error) {
       if (isDmClosed(error)) await disableReminders(discordId);
-      if (isOutage(error)) {
+      if (wasNotSent(error)) {
         // It did not arrive, so it does not use up one of the few reminders.
         await db.user.updateMany({
           where: { discordId, reminderCount: reminderCount + 1 },

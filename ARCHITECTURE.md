@@ -148,7 +148,7 @@ What happens when something fails while the bot runs:
 - **Discord unreachable.** A greeter alert, call for help or reminder is claimed
   before it is sent, and released again when sending fails with a network error
   or a 5xx (`utils/outage.ts`). Any other error counts as sent: it would fail
-  again. No voice time is counted without a gateway connection.
+  again, or, when only Discord's answer was lost, ping people twice. No voice time is counted without a gateway connection.
 - **Bot offline.** Before it calls for help or keeps yesterday's question open, it
   looks in the channel for answers it missed. A poll counts as closed at its
   scheduled end, so an old result is not announced. Last week's goal is settled

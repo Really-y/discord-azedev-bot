@@ -6,9 +6,11 @@ import {
 } from "discord.js";
 import type { Client, GuildTextBasedChannel } from "discord.js";
 import type { Prisma } from "@prisma/client";
+import { answers, findAnswer } from "./answers.js";
 import { db } from "./database.js";
 import { noteMemberPost } from "./memberPosts.js";
 import { getLang } from "./settings.js";
+import { sameQuestion } from "./waitingMessages.js";
 import {
   chooseHelpers,
   parseTopics,
@@ -18,9 +20,8 @@ import type { Helper, HelpTopic } from "../domain/helpTopics.js";
 import { tHelpers } from "../i18n/helpers.js";
 import type { Lang } from "../i18n/translate.js";
 import { logger } from "../utils/logger.js";
+import { wasNotSent } from "../utils/outage.js";
 import { dayKey, localHour, weekdayIndex } from "../utils/time.js";
-import { isOutage } from "../utils/outage.js";
-import { findAnswer } from "./answers.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -145,8 +146,8 @@ async function askHelpers(
   const askedAt = new Date();
   const { messageId, channelId, userId, user } = question;
   const { discordId } = user;
-  if (await findAnswer(channel, { messageId, discordId })) {
-    await db.waitingMessage.deleteMany({ where: { messageId } });
+  if (await findAnswer(channel, { messageId, discordId }, answers)) {
+    await db.waitingMessage.deleteMany({ where: sameQuestion(question) });
     return;
   }
   // With the earlier parts of a question that was split over several messages.
@@ -177,7 +178,7 @@ async function askHelpers(
     },
   };
   const { id } = await channel.send(call).catch(async (error: unknown) => {
-    if (isOutage(error)) {
+    if (wasNotSent(error)) {
       await db.waitingMessage.updateMany({
         where: { channelId, userId, askedAt },
         data: { askedAt: null },

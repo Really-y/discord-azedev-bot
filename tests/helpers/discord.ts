@@ -234,7 +234,7 @@ export function fakeChannel(id = fakeId()) {
     guildId: "1",
     permissionsFor: () => new PermissionsBitField(PermissionsBitField.All),
     members: { add: vi.fn(async () => undefined) },
-    threads: { create: vi.fn(makeThread) },
+    threads: { create: vi.fn(makeThread), cache: new Map() },
     messages: {
       fetch: vi.fn(async (what?: unknown): Promise<any> => (typeof what === "object" ? new Collection() : { edit: vi.fn(async () => ({})) })),
     },

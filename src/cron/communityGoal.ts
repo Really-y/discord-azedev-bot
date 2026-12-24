@@ -73,9 +73,10 @@ async function celebrateGoal(
   { goal, total, contributions }: GoalStatus,
   lang: Lang,
 ): Promise<void> {
+  const isOver = goal.endDay < dayKey();
   const embed = brandEmbed(
     tGoal(lang, "celebration_title"),
-    tGoal(lang, "celebration", {
+    tGoal(lang, isOver ? "celebration_late" : "celebration", {
       total,
       target: goal.target,
       contributors: contributions.length,

@@ -133,7 +133,8 @@ describe("weekly run", () => {
     at("2026-07-14", "10:30");
     await tick();
     expect(await goalRewards("a")).toBe(1);
-    expect(channel.sent.map((post) => post.embeds[0].title)).toHaveLength(3);
+    expect(channel.sent).toHaveLength(3);
+    expect(channel.sent[1].embeds[0].description).toContain("Keçən həftənin hədəfinə çatmışıq");
   });
 
   it("resumes paying after a restart in the middle", async () => {

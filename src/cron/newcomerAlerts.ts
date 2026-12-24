@@ -7,14 +7,14 @@ import {
   markAnswered,
   releaseAlert,
 } from "../services/newcomers.js";
-import { findAnswer } from "../services/answers.js";
+import { findAnswer, greets } from "../services/answers.js";
 import { closeCalls } from "../services/calls.js";
 import { noteMemberPost } from "../services/memberPosts.js";
 import { forgetWaiting } from "../services/waitingMessages.js";
 import type { WaitingNewcomer } from "../services/newcomers.js";
 import { getGreeterRoleId, getLang } from "../services/settings.js";
 import { logger } from "../utils/logger.js";
-import { isOutage } from "../utils/outage.js";
+import { isOutage, wasNotSent } from "../utils/outage.js";
 import { localHour } from "../utils/time.js";
 
 const MINUTE_MS = 60_000;
@@ -41,8 +41,8 @@ async function alertGreeters(
       if (isOutage(error)) throw error;
       return null;
     });
-  if (channel?.isSendable()) {
-    const answeredAt = await findAnswer(channel, newcomer);
+  if (channel?.isSendable() && !channel.isDMBased()) {
+    const answeredAt = await findAnswer(channel, newcomer, greets);
     if (answeredAt) {
       await forgetWaiting([newcomer.messageId]);
       await markAnswered(newcomer.userId, answeredAt);
@@ -68,7 +68,7 @@ async function alertGreeters(
     allowedMentions: { roles: [roleId], repliedUser: false },
   };
   const { id } = await channel.send(alert).catch(async (error: unknown) => {
-    if (isOutage(error)) await releaseAlert(newcomer.userId, kind);
+    if (wasNotSent(error)) await releaseAlert(newcomer.userId, kind);
     throw error;
   });
   // Greeters may reply to the alert instead of the newcomer.

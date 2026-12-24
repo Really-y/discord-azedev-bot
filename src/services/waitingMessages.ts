@@ -1,6 +1,6 @@
 import { ChannelType, PermissionFlagsBits } from "discord.js";
 import type { Guild, GuildMember, Message } from "discord.js";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, WaitingMessage } from "@prisma/client";
 import { closeCalls } from "./calls.js";
 import { db } from "./database.js";
 import { firstMessagesOf, noteGreeting } from "./newcomers.js";
@@ -77,6 +77,23 @@ export function asksEveryone(message: Message): boolean {
   return looksLikeQuestion(message.content);
 }
 
+/** With the other parts of a question that was split over several messages. */
+export function sameQuestion({
+  channelId,
+  userId,
+  createdAt,
+}: Pick<WaitingMessage, "channelId" | "userId" | "createdAt">) {
+  const time = createdAt.getTime();
+  return {
+    channelId,
+    userId,
+    createdAt: {
+      gte: new Date(time - SAME_TALK_MS),
+      lte: new Date(time + SAME_TALK_MS),
+    },
+  } satisfies Prisma.WaitingMessageWhereInput;
+}
+
 /**
  * Takes messages off the list that this one answers, or may answer. `target` is
  * the member it replies to, also when the bot stood in between. `isAnswer` tells
@@ -113,16 +130,7 @@ export async function closeWaiting(
   if (answered && target?.via === "alert") {
     closed.push({ messageId: answered.messageId });
   } else if (answered) {
-    // With the other parts of a question that was split over several messages.
-    const time = answered.createdAt.getTime();
-    closed.push({
-      channelId: answered.channelId,
-      userId: answered.userId,
-      createdAt: {
-        gte: new Date(time - SAME_TALK_MS),
-        lte: new Date(time + SAME_TALK_MS),
-      },
-    });
+    closed.push(sameQuestion(answered));
   }
   const named = [...message.mentions.users.values()]
     .map(({ id }) => id)
