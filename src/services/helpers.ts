@@ -18,7 +18,7 @@ import type { Helper, HelpTopic } from "../domain/helpTopics.js";
 import { tHelpers } from "../i18n/helpers.js";
 import type { Lang } from "../i18n/translate.js";
 import { logger } from "../utils/logger.js";
-import { localHour } from "../utils/time.js";
+import { dayKey, localHour, weekdayIndex } from "../utils/time.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -37,6 +37,7 @@ const MISSED_CALLS = 4;
 const PAUSE_MS = 7 * DAY_MS;
 
 const DAY_STARTS_AT = 9;
+const WEEKEND_STARTS_AT = 11;
 const DAY_ENDS_AT = 22;
 
 export function topicLabel(topic: HelpTopic, lang: Lang): string {
@@ -243,7 +244,9 @@ async function dueQuestions(): Promise<
 /** Passes unanswered questions on to members who offered to help. */
 export async function askAboutWaitingQuestions(client: Client): Promise<void> {
   const hour = localHour();
-  if (hour < DAY_STARTS_AT || hour >= DAY_ENDS_AT) return;
+  const isWeekend = weekdayIndex(dayKey()) >= 5;
+  const start = isWeekend ? WEEKEND_STARTS_AT : DAY_STARTS_AT;
+  if (hour < start || hour >= DAY_ENDS_AT) return;
   for (const { question, isIntro } of await dueQuestions()) {
     try {
       await askHelpers(client, question, isIntro);

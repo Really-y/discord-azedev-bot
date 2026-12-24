@@ -213,10 +213,14 @@ export function matchFew(
   return { ...matchMembers(without(out), past, random), sittingOut: out.id };
 }
 
-/** One question per level, so a conversation starts easy and gets more personal. */
+/**
+ * One question per level, so a conversation starts easy and gets more personal.
+ * They take turns by week, so nobody meets the same one again for as many weeks
+ * as there are questions.
+ */
 export function pickIcebreakers(
   levels: readonly (readonly string[])[],
-  random: () => number = Math.random,
+  week: number,
 ): string[] {
-  return levels.map((level) => level[Math.floor(random() * level.length)]);
+  return levels.map((level) => level[week % level.length]);
 }

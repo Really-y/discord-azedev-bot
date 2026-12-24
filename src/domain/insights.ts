@@ -14,6 +14,10 @@ import { addDays, daysBetween } from "../utils/time.js";
 export const WINDOW_DAYS = 28;
 /** Below this many active days a summary would be noise. */
 export const MIN_ACTIVE_DAYS = 5;
+/** Below this many messages a share of them says little. */
+const MIN_MESSAGES_FOR_SHARE = 10;
+/** Two weeks with fewer active days than this are not compared. */
+const MIN_ACTIVE_DAYS_A_WEEK = 2;
 /** From here on the report mentions that a day off costs nothing. */
 export const VERY_ACTIVE_DAYS = 26;
 /** A step is kept this long, so that there is time to try it. */
@@ -45,17 +49,32 @@ export type StepSignal = keyof typeof PER_DAY;
 
 /** Totals over one window. */
 export type Signals = Record<
-  StepSignal | "voiceMinutes" | "thanksReceived" | "longestRun",
+  | StepSignal
+  | "messages"
+  | "voiceMinutes"
+  | "questionsAnswered"
+  | "thanksReceived"
+  | "coffeeChats"
+  | "longestRun",
   number
 >;
 export type Signal = keyof Signals;
 
-/** The figures shown for each dimension. None appears twice. */
+/**
+ * The figures shown for each dimension. None appears twice. Changing channels
+ * is left out: it is only used for steps and says little to the member.
+ * Whatever is added here must also be named in `consent_body`.
+ */
 export const FACTS: Record<Dimension, readonly Signal[]> = {
-  connection: ["replies", "voiceMinutes"],
-  contribution: ["newcomerReplies", "thanksReceived", "dailyAnswers"],
-  consistency: ["activeDays", "longestRun"],
-  curiosity: ["extraChannels", "questsCompleted"],
+  connection: ["replies", "voiceMinutes", "coffeeChats"],
+  contribution: [
+    "questionsAnswered",
+    "newcomerReplies",
+    "thanksReceived",
+    "dailyAnswers",
+  ],
+  consistency: ["activeDays", "longestRun", "questsCompleted"],
+  curiosity: [],
 };
 
 /**
@@ -160,7 +179,16 @@ function longestRun(activeDays: readonly string[]): number {
   return longest;
 }
 
-export function collectSignals(rows: readonly ActivityDay[]): Signals {
+/** Of every 10 messages, how many replied to someone; null when too few. */
+export function repliesInTen({ messages, replies }: Signals): number | null {
+  if (messages < MIN_MESSAGES_FOR_SHARE) return null;
+  return Math.min(10, Math.round((10 * replies) / messages));
+}
+
+export function collectSignals(
+  rows: readonly ActivityDay[],
+  coffeeChats = 0,
+): Signals {
   const sum = (pick: (row: ActivityDay) => number) =>
     rows.reduce((total, row) => total + pick(row), 0);
   const steps = Object.fromEntries(
@@ -168,6 +196,9 @@ export function collectSignals(rows: readonly ActivityDay[]): Signals {
   ) as Record<StepSignal, number>;
   return {
     ...steps,
+    coffeeChats,
+    messages: sum((row) => row.messages),
+    questionsAnswered: sum((row) => row.questionsAnswered),
     voiceMinutes: sum((row) => row.voiceMinutes),
     thanksReceived: sum((row) => row.thanksReceived),
     longestRun: longestRun(rows.filter(isOwnAction).map(({ day }) => day)),
@@ -229,6 +260,8 @@ export type InsightsReport =
       signals: Signals;
       /** Null when the member's previous window cannot be compared fairly. */
       before: Signals | null;
+      /** The last two weeks instead, while `before` is not possible yet. */
+      weeks: { now: Signals; before: Signals } | null;
       /** Whether they do here what they enjoy; null without a quiz result. */
       doesWhatTheyEnjoy: boolean | null;
       /** Null when no step would be news. */
@@ -251,6 +284,8 @@ export function insightsFrom(today: string): string {
  */
 export function buildInsights(input: {
   rows: readonly ActivityDay[];
+  /** Days on which a Coffee Roulette meeting was confirmed. */
+  coffeeDays?: readonly string[];
   firstDay: string | null;
   today: string;
   motivation: MotivationType | null;
@@ -261,19 +296,37 @@ export function buildInsights(input: {
   const previousStart = insightsFrom(today);
   const start = addDays(previousStart, WINDOW_DAYS);
 
+  /** From `from` up to, not including, `to`. */
+  const between = (from: string, to: string) =>
+    collectSignals(
+      input.rows.filter(({ day }) => day >= from && day < to),
+      input.coffeeDays?.filter((day) => day >= from && day < to).length,
+    );
+  const tomorrow = addDays(today, 1);
   const rows = input.rows.filter(({ day }) => day >= start && day <= today);
-  const signals = collectSignals(rows);
+  const signals = between(start, tomorrow);
   if (signals.activeDays < MIN_ACTIVE_DAYS) {
     return { status: "thin", activeDays: signals.activeDays };
   }
 
-  const before = collectSignals(
-    input.rows.filter(({ day }) => day >= previousStart && day < start),
-  );
+  const before = between(previousStart, start);
   const comparable =
     before.activeDays >= MIN_ACTIVE_DAYS &&
     firstDay !== null &&
     firstDay < addDays(previousStart, 7);
+
+  const thisWeek = addDays(tomorrow, -7);
+  const lastWeek = addDays(tomorrow, -14);
+  const weeks = {
+    now: between(thisWeek, tomorrow),
+    before: between(lastWeek, thisWeek),
+  };
+  const areWeeksComparable =
+    !comparable &&
+    firstDay !== null &&
+    firstDay <= lastWeek &&
+    weeks.now.activeDays >= MIN_ACTIVE_DAYS_A_WEEK &&
+    weeks.before.activeDays >= MIN_ACTIVE_DAYS_A_WEEK;
 
   const days = Math.min(WINDOW_DAYS, daysBetween(firstDay ?? start, today) + 1);
   const share = days / WINDOW_DAYS;
@@ -306,6 +359,7 @@ export function buildInsights(input: {
     days,
     signals,
     before: comparable ? before : null,
+    weeks: areWeeksComparable ? weeks : null,
     doesWhatTheyEnjoy: motivation && practised(ENJOYS[motivation].signal) >= 1,
     step,
     progress: given

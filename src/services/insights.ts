@@ -3,6 +3,7 @@ import { db } from "./database.js";
 import { ensureUser } from "./points.js";
 import { whatIsPossible } from "./questFit.js";
 import {
+  FACTS,
   buildInsights,
   decodeStep,
   encodeStep,
@@ -17,7 +18,7 @@ import type {
 import { isMotivationType } from "../domain/motivation.js";
 import type { MotivationType } from "../domain/motivation.js";
 import type { Lang } from "../i18n/translate.js";
-import { dayKey } from "../utils/time.js";
+import { dayKey, dayKeyToDate } from "../utils/time.js";
 
 const REFLECTION_COOLDOWN_MS = 60 * 60 * 1000;
 const MAX_REFLECTION_LENGTH = 900;
@@ -68,9 +69,16 @@ export async function loadInsights(
 
   const today = dayKey();
   const userId = user.id;
-  const [rows, first, possible] = await Promise.all([
+  const [rows, coffee, first, possible] = await Promise.all([
     db.dailyActivity.findMany({
       where: { userId, day: { gte: insightsFrom(today) } },
+    }),
+    db.coffeePair.findMany({
+      where: {
+        completedAt: { gte: dayKeyToDate(insightsFrom(today)) },
+        OR: [{ user1Id: userId }, { user2Id: userId }],
+      },
+      select: { completedAt: true },
     }),
     db.dailyActivity.aggregate({ where: { userId }, _min: { day: true } }),
     whatIsPossible(userId, today),
@@ -80,6 +88,9 @@ export async function loadInsights(
     : null;
   const report = buildInsights({
     rows,
+    coffeeDays: coffee.flatMap(({ completedAt }) =>
+      completedAt ? [dayKey(completedAt)] : [],
+    ),
     firstDay: first._min.day,
     today,
     motivation,
@@ -110,17 +121,18 @@ export function claimReflection(discordId: string): number {
   return 0;
 }
 
-/** Contains the counts and nothing else about the member. */
+/** Contains the counts of the report and nothing else about the member. */
 export function reflectionPrompt(
   signals: Signals,
   before: Signals | null,
   days: number,
 ): string {
-  const lines = Object.entries(AI_NAMES).map(([key, name]) => {
-    const signal = key as Signal;
-    const earlier = before ? ` (previous 28 days: ${before[signal]})` : "";
-    return `${name}: ${signals[signal]}${earlier}`;
-  });
+  const lines = Object.values(FACTS)
+    .flat()
+    .map((signal) => {
+      const earlier = before ? ` (previous 28 days: ${before[signal]})` : "";
+      return `${AI_NAMES[signal]}: ${signals[signal]}${earlier}`;
+    });
   return [
     `Activity counts of one member of an online developer community over the last ${days} days.`,
     lines.join("\n"),
@@ -137,6 +149,9 @@ const AI_NAMES: Record<Signal, string> = {
   thanksReceived: "thanks received",
   dailyAnswers: "answers to the daily question",
   voiceMinutes: "minutes in voice channels",
+  messages: "messages",
+  questionsAnswered: "questions of others answered that had been waiting",
+  coffeeChats: "one-to-one coffee meetings",
   extraChannels: "times they moved on to another channel the same day",
   questsCompleted: "small daily quests completed",
 };

@@ -90,6 +90,19 @@ describe("asking for help", () => {
     return { channel, members, run, helper, ask };
   }
 
+  it("lets people sleep in at the weekend", async () => {
+    const { channel, run, helper, ask } = setup();
+    await helper("data");
+    vi.setSystemTime(new Date("2026-07-11T05:30:00Z")); // Saturday 09:30 in Baku
+    await ask();
+    vi.setSystemTime(new Date("2026-07-11T06:59:00Z"));
+    await run();
+    expect(channel.sent).toHaveLength(0);
+    vi.setSystemTime(new Date("2026-07-11T07:00:00Z"));
+    await run();
+    expect(channel.sent).toHaveLength(1);
+  });
+
   it("mentions two members who chose the topic, once, after an hour", async () => {
     const { channel, run, helper, ask } = setup();
     const ids = [await helper("data"), await helper("ai,data"), await helper("data")];
@@ -281,7 +294,7 @@ describe("asking for help", () => {
     const { messageId } = await db.memberPost.findFirstOrThrow({ where: { kind: "question", user: { discordId: author.id } } });
     const reply = fakeMessage({ author: fakeUser(id), channel, content: "Hansı versiyadır?", repliedUser: BOT_USER, referenceId: messageId });
     await processMessage(reply as never);
-    expect(reply.replies[0]).toMatchObject({ content: `<@${author.id}>, <@${id}> sənin sualına cavab yazdı.` });
+    expect(reply.replies[0]).toMatchObject({ content: `<@${author.id}>, <@${id}> sənin sualına cavab yazdı. İşinə yarasa, \`/thanks\` ilə bildir.` });
     expect(await db.waitingMessage.count({ where: { user: { discordId: author.id } } })).toBe(0);
     expect(await db.dailyActivity.count({ where: { user: { discordId: id }, replies: 1 } })).toBe(1);
   });

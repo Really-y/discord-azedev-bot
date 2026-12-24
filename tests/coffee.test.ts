@@ -99,7 +99,7 @@ describe("matching", () => {
   it("offers one icebreaker per level, at least 24 per language", () => {
     for (const levels of Object.values(ICEBREAKERS)) {
       expect(new Set(levels.flat()).size).toBeGreaterThanOrEqual(24);
-      const picked = pickIcebreakers(levels, () => 0.999);
+      const picked = pickIcebreakers(levels, 2951);
       picked.forEach((question, level) => expect(levels[level]).toContain(question));
       expect(picked).toHaveLength(3);
     }

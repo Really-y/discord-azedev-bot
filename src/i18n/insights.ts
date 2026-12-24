@@ -4,7 +4,7 @@ const az = {
   consent_title: "🔍 Fəaliyyət icmalın",
   consent_body: [
     "Bu icmal son 28 gündə nə etdiyini göstərir və bir kiçik addım təklif edir. Saylar yalnız **öz** əvvəlki 28 gününlə və `/quiz` nəticənlə müqayisə olunur, başqa üzvlərlə yox.",
-    "**Nəyə baxılır:** yalnız saylara. Bunlar aktiv günlər, cavablar (reply), aldığın təşəkkürlər, səsli kanalda keçirdiyin dəqiqələr, yazdığın kanallar, günün sualına cavablar və tamamladığın tapşırıqlardır. Mesajlarının mətni və kimə cavab yazdığın saxlanmır. Bot təklif etdiyi son addımı yadda saxlayır ki, növbəti dəfə nə alındığını görəsən.",
+    "**Nəyə baxılır:** yalnız saylara. Bunlar aktiv günlər, mesajlar və onlardan neçəsinin cavab (reply) olduğu, cavab gözləyən suallara və yeni üzvlərə yazdığın cavablar, aldığın təşəkkürlər, səsli kanalda keçirdiyin dəqiqələr, Coffee Roulette görüşləri, yazdığın kanallar, günün sualına cavablar və tamamladığın tapşırıqlardır. Mesajlarının mətni və kimə cavab yazdığın saxlanmır. Bot təklif etdiyi son addımı yadda saxlayır ki, növbəti dəfə nə alındığını görəsən.",
     "**Kim görür:** yalnız sən.",
     "**Necə imtina etmək olar:** icmalın altındakı “Razılığı geri götür” düyməsi ilə, istədiyin vaxt.",
   ].join("\n\n"),
@@ -23,6 +23,8 @@ const az = {
   versus: "Mötərizədəki saylar öz əvvəlki 28 gününə aiddir.",
   no_comparison:
     "Əvvəlki 28 gün üçün kifayət qədər məlumat yoxdur, ona görə müqayisə hələ göstərilmir.",
+  last_weeks:
+    "Son 7 gün: {replies} cavab, {days} aktiv gün. Ondan əvvəlki 7 gün: {repliesBefore} cavab, {daysBefore} aktiv gün.",
   before: "(əvvəl {count})",
 
   dim_connection: "🤝 **Əlaqə**",
@@ -31,6 +33,11 @@ const az = {
   dim_curiosity: "🔭 **Müxtəliflik**",
   fact_replies: "yazdığın cavab: **{count}**",
   fact_voiceMinutes: "səsli kanalda keçirdiyin dəqiqə: **{count}**",
+  reply_share: "hər 10 mesajından cavab olanı: təxminən **{count}**",
+  fact_coffeeChats: "Coffee Roulette görüşü: **{count}**",
+  fact_messages: "mesaj: **{count}**",
+  fact_questionsAnswered:
+    "cavab gözləyən suala sən cavab vermisən: **{count}** dəfə",
   fact_newcomerReplies: "yeni üzvlərə cavab: **{count}**",
   fact_thanksReceived: "aldığın təşəkkür: **{count}**",
   fact_dailyAnswers: "günün sualına cavab: **{count}**",
@@ -71,7 +78,7 @@ const az = {
 
   thin_title: "🔍 Hələ məlumat azdır",
   thin_body:
-    "Son 28 gündə aktiv günlərinin sayı: {days}. İcmal ən azı {needed} aktiv gün olanda hazırlanır.",
+    "Son 28 gündə aktiv günlərinin sayı: {days}. İcmal ən azı {needed} aktiv gün olanda hazırlanır. Reaksiya verdiyin gün də sayılır.",
 
   step_connection:
     "Növbəti dəfə mesaja reaksiya vermək istəyəndə onun yerinə bir cümləlik cavab yaz (reply).",
@@ -121,7 +128,14 @@ const az = {
     "Bu həftə az yazan bir üzvü söhbətə qat, ondan soruş: “Sən bunu necə edirsən?”",
   step_balanced_2:
     "Bu həftə həll etdiyin bir problemi iki cümlə ilə yaz: nə işləmirdi və səbəb nə idi.",
+  step_balanced_3:
+    "Bu həftə cavab verdiyin bir suala qayıt və soruş: “Alındımı?”",
+  step_balanced_4:
+    "Səsli kanalda 15 dəqiqəlik söhbət üçün vaxt təklif et və mövzunu əvvəlcədən yaz.",
+  step_balanced_5:
+    "Bu həftə birinə təşəkkür yaz və səbəbini də de: nəyi asanlaşdırdı?",
 
+  start_silent: "Bəyəndiyin bir mesaja reaksiya ver. Yazmaq məcburi deyil.",
   start: "Günün sualına bir cümlə ilə cavab ver. Başlamaq üçün bu bəs edir.",
   start_no_question: "İndi nə üzərində işlədiyini bir cümlə ilə yaz.",
   start_helper: "Bir kanal aç, cavabsız qalan bir suala qısa cavab yaz.",
@@ -145,7 +159,7 @@ const en: Record<keyof typeof az, string> = {
   consent_title: "🔍 Your activity summary",
   consent_body: [
     "This summary shows what you did in the last 28 days and suggests one small step. It compares you only with **your own** previous 28 days and your `/quiz` result, never with other members.",
-    "**What is analysed:** how many active days, replies, thanks received, voice minutes, channels, daily question answers and completed quests you have. The text of your messages and who you reply to are not stored. The bot remembers the last step it suggested, so that you can see what came of it.",
+    "**What is analysed:** only counts. These are active days, messages and how many of them were replies, your answers to waiting questions and to newcomers, thanks received, voice minutes, Coffee Roulette meetings, channels you wrote in, daily question answers and completed quests. The text of your messages and who you reply to are not stored. The bot remembers the last step it suggested, so that you can see what came of it.",
     "**Who sees it:** only you.",
     "**How to withdraw:** with the “Withdraw consent” button under the summary, at any time.",
   ].join("\n\n"),
@@ -164,6 +178,8 @@ const en: Record<keyof typeof az, string> = {
   versus: "In brackets: your own previous 28 days.",
   no_comparison:
     "There is not enough data for your previous 28 days, so there is no comparison yet.",
+  last_weeks:
+    "Last 7 days: {replies} replies, {days} active days. The 7 days before: {repliesBefore} replies, {daysBefore} active days.",
   before: "(before: {count})",
 
   dim_connection: "🤝 **Connection**",
@@ -172,6 +188,10 @@ const en: Record<keyof typeof az, string> = {
   dim_curiosity: "🔭 **Variety**",
   fact_replies: "replies written: **{count}**",
   fact_voiceMinutes: "minutes in voice: **{count}**",
+  reply_share: "replies among every 10 messages: about **{count}**",
+  fact_coffeeChats: "Coffee Roulette meetings: **{count}**",
+  fact_messages: "messages: **{count}**",
+  fact_questionsAnswered: "waiting questions you answered: **{count}**",
   fact_newcomerReplies: "replies to newcomers: **{count}**",
   fact_thanksReceived: "thanks received: **{count}**",
   fact_dailyAnswers: "daily questions answered: **{count}**",
@@ -213,7 +233,7 @@ const en: Record<keyof typeof az, string> = {
 
   thin_title: "🔍 Not enough data yet",
   thin_body:
-    "Active days in the last 28: {days}. The summary is ready from {needed} active days.",
+    "Active days in the last 28: {days}. The summary is ready from {needed} active days. A day with a reaction counts too.",
 
   step_connection:
     "Next time you are about to react to a message, write a one-sentence reply instead.",
@@ -263,7 +283,14 @@ const en: Record<keyof typeof az, string> = {
     "This week, draw a member who writes little into a conversation. Ask them: “How do you do this?”",
   step_balanced_2:
     "This week, describe a problem you solved in two sentences: what did not work, and why.",
+  step_balanced_3:
+    "This week, go back to a question you answered and ask: “Did it work?”",
+  step_balanced_4:
+    "Suggest a time for a 15-minute talk in a voice channel, and name the topic in advance.",
+  step_balanced_5:
+    "This week, thank someone and say why: what did they make easier?",
 
+  start_silent: "React to a message you like. You don't have to write.",
   start: "Answer the daily question in one sentence. That is enough to start.",
   start_no_question: "Write in one sentence what you are working on now.",
   start_helper:

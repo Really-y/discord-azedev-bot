@@ -173,12 +173,19 @@ const NOTHING_YET: AchievementStats = {
   level: 1,
 };
 
-/** The unearned achievements a member is closest to, nearest first. */
+/**
+ * The unearned achievements a member is closest to, nearest first. `isStarted`
+ * tells whether they have done anything for it yet.
+ */
 export function closestAchievements(
   stats: AchievementStats,
   owned: ReadonlySet<string>,
   limit: number,
-): { achievement: AchievementDefinition; current: number }[] {
+): {
+  achievement: AchievementDefinition;
+  current: number;
+  isStarted: boolean;
+}[] {
   /** 0 = nothing done yet: everyone starts at level 1, which is no progress. */
   const progress = ({ value, target }: AchievementDefinition) => {
     const start = value(NOTHING_YET);
@@ -188,6 +195,7 @@ export function closestAchievements(
     .map((achievement: AchievementDefinition) => ({
       achievement,
       current: Math.min(achievement.value(stats), achievement.target),
+      isStarted: progress(achievement) > 0,
     }))
     .sort((a, b) => progress(b.achievement) - progress(a.achievement))
     .slice(0, limit);

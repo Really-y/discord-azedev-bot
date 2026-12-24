@@ -20,6 +20,9 @@ const az = {
   intro_done_title: "Təqdimatın paylaşıldı",
   intro_done_body:
     "Təqdimatın kanaldadır. Kimsə cavab yazanda sənə bildiriş gələcək.",
+  meanwhile_waiting:
+    "Bu arada mövzuna yaxın bir mesaj cavab gözləyir: <#{channel}> · [bax]({url}). Bir cümlə də bəs edir.",
+  meanwhile_question: "Bu arada günün sualına bax: **{question}**",
   intro_already_posted:
     "Sən artıq özünü təqdim etmisən. Yeni xəbərin varsa, birbaşa kanalda yaz.",
   intro_opted_out:
@@ -65,6 +68,9 @@ const en: Record<keyof typeof az, string> = {
   intro_done_title: "Your introduction is posted",
   intro_done_body:
     "It is in the channel now. You will be notified when someone replies.",
+  meanwhile_waiting:
+    "Meanwhile, a message close to your topic is waiting for an answer: <#{channel}> · [look]({url}). One sentence is enough.",
+  meanwhile_question: "Meanwhile, here is today's question: **{question}**",
   intro_already_posted:
     "You've already introduced yourself. If you have news, just write in the channel.",
   intro_opted_out:

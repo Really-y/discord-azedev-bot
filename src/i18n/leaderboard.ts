@@ -19,7 +19,8 @@ const az = {
     "{user}, siyahıya düşmək üçün bir tapşırıq bəs edir: `/quests`.",
   you_unranked_helpers:
     "{user}, yeni üzvə və ya cavab gözləyən mesaja cavab yazanda, ya da təşəkkür alanda siyahıya düşürsən.",
-  you_unranked_streak: "{user}, bu həftə bir mesaj yaz, seriyan başlasın.",
+  you_unranked_streak:
+    "{user}, bu həftə bir mesaj yaz və ya bir reaksiya ver, seriyan başlasın.",
   note_week: "Hər bazar ertəsi sıfırlanır",
   note_all: "Xal xərcləmək yerini aşağı salmır",
   note_helpers:
@@ -67,7 +68,8 @@ const en: Record<keyof typeof az, string> = {
     "{user}, a single quest puts you on the board: `/quests`.",
   you_unranked_helpers:
     "{user}, replying to a new member, answering a waiting message or being thanked puts you on the board.",
-  you_unranked_streak: "{user}, send a message this week to start your streak.",
+  you_unranked_streak:
+    "{user}, send a message or add a reaction this week to start your streak.",
   note_week: "Resets every Monday",
   note_all: "Spending points doesn't lower your place",
   note_helpers:

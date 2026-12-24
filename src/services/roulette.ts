@@ -30,6 +30,7 @@ import {
   dayKey,
   daysBetween,
   isoWeek,
+  weekNumber,
   weekStart,
 } from "../utils/time.js";
 
@@ -286,7 +287,7 @@ async function announcePairs(
 }
 
 function startersText(lang: Lang): string {
-  return pickIcebreakers(ICEBREAKERS[lang])
+  return pickIcebreakers(ICEBREAKERS[lang], weekNumber(dayKey()))
     .map((question, index) => `**${index + 1}.** ${question}`)
     .join("\n");
 }

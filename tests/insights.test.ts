@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insightsCommand } from "../src/commands/insights.js";
 import { insightsComponents } from "../src/components/insights.js";
-import { FACTS, buildInsights, collectSignals, decodeStep, encodeStep } from "../src/domain/insights.js";
+import { FACTS, buildInsights, collectSignals, decodeStep, encodeStep, repliesInTen } from "../src/domain/insights.js";
 import type { ActivityDay, InsightsReport } from "../src/domain/insights.js";
 import { emptyCounts } from "../src/domain/metrics.js";
 import type { MetricDelta } from "../src/domain/metrics.js";
@@ -56,7 +56,8 @@ describe("insights report", () => {
   it("shows every figure once", () => {
     const shown = Object.values(FACTS).flat();
     expect(new Set(shown).size).toBe(shown.length);
-    expect([...shown].sort()).toEqual(Object.keys(collectSignals([])).sort());
+    const hidden = Object.keys(collectSignals([])).filter((signal) => !shown.includes(signal as never));
+    expect(hidden.sort()).toEqual(["extraChannels", "messages"]);
   });
 
   it("does not take one channel used daily for variety", () => {
@@ -87,6 +88,26 @@ describe("insights report", () => {
     expect(ready(build({ rows: active, firstDay: firstDay(49) })).before).toMatchObject({ replies: 20 });
     expect(ready(build({ rows: active, firstDay: firstDay(48) })).before).toBeNull();
     expect(ready(build({ rows: [...rows(10), ...rows(4, undefined, 28)], firstDay: firstDay(90) })).before).toBeNull();
+  });
+});
+
+describe("before a month can be compared", () => {
+  const twoWeeks = [...rows(4, { messages: 3, replies: 2 }), ...rows(2, { messages: 1, replies: 1 }, 8)];
+
+  it("puts the last two weeks side by side once both were recorded and lived in", () => {
+    const weeks = (input: Parameters<typeof build>[0]) => ready(build(input)).weeks;
+    expect(weeks({ rows: twoWeeks, firstDay: addDays(TODAY, -13) })).toMatchObject({
+      now: { replies: 8, activeDays: 4 }, before: { replies: 2, activeDays: 2 },
+    });
+    expect(weeks({ rows: twoWeeks, firstDay: addDays(TODAY, -12) })).toBeNull();
+    expect(weeks({ rows: twoWeeks.slice(0, 5), firstDay: "2026-01-01" })).toBeNull();
+    const month = [...rows(10), ...rows(10, undefined, 28)];
+    expect(ready(build({ rows: month }))).toMatchObject({ weeks: null, before: { activeDays: 10 } });
+  });
+
+  it("tells how many of ten messages were replies, once there are ten", () => {
+    const share = (messages: number, replies: number) => repliesInTen(collectSignals([row(0, { messages, replies })]));
+    expect([share(9, 9), share(10, 4), share(200, 199), share(50, 0)]).toEqual([null, 4, 10, 0]);
   });
 });
 
@@ -235,6 +256,31 @@ describe("/insights", () => {
     await db.dailyQuestion.deleteMany();
   });
 
+  it("says who someone is here: whom they helped, how they write, whom they met", async () => {
+    const userId = await seed(10, {}, { messages: 5, replies: 3, questionsAnswered: 1 });
+    const me = (await db.user.findUnique({ where: { discordId: userId } }))!;
+    const partner = await db.user.create({ data: { discordId: fakeId(), username: "" } });
+    const pair = (daysAgo: number, done = true) => {
+      const at = new Date(Date.now() - daysAgo * 86_400_000);
+      return db.coffeePair.create({
+        data: { user1Id: partner.id, user2Id: me.id, week: `w${daysAgo}`, completedAt: done ? at : null },
+      });
+    };
+    for (const daysAgo of [3, 10, 40]) await pair(daysAgo);
+    await pair(1, false);
+    const text = (await open(userId)).text();
+    expect(text).toContain("Coffee Roulette görüşü: **2**");
+    expect(text).toContain("hər 10 mesajından cavab olanı: təxminən **6**");
+    expect(text).toContain("cavab gözləyən suala sən cavab vermisən: **10** dəfə");
+    expect(text).not.toContain("başqa kanalda da yazmağın");
+  });
+
+  it("asks someone who only reads for a reaction, not for a message", async () => {
+    const text = (await open(await seed(0))).text();
+    expect(text).toContain("Yazmaq məcburi deyil");
+    expect(text).not.toContain("daily:answer");
+  });
+
   it("does not give a step again that it has just let go", async () => {
     const counts = { messages: 3, replies: 2, channelsUsed: 3, questsCompleted: 1 };
     await setSetting(SETTING_KEYS.dailyQuestionChannelId, "9");
@@ -248,14 +294,16 @@ describe("/insights", () => {
 
   it("has another idea each week for someone who does everything", async () => {
     const all = { messages: 3, replies: 2, newcomerReplies: 1, dailyAnswers: 1, channelsUsed: 3, questsCompleted: 1 };
-    const userId = await seed(20, {}, all);
+    const userId = await seed(0, {});
+    const me = (await db.user.findUnique({ where: { discordId: userId } }))!;
+    await db.dailyActivity.createMany({ data: rows(60, all, -40).map((r) => ({ ...r, userId: me.id })) });
     const steps = new Set<string>();
-    for (const day of ["08", "15", "22"]) {
-      vi.setSystemTime(new Date(`2026-07-${day}T08:00:00Z`));
+    for (let week = 0; week < 6; week++) {
+      vi.setSystemTime(new Date(`${addDays("2026-07-08", 7 * week)}T08:00:00Z`));
       const fields = (await open(userId)).last().embeds[0].fields!;
       steps.add(fields.find((field) => field.name.includes("Bir kiçik addım"))!.value);
     }
-    expect(steps.size).toBe(3);
+    expect(steps.size).toBe(6);
   });
 
   it("remembers its step for next time, and forgets it with the consent", async () => {

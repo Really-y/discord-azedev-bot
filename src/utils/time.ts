@@ -69,6 +69,11 @@ export function weekStart(day: string): string {
   return addDays(day, -weekdayIndex(day));
 }
 
+/** Goes up by one every Monday, for whatever takes turns by week. */
+export function weekNumber(day: string): number {
+  return daysBetween("1970-01-05", weekStart(day)) / 7;
+}
+
 /** ISO week id such as "2026-W28". */
 export function isoWeek(day: string): string {
   const thursday = addDays(weekStart(day), 3);

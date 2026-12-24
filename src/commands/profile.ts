@@ -44,8 +44,11 @@ function nearestGoalText(
   const level = levelProgress(member.xp);
   const streak = visibleStreak(member, dayKey());
   const milestone = nextMilestone(streak);
+  const achievements = closestAchievements(stats, owned, ACHIEVEMENTS.length);
+  const started = achievements.filter(({ isStarted }) => isStarted);
   const goals = [
-    ...closestAchievements(stats, owned, ACHIEVEMENTS.length).map(
+    // At the very start, the easiest one.
+    ...(started.length > 0 ? started : achievements.slice(0, 1)).map(
       ({ achievement, current }) => ({
         label: `${achievement.emoji} ${tAchievement(lang, achievement.key as AchievementKey)}`,
         current,
@@ -205,7 +208,7 @@ export const profileCommand: SlashCommand = {
     const isOwn = target.id === interaction.user.id;
     await interaction.reply({
       embeds: [await profileEmbed(target, found.member, isOwn, lang)],
-      components: isOwn ? [shareRow(lang)] : [],
+      components: isOwn && found.member.xp > 0 ? [shareRow(lang)] : [],
       flags: MessageFlags.Ephemeral,
     });
   },

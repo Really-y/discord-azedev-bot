@@ -75,6 +75,16 @@ describe("/profile", () => {
     expect(JSON.stringify(seen)).not.toContain("<t:");
   });
 
+  it("sets a reachable goal for someone who has only read so far, and has nothing to share", async () => {
+    await db.user.create({ data: { discordId: "quiet", username: "quiet" } });
+    const reply = await run(profileCommand, "quiet");
+    const nearest = reply.embeds[0].fields!.find(({ name }) => name.includes("Ən yaxın"))!;
+    expect(nearest.value).toContain("0/1");
+    expect(JSON.stringify(reply)).not.toContain("profile:share");
+    await act("quiet", 60);
+    expect(JSON.stringify(await run(profileCommand, "quiet"))).toContain("profile:share");
+  });
+
   it("makes opted out, left and unknown members look the same to others", async () => {
     await act("left");
     await db.user.update({ where: { discordId: "left" }, data: { leftAt: new Date() } });

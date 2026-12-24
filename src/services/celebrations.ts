@@ -53,12 +53,14 @@ export function progressLines(events: ProgressEvent[], lang: Lang): string[] {
   });
 }
 
-/** Achievements that say something about helping others. */
+/**
+ * Achievements that say something about helping others. Those for welcoming
+ * newcomers stay out: under a first hello it would look as if it was said for
+ * the points.
+ */
 const PUBLIC_ACHIEVEMENTS: readonly string[] = [
   "helping_hand",
   "mentor",
-  "greeter",
-  "host",
 ] satisfies AchievementKey[];
 
 const ROLE_LEVELS: readonly number[] = Object.values(ROLE_THRESHOLDS);

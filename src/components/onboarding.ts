@@ -13,9 +13,11 @@ import type {
   ModalSubmitInteraction,
 } from "discord.js";
 import { topicsOf } from "../domain/helpTopics.js";
+import type { HelpTopic } from "../domain/helpTopics.js";
 import { tOnboarding } from "../i18n/onboarding.js";
 import type { Lang } from "../i18n/translate.js";
 import { applyLevelRoles, progressLines } from "../services/celebrations.js";
+import { getUnanswered, questionButtons } from "../services/dailyQuestion.js";
 import { noteMemberPost } from "../services/memberPosts.js";
 import {
   claimIntro,
@@ -28,12 +30,12 @@ import { waitingLines } from "./quests.js";
 import { track } from "../services/progress.js";
 import { joinButton } from "../services/roulette.js";
 import { getChannelIds, getLang } from "../services/settings.js";
-import { addWaiting } from "../services/waitingMessages.js";
+import { addWaiting, findWaiting } from "../services/waitingMessages.js";
 import type { ComponentHandler } from "../types/index.js";
 import { XP_VALUES } from "../utils/constants.js";
 import { brandEmbed, infoEmbed, successEmbed } from "../utils/embedBuilder.js";
 import { logger } from "../utils/logger.js";
-import { plainText } from "../utils/text.js";
+import { messageUrl, plainText } from "../utils/text.js";
 
 /** Escaping can double the length, and a field holds 1024 characters. */
 const ANSWER_MAX = 400;
@@ -170,6 +172,39 @@ async function openIntro(
   });
 }
 
+/**
+ * Something to do while the introduction waits for a reply: a question on one
+ * of the same topics, or else the question of the day.
+ */
+async function meanwhile(
+  interaction: ModalSubmitInteraction,
+  topics: readonly HelpTopic[],
+  lang: Lang,
+): Promise<{ text: string; components: ActionRowBuilder<ButtonBuilder>[] }> {
+  if (interaction.inCachedGuild()) {
+    const [waiting] = await findWaiting(interaction.member, (entry) =>
+      entry.topics.some((topic) => topics.includes(topic)),
+    );
+    if (waiting) {
+      const { channelId, messageId } = waiting;
+      const url = messageUrl(interaction.guildId, channelId, messageId);
+      const text = tOnboarding(lang, "meanwhile_waiting", {
+        channel: channelId,
+        url,
+      });
+      return { text, components: [] };
+    }
+  }
+  const question = await getUnanswered(interaction.user.id);
+  if (!question) return { text: "", components: [] };
+  return {
+    text: tOnboarding(lang, "meanwhile_question", {
+      question: question.question,
+    }),
+    components: [questionButtons(question.id, lang, false)],
+  };
+}
+
 async function submitIntro(
   interaction: ModalSubmitInteraction,
   lang: Lang,
@@ -217,11 +252,8 @@ async function submitIntro(
   const answers = INTRO_FIELDS.map(({ id }) =>
     interaction.fields.getTextInputValue(id),
   );
-  await addWaiting(discordId, {
-    channelId: channel.id,
-    messageId,
-    topics: topicsOf(answers.join("\n")),
-  });
+  const topics = topicsOf(answers.join("\n"));
+  await addWaiting(discordId, { channelId: channel.id, messageId, topics });
   const events = await track({
     discordId,
     username,
@@ -229,6 +261,7 @@ async function submitIntro(
     passiveXp: XP_VALUES.message,
   });
   await applyLevelRoles(guild, discordId, events);
+  const { text, components } = await meanwhile(interaction, topics, lang);
   await interaction.editReply({
     embeds: [
       successEmbed(
@@ -236,9 +269,11 @@ async function submitIntro(
         [
           tOnboarding(lang, "intro_done_body"),
           ...progressLines(events, lang),
+          ...(text ? ["", text] : []),
         ].join("\n"),
       ),
     ],
+    components,
   });
 }
 

@@ -14,7 +14,8 @@ const az = {
   streak_done: "🔥 Seriya: **{weeks} həftə**. Bu həftə artıq sayılıb.",
   streak_open:
     "🔥 Seriya: **{weeks} həftə**. Bu həftə bir gün yazmağın kifayətdir.",
-  streak_none: "🔥 Bu həftə bir mesaj yaz, seriyan başlasın.",
+  streak_none:
+    "🔥 Bu həftə bir mesaj yaz və ya bir reaksiya ver, seriyan başlasın.",
   streak_next: "Növbəti mərhələ: {weeks} həftə.",
   reroll: "🔄 Dəyiş: tapşırıq {number}",
   rerolled: "Tapşırıq dəyişdirildi.",
@@ -39,7 +40,8 @@ const en: Record<keyof typeof az, string> = {
   streak_done: "🔥 Streak: **{weeks} wk**. This week already counts.",
   streak_open:
     "🔥 Streak: **{weeks} wk**. One active day this week keeps it going.",
-  streak_none: "🔥 Send a message this week to start a streak.",
+  streak_none:
+    "🔥 Send a message or add a reaction this week to start a streak.",
   streak_next: "Next milestone: {weeks} weeks.",
   reroll: "🔄 Swap quest {number}",
   rerolled: "Quest swapped.",

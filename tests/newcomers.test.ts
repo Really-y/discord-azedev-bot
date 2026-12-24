@@ -1,4 +1,4 @@
-import { Collection } from "discord.js";
+import { ChannelType, Collection, PermissionsBitField } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onboardingComponents } from "../src/components/onboarding.js";
 import { runNewcomerAlerts } from "../src/cron/newcomerAlerts.js";
@@ -215,6 +215,36 @@ describe("introduction", () => {
     expect(watch.channelId).toBe(channel.id);
     expect(await findMemberPost(watch.messageId)).toEqual({ discordId: member.id, kind: "intro" });
     expect(await db.waitingMessage.count({ where: { messageId: watch.messageId } })).toBe(1);
+  });
+
+  it("gives the newcomer something to do: a question on their topic, or today's", async () => {
+    await db.waitingMessage.deleteMany();
+    await db.dailyQuestion.deleteMany();
+    const all = new PermissionsBitField(PermissionsBitField.All);
+    const guild: any = { id: "1", channels: { cache: new Map() } };
+    const place = { type: ChannelType.GuildText, isThread: () => false, permissionsFor: () => all };
+    guild.channels.cache.set("55", place);
+    const introduce = async () => {
+      const member = Object.assign(fakeMember(), { guild });
+      return (await submit(member)).interaction.last();
+    };
+    expect((await introduce()).components ?? []).toEqual([]);
+    const question = await db.dailyQuestion.create({
+      data: { question: "Hansı editor?", date: new Date("2026-07-08T00:00:00Z"), messageId: "5", channelId: "6", createdBy: "ai" },
+    });
+    const today = await introduce();
+    expect(today.embeds[0].description).toContain("Hansı editor?");
+    expect(JSON.stringify(today.components)).toContain(`daily:answer:${question.id}`);
+
+    await firstMessage("asker");
+    await addWaiting("asker", { channelId: "55", messageId: "76", topics: ["design"] });
+    await addWaiting("asker", { channelId: "55", messageId: "77", topics: ["backend"] });
+    advance(2 * 60 * MINUTE);
+    const related = await introduce();
+    expect(related.embeds[0].description).toContain("/1/55/77");
+    expect(related.embeds[0].description).not.toMatch(/\{\w+\}|Hansı editor/);
+    await db.dailyQuestion.deleteMany();
+    await db.waitingMessage.deleteMany();
   });
 
   it("moves the watch from an earlier message without losing the reply", async () => {

@@ -10,6 +10,7 @@ import {
   DIMENSIONS,
   FACTS,
   MIN_ACTIVE_DAYS,
+  repliesInTen,
   stepSignal,
 } from "../domain/insights.js";
 import type { Step, StepSignal } from "../domain/insights.js";
@@ -34,7 +35,7 @@ import type { OpenMessage } from "../services/waitingMessages.js";
 import type { ComponentHandler, ComponentInteraction } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { messageUrl } from "../utils/text.js";
-import { clock, dayKey, daysBetween, weekStart } from "../utils/time.js";
+import { clock, dayKey, weekNumber } from "../utils/time.js";
 
 const PREFIX = "insights";
 interface InsightsView {
@@ -94,15 +95,28 @@ function factLines(
           ? `${shown} ${tInsights(lang, "before", { count: before[signal] })}`
           : shown;
       });
+    const share = dimension === "connection" ? repliesInTen(signals) : null;
+    if (share) facts.push(tInsights(lang, "reply_share", { count: share }));
     if (facts.length === 0) return [];
     return [`${tInsights(lang, `dim_${dimension}`)}: ${facts.join(" · ")}`];
   });
 }
 
+/** What the counts are compared with: the member's own past, if anything. */
+function comparisonText(lang: Lang, { before, weeks }: ReadyReport): string {
+  if (before) return tInsights(lang, "versus");
+  if (!weeks) return tInsights(lang, "no_comparison");
+  return tInsights(lang, "last_weeks", {
+    replies: weeks.now.replies,
+    days: weeks.now.activeDays,
+    repliesBefore: weeks.before.replies,
+    daysBefore: weeks.before.activeDays,
+  });
+}
+
 /** Who does everything regularly gets another idea each week. */
-function balancedStep(): 0 | 1 | 2 {
-  const weeks = daysBetween("1970-01-05", weekStart(dayKey())) / 7;
-  return (weeks % 3) as 0 | 1 | 2;
+function balancedStep(): 0 | 1 | 2 | 3 | 4 | 5 {
+  return (weekNumber(dayKey()) % 6) as 0 | 1 | 2 | 3 | 4 | 5;
 }
 
 function stepName({ dimension, motivation }: Step): string {
@@ -139,7 +153,7 @@ function reportEmbed(
   motivation: MotivationType | null,
   { target, liveliest }: Surroundings,
 ): EmbedBuilder {
-  const { signals, before, step, isStepNew } = report;
+  const { signals, step, isStepNew } = report;
   const embed = brandEmbed(
     tInsights(lang, "report_title"),
     [
@@ -147,7 +161,7 @@ function reportEmbed(
       "",
       ...factLines(lang, report),
       "",
-      `-# ${tInsights(lang, before ? "versus" : "no_comparison")}`,
+      `-# ${comparisonText(lang, report)}`,
       ...(hasAi() ? [`-# ${tInsights(lang, "ai_note")}`] : []),
     ].join("\n"),
   ).setFooter({ text: tInsights(lang, "disclaimer") });
@@ -274,6 +288,8 @@ async function lookAround(
   { report, motivation, possible }: Extract<InsightsResult, { access: "ok" }>,
 ): Promise<Surroundings> {
   if (report.status === "thin") {
+    // Someone who only reads starts with less than writing.
+    if (report.activeDays === 0) return { target: null, liveliest: null };
     const signal = motivation
       ? START_ASKS_FOR[motivation]
       : possible.hasDailyQuestion
@@ -332,11 +348,14 @@ export async function showInsights(
     ? questionButtons(target.questionId, lang, false).components
     : [];
   if (report.status === "thin") {
-    const start = motivation
-      ? (`start_${motivation}` as const)
-      : result.possible.hasDailyQuestion
-        ? "start"
-        : "start_no_question";
+    const start =
+      report.activeDays === 0
+        ? "start_silent"
+        : motivation
+          ? (`start_${motivation}` as const)
+          : result.possible.hasDailyQuestion
+            ? "start"
+            : "start_no_question";
     const embed = infoEmbed(
       tInsights(lang, "thin_title"),
       tInsights(lang, "thin_body", {

@@ -210,6 +210,7 @@ function canAnswer(member: GuildMember, channelId: string): boolean {
 export interface OpenMessage extends WaitingEntry {
   /** Whether it is from a newcomer. */
   isNewcomer: boolean;
+  topics: HelpTopic[];
   /** Topics of the message that the reading member offered to help with. */
   shared: HelpTopic[];
 }
@@ -237,13 +238,15 @@ export async function findWaiting(
     hashSeed(`${member.id}:${messageId}`);
   return entries
     .filter(({ channelId }) => canAnswer(member, channelId))
-    .map((entry) => ({
-      ...entry,
-      isNewcomer: isNewcomer(entry.user),
-      shared: parseTopics(entry.topics).filter((topic) =>
-        known.includes(topic),
-      ),
-    }))
+    .map((entry) => {
+      const topics = parseTopics(entry.topics);
+      return {
+        ...entry,
+        isNewcomer: isNewcomer(entry.user),
+        topics,
+        shared: topics.filter((topic) => known.includes(topic)),
+      };
+    })
     .filter(suits)
     .sort((a, b) => rank(a) - rank(b) || order(a) - order(b))
     .slice(0, MAX_LINKS);
