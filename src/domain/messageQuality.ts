@@ -89,13 +89,14 @@ export function onlyGreets(content: string): boolean {
   if (HAS_SUBSTANCE.test(content.replace(/<(?:@[!&]?|a?:\w+:)\d+>/g, ""))) {
     return false;
   }
-  // "Ali, welcome!"
-  const said = text
-    .replace(/^[^\p{L}]+/u, "")
-    .replace(
-      new RegExp(`^\\p{Lu}\\p{L}*,? (?=(?:${WELCOME})(?!\\p{L}))`, "iu"),
-      "",
-    );
+  const start = text.replace(/^[^\p{L}]+/u, "");
+  // "Ali, welcome!", but not "Yes, welcome!"
+  const named = new RegExp(
+    `^(\\p{L}+),? (?=(?:${WELCOME})(?!\\p{L}))`,
+    "iu",
+  ).exec(start);
+  const said =
+    named && !NOT_A_NAME.test(named[1]) ? start.slice(named[0].length) : start;
   if (said.search(GREETING) !== 0) return false;
   const rest = said.replace(GREETING, " ").replace(SMALL_TALK, " ");
   const [name, ...more] = rest.match(/\p{L}+/gu) ?? [];

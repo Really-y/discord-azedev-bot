@@ -197,14 +197,14 @@ describe("messages waiting for an answer", () => {
       "Xoş gəldin! Sualın olsa, çəkinmədən yaz.", "Welcome! What are you working on these days?",
     ]) expect(onlyGreets(greeting), greeting).toBe(true);
     for (const greeting of [
-      "Aramıza xoş gəldin!", "Salam əleykum, xoş gəldin", "Salam qardaş, xoş gəldin", "xoş gəldin əli", "Xoşgəldin!", "Əli, xoş gəldin!",
+      "Aramıza xoş gəldin!", "əli xoş gəldin", "Aysel, aramıza xoş gəldin 🎉", "Salam əleykum, xoş gəldin", "Salam qardaş, xoş gəldin", "xoş gəldin əli", "Xoşgəldin!", "Əli, xoş gəldin!",
       "Aleykum salam", "Salam bro", "Axşamınız xeyir", "Günortan xeyir", "Xoş gəldin serverə", "Xoş gəldin, Aysel xanım!", "Xoş gəldin! Uğurlar!",
       "Salam, nə var nə yox?", "Salam! Hardansan?", "Selam", "Selamlar", "Hoşgeldin", "Günaydın", "Всем привет", "Привет всем", "Здравствуй",
       "Добрый день", "Hey there", "Good morning", "Welcome! Nice to meet you", "Welcome to our server", "Sabahınız xeyir", "👋 Xoş gördük!",
     ]) expect(onlyGreets(greeting), greeting).toBe(true);
     for (const answer of [
       "Salam! Hazırda Postgres", "Salam, indi Postgres", "Hi! Currently Vercel", "Salam! Sən Postgres", "Salam Bəli", "Salam Yox", "Hi Yes",
-      "Xoş gəldin, bəli", "Welcome, Yes", "Bəli, xoş gəldin! Postgres", "Postgres", "Xoş gəldin! Prisma yaxşıdır", "xoş gəldin, prisma işlət",
+      "Xoş gəldin, bəli", "Welcome, Yes", "Bəli, xoş gəldin! Postgres", "Bəli, xoş gəldin!", "Yox. Xoş gəldin", "Prisma, bəli", "Postgres", "Xoş gəldin! Prisma yaxşıdır", "xoş gəldin, prisma işlət",
     ]) expect(onlyGreets(answer), answer).toBe(false);
     for (const answer of ["Salam, Postgres", "Salam! Prisma", "Hello, Yes", "Xoş gəldin! İndeks", "Salam Əli, Prisma işlət"]) {
       expect(onlyGreets(answer), answer).toBe(false);
