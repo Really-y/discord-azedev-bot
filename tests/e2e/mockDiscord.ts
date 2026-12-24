@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -42,6 +43,20 @@ interface PendingInteraction extends InteractionResult {
   answered: boolean;
 }
 
+/** Bit positions of the permissions that the mock enforces. */
+const MAY = {
+  manageChannels: 4n, view: 10n, send: 11n, readHistory: 16n, connect: 20n, manageRoles: 28n,
+  manageThreads: 34n, createThreads: 35n, createPrivateThreads: 36n, sendInThreads: 38n, createEvents: 44n,
+} as const;
+type Permission = keyof typeof MAY;
+const bits = (...names: Permission[]) => names.reduce((sum, name) => sum | (1n << MAY[name]), 0n);
+
+/** What the invite link in the README grants, so that a missing one is noticed. */
+const invited = readFileSync("README.md", "utf8").match(/permissions=(\d+)/)![1];
+
+/** Discord gives out the whole member list this often. */
+const MEMBER_LIST_MS = 30_000;
+
 const user = (id: string, username: string, bot = false) => ({
   id, username, bot, discriminator: "0", global_name: null, avatar: null,
 });
@@ -67,16 +82,11 @@ export class MockDiscord {
   private sockets!: WebSocketServer;
   private socket: WebSocket | null = null;
   private eventNumber = 0;
+  private memberListAt = 0;
 
   constructor() {
-    // Everything a normal bot invite grants, without Administrator.
-    const botPermissions = (
-      (1n << 4n) | (1n << 28n) | (1n << 10n) | (1n << 11n) | (1n << 14n) | (1n << 15n) |
-      (1n << 16n) | (1n << 17n) | (1n << 34n) | (1n << 35n) | (1n << 36n) | (1n << 38n) |
-      (1n << 20n) | (1n << 44n)
-    ).toString();
-    this.addRole(GUILD, "@everyone", 0, ((1n << 10n) | (1n << 11n) | (1n << 16n)).toString());
-    this.addRole("100000000000000003", "Azedev OS", 50, botPermissions);
+    this.addRole(GUILD, "@everyone", 0, bits("view", "send", "readHistory", "connect").toString());
+    this.addRole("100000000000000003", "Azedev OS", 50, invited);
     this.addMember(BOT, "azedev-bot", { bot: true, roles: ["100000000000000003"] });
   }
 
@@ -104,6 +114,55 @@ export class MockDiscord {
     };
     this.channels.set(channel.id, channel);
     return channel;
+  }
+
+  /** Whether the bot itself may do this, in a channel or in the whole server. */
+  private botMay(permission: Permission, channelId?: string): boolean {
+    const { roles } = this.members.get(BOT);
+    let granted = [GUILD, ...roles].reduce((sum, id) => sum | BigInt(this.roles.get(id)?.permissions ?? 0), 0n);
+    const channel = this.channels.get(channelId ?? "");
+    const place = [10, 11, 12].includes(channel?.type) ? this.channels.get(channel.parent_id) : channel;
+    const apply = (ids: string[]) => {
+      const found = (place?.permission_overwrites ?? []).filter(({ id }: any) => ids.includes(id));
+      for (const { deny = 0 } of found) granted &= ~BigInt(deny);
+      for (const { allow = 0 } of found) granted |= BigInt(allow);
+    };
+    apply([GUILD]);
+    apply(roles);
+    apply([BOT]);
+    return (granted & bits(permission)) !== 0n;
+  }
+
+  /** What a bot is told about a channel: next to nothing when it cannot see it. */
+  private asSeen(channel: any) {
+    if (channel.type === 1 || this.botMay("view", channel.id)) return channel;
+    const { id, type, position, parent_id, guild_id } = channel;
+    return {
+      id, type, position, parent_id, guild_id, name: "___hidden___", flags: 1 << 17,
+      permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: bits("view").toString() }],
+    };
+  }
+
+  /** The permission that this request needs and the bot does not have. */
+  private missing(method: string, path: string, body: any): Permission | null {
+    const [, scope, id, ...rest] = path.split("/");
+    const needs: Permission[] = [];
+    const route = `${method} ${rest.join("/")}`;
+    const isThread = [10, 11, 12].includes(this.channels.get(id)?.type);
+    if (scope === "channels" && this.channels.has(id) && this.channels.get(id).type !== 1) {
+      needs.push("view");
+      if (route === "POST messages") needs.push(isThread ? "sendInThreads" : "send");
+      if (route === "GET messages" || body.message_reference) needs.push("readHistory");
+      if (/^POST messages\/\d+\/threads$/.test(route)) needs.push("createThreads");
+      if (route === "POST threads") needs.push("createPrivateThreads");
+      if (route === "DELETE ") needs.push(isThread ? "manageThreads" : "manageChannels");
+    }
+    if (scope === "guilds") {
+      if (route === "POST channels") needs.push("manageChannels");
+      if (route === "POST roles" || /^(PUT|DELETE) members\/\d+\/roles/.test(route)) needs.push("manageRoles");
+      if (route === "POST scheduled-events") needs.push("createEvents");
+    }
+    return needs.find((permission) => !this.botMay(permission, scope === "channels" ? id : undefined)) ?? null;
   }
 
   async start(): Promise<string> {
@@ -149,13 +208,19 @@ export class MockDiscord {
         });
         this.dispatch("GUILD_CREATE", {
           ...this.guild(), unavailable: false, member_count: this.members.size, joined_at: new Date().toISOString(),
-          large: false, channels: [...this.channels.values()], threads: [], voice_states: [], presences: [],
+          large: false, channels: [...this.channels.values()].map((channel) => this.asSeen(channel)), threads: [], voice_states: [], presences: [],
           stage_instances: [], guild_scheduled_events: [], soundboard_sounds: [],
           // As on a real server, only the bot itself is certain to be cached.
           members: [this.members.get(BOT)],
         });
       }
       if (op === 8) {
+        const wait = this.memberListAt + MEMBER_LIST_MS - Date.now();
+        if (wait > 0) {
+          this.dispatch("RATE_LIMITED", { opcode: 8, retry_after: wait / 1000, meta: { guild_id: GUILD, nonce: d.nonce } });
+          return;
+        }
+        this.memberListAt = Date.now();
         this.dispatch("GUILD_MEMBERS_CHUNK", {
           guild_id: GUILD, members: [...this.members.values()], chunk_index: 0, chunk_count: 1, nonce: d.nonce,
         });
@@ -361,6 +426,12 @@ export class MockDiscord {
       return { status: 400, body: { code: 50035, message } };
     };
     let match: RegExpMatchArray | null;
+
+    const missing = this.missing(request.method ?? "", path, body);
+    if (missing) {
+      this.problems.push(`${route}: the bot lacks ${missing}`);
+      return { status: 403, body: { code: missing === "view" ? 50001 : 50013, message: "Missing Permissions" } };
+    }
 
     if (route === "GET /gateway/bot") {
       return ok({

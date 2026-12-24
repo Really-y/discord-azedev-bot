@@ -8,13 +8,13 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 
 | Nə | Necə işləyir | Nə vaxt |
 |---|---|---|
-| **Yeni üzvün qarşılanması** | Tək bir asan sual və “Özünü təqdim et” düyməsi. İlk mesajına 20 dəqiqə cavab verən olmasa, “Greeter” rolu xəbərdar edilir, ertəsi gün bir dəfə də xatırladılır (bu vaxta qədər mövzunu bilən üzv çağırılıbsa, xatırladılmır). Təqdimatına kimsə cavab yazanda yeni üzvə bildiriş gedir | Üzv qoşulanda |
+| **Yeni üzvün qarşılanması** | Tək bir asan sual və “Özünü təqdim et” düyməsi. İlk mesajına 20 dəqiqə cavab verən olmasa, “Greeter” rolu xəbərdar edilir, ertəsi gün bir dəfə də xatırladılır (bu vaxta qədər mövzunu bilən üzv çağırılıbsa, xatırladılmır). Təqdimatdan sonra ona mövzusuna yaxın, cavab gözləyən bir mesaj və ya günün sualı göstərilir. Təqdimatına kimsə cavab yazanda bildiriş gedir | Üzv qoşulanda |
 | **Günün sualı** | AI-nin yazdığı sual (AI işləməsə, hazır suallardan biri), cavablar üçün ayrıca mövzu (thread). Heç kim cavab yazmasa, sual daha bir gün açıq qalır | Hər gün 10:00 (dəyişmək üçün: `/ayar daily-hour`) |
 | **Gündəlik tapşırıqlar** | 3 kiçik tapşırıq. Yeni üzvə asanları düşür, serverdə mümkün olmayan tapşırıq verilmir. `/quests` həm də cavab gözləyən real mesajların linkini göstərir | Hər gün |
 | **Suala kömək** | Üzv `/preferences`-də bildiyi mövzuları seçir (backend, dizayn, karyera...). O mövzuda sual və ya yeni üzvün təqdimatı bir saat cavabsız qalsa, bot iki nəfəri həmin kanala çağırır, təqdimatlar birinci. Hər kəsi gündə ən çoxu bir dəfə, 4 çağırışa cavab yazmayanı həftədə bir dəfə | 09:00–22:00, şənbə və bazar 11:00-dan |
 | **Seriya** | Ardıcıl aktiv həftələr. Həftədə bir gün yazmaq bəsdir, bir həftə buraxanda seriya itmir | Hər həftə |
 | **Birgə hədəf** | Adi həftədən bir az aşağı, yəni çatmaq mümkün olan hədəf; töhfə verən hər kəsə eyni mükafat | Bazar ertəsi 10:30 |
-| **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir | Çərşənbə axşamı 12:00 – cümə axşamı 12:00 |
+| **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir və növbəti günün sualı həmin mövzuda olur | Çərşənbə axşamı 12:00 – cümə axşamı 12:00 |
 | **Coffee Roulette** | Yalnız özü qoşulanlar üçün: təsadüfi cütə gizli mövzu (thread) və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir. İştirakçı çatmasa, ən çoxu 4 həftədə bir dəfə qısa dəvət paylaşılır | Cümə 12:00, cütsüz qalanlar üçün şənbə 12:00 |
 | **Həftənin yekunu** | Birlikdə görülən işlər, kömək edənlər və ən çox cavab alan sual | Bazar 20:00 |
 | **İcmanın vəziyyəti** | Admin üçün həftənin bir addımı (nə, niyə, necə), bir gündən çox cavab gözləyən mesajların linkləri, əvvəlki addımın nəticəsi, sonra ümumi rəqəmlər. Addım canlı görüşdürsə, “Canlı görüş yarat” düyməsi Discord tədbiri yaradır | Bazar ertəsi 09:00 və ya `/health` |
@@ -24,7 +24,7 @@ Saatlar Bakı vaxtı ilədir. Bot həmin vaxt işləmirsə, həmin gün bir az g
 ### Psixoloji hissə
 
 - **`/quiz`**: 6 qısa vəziyyət. Üzv serverdə necə iştirak etməyi sevdiyini tapır (kömək edən, əlaqə quran, hədəf qoyan, kəşf edən) və tapşırıqları buna uyğunlaşır. Cavablarda heç bir üsul üstün olmasa, bot nəticə çıxarmır; üzv istəsə, üsulu özü seçir.
-- **`/insights`**: üzvün son 28 gündə nə etdiyi, `/quiz`-də nəyi seçdiyi və ikisinin nə qədər uyğun gəldiyi. Sonda bir kiçik addım təklif olunur və haradan başlamaq göstərilir: cavab gözləyən real mesaj və ya günün sualı. Növbəti dəfə əvvəlki addımın nəticəsi görünür. Qiymət (bal) verilmir, yalnız öz əvvəlki 28 günü ilə müqayisə olunur. Yalnız özü razılıq verəndən sonra və yalnız özünə görünür.
+- **`/insights`**: üzvün son 28 gündə nə etdiyi, `/quiz`-də nəyi seçdiyi və ikisinin nə qədər uyğun gəldiyi. Sonda bir kiçik addım təklif olunur və haradan başlamaq göstərilir: cavab gözləyən real mesaj və ya günün sualı. Növbəti dəfə əvvəlki addımın nəticəsi görünür. Qiymət (bal) verilmir, yalnız öz əvvəlki 28 günü ilə müqayisə olunur (buna məlumat çatmayanda son iki həftə yan-yana göstərilir). Yalnız özü razılıq verəndən sonra və yalnız özünə görünür.
 - **`/health`**: adminə bu həftə üçün bir konkret addım və icmanın ümumi mənzərəsi. Yeni üzvlərin neçə faizi cavab alır, neçə nəfər uzaqlaşır (ad yox, say), hansı saatlar canlıdır. Həftəlik hesabat verdiyi addımı yadda saxlayır və vaxtı çatanda “o vaxt / indi” müqayisəsini göstərir. Bunun üçün admin hesabatı kanalı təyin olunmalıdır.
 
 Bunlar diaqnoz və ya şəxsiyyət testi deyil: bot yalnız fəaliyyət saylarını oxuyur.
