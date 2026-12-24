@@ -5,7 +5,7 @@ import { deleteMemberData } from "../src/services/memberData.js";
 import { processMessage } from "../src/services/messageActivity.js";
 import { messageDeleteEvent } from "../src/events/messageDelete.js";
 import { noteMemberPost } from "../src/services/memberPosts.js";
-import { findOverlooked, findWaiting, forgetOldWaiting } from "../src/services/waitingMessages.js";
+import { addWaiting, findOverlooked, findWaiting, forgetOldWaiting } from "../src/services/waitingMessages.js";
 import { db } from "../src/services/database.js";
 import { SETTING_KEYS, setSetting } from "../src/services/settings.js";
 import { dayKey, dayKeyToDate } from "../src/utils/time.js";
@@ -170,6 +170,14 @@ describe("messages waiting for an answer", () => {
     // The newcomer has been greeted all the same.
     expect((await db.newcomerWatch.findFirstOrThrow({ where: { user: { discordId: author.id } } })).repliedAt).not.toBeNull();
     await write({ channel, repliedUser: author, referenceId: asked.id, content: "Salam! Mən işlətmişəm, yaxşı işləyir" });
+    expect(await open()).toBe(0);
+  });
+
+  it("need no more than a hello when they are introductions", async () => {
+    const newcomer = fakeUser();
+    const referenceId = await postFor(newcomer, "intro");
+    await addWaiting(newcomer.id, { channelId: "1", messageId: referenceId, topics: ["frontend"] });
+    await write({ repliedUser: BOT_USER, referenceId, content: "Salam, xoş gördük! Hansı şəhərdənsən?" });
     expect(await open()).toBe(0);
   });
 

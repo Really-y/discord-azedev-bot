@@ -360,6 +360,15 @@ describe("greeter alerts", () => {
     advance(21 * MINUTE);
     await runNewcomerAlerts(client);
     expect(channel.sent[0].content).toContain("ilk mesajında sual verib");
+    // An introduction names topics as well, but asks nothing.
+    const other = fakeId();
+    await firstMessage(other, new Date(), { channelId: channel.id });
+    const intro = (await watchOf(other))!.messageId;
+    await addWaiting(other, { channelId: channel.id, messageId: intro, topics: ["career"] });
+    await noteMemberPost(other, intro, "intro");
+    advance(21 * MINUTE);
+    await runNewcomerAlerts(client);
+    expect(channel.sent[1].content).toContain("ilk mesajını yazıb");
   });
 
   it("does nothing without a greeter role, after a reply, or after leaving", async () => {

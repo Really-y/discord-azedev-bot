@@ -3,6 +3,7 @@ import type { Guild, GuildMember, Message } from "discord.js";
 import type { Prisma, WaitingMessage } from "@prisma/client";
 import { closeCalls } from "./calls.js";
 import { db, VISIBLE_MEMBER } from "./database.js";
+import { findMemberPost } from "./memberPosts.js";
 import { firstMessagesOf, noteGreeting } from "./newcomers.js";
 import { repliedMessageId } from "./replies.js";
 import type { ReplyTarget } from "./replies.js";
@@ -68,12 +69,16 @@ export async function addWaiting(
   });
 }
 
-/** Whether what waits here is a question on a topic the bot knows. */
+/**
+ * Whether what waits here is a question on a topic the bot knows. Introductions
+ * have topics too, but there a greeting is all that is needed.
+ */
 export async function isWaitingQuestion(messageId: string): Promise<boolean> {
   const found = await db.waitingMessage.findFirst({
     where: { messageId, topics: { not: null } },
   });
-  return found !== null;
+  if (!found) return false;
+  return (await findMemberPost(messageId))?.kind !== "intro";
 }
 
 /** Whether the message asks everyone, not someone in particular. */
@@ -145,7 +150,10 @@ async function whatItAnswers(
   /** First messages of newcomers who are greeted by this message. */
   const greeted: string[] = [];
   // "Hi, where are you from?" leaves a newcomer's question open.
-  const isOpenStill = onlyGreets(content) && Boolean(answered?.topics);
+  const isOpenStill =
+    answered !== null &&
+    onlyGreets(content) &&
+    (await isWaitingQuestion(answered.messageId));
   if (isOpenStill) {
     // Nothing to close.
   } else if (answered && target?.via === "alert") {
