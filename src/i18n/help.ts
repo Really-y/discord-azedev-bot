@@ -35,6 +35,7 @@ const az = {
     "`/ayar` kanallar, rollar, dil, ilkin quraşdırma",
     "`/notify` hamıya elan (əvvəlcə ön baxış)",
     "`/health` icmanın ümumi vəziyyəti",
+    "`/daily trigger` günün sualını paylaşmaq və ya dəyişmək",
     "`/shop add`, `/shop remove` mağazadakı rollar",
   ].join("\n"),
 };
@@ -74,6 +75,7 @@ const en: Record<keyof typeof az, string> = {
     "`/ayar` channels, roles, language, first setup",
     "`/notify` announce to everyone (with a preview first)",
     "`/health` how the community is doing overall",
+    "`/daily trigger` post or replace the daily question",
     "`/shop add`, `/shop remove` roles in the shop",
   ].join("\n"),
 };

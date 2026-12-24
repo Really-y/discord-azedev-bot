@@ -14,6 +14,7 @@ import {
   catchUpDailyQuestion,
   claimDailyAnswer,
   getOpenQuestion,
+  canMoveTodaysQuestion,
   postDailyQuestion,
 } from "../src/services/dailyQuestion.js";
 import { db } from "../src/services/database.js";
@@ -128,6 +129,15 @@ describe("topics and fallbacks", () => {
 
 describe("a question nobody answered", () => {
   const next = (days: number) => vi.setSystemTime(new Date(Date.parse("2026-07-08T08:00:00Z") + days * DAY));
+
+  it("makes way at once when the channel has changed", async () => {
+    const env = await posted();
+    expect(await canMoveTodaysQuestion(env.channel.id)).toBe(false);
+    expect(await canMoveTodaysQuestion("other")).toBe(true);
+    next(1);
+    await db.dailyQuestion.updateMany({ data: { channelId: "old" } });
+    expect((await postDailyQuestion(env.client)).status).toBe("posted");
+  });
 
   it("stays open one more day, then makes way for a new one", async () => {
     const env = await posted();

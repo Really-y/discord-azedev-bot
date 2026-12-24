@@ -238,6 +238,14 @@ describe("/ayar", () => {
     expect(reply.embeds[0].description).toContain("bütün üzvlər görür");
     await ayar(guild, { subcommand: "role", type: "ping_role", role: addRole(guild, "Mod", PermissionFlagsBits.ManageGuild) });
     expect(await db.setting.findUnique({ where: { key: "PING_ROLE_ID" } })).toBeNull();
+    // The bot only mentions greeters, so moderators may be the greeters.
+    const mods = addRole(guild, "Mods", PermissionFlagsBits.ManageGuild);
+    expect((await ayar(guild, { subcommand: "role", type: "greeter", role: mods })).embeds[0].description).not.toContain("söndür");
+    expect(await getGreeterRoleId()).toBe(mods.id);
+    const managed = addRole(guild, "Bot");
+    managed.managed = true;
+    await ayar(guild, { subcommand: "role", type: "greeter", role: managed });
+    expect(await getGreeterRoleId()).toBe(mods.id);
   });
 
   it("lets only Administrators and env admins change the admin list", async () => {

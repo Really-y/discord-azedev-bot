@@ -74,6 +74,8 @@ const az = {
   role_problem_private:
     "Bu rol bəzi kanal və ya icazələri dəyişir, ya da serverdə botun görmədiyi gizli kanallar var və bot bunu yoxlaya bilmir. Rolu yalnız serverdə **Manage Roles** icazəsi olan admin seçə bilər.",
 
+  daily_can_move:
+    "Bugünkü sual əvvəlki kanaldadır. Buraya köçürmək üçün: `/daily trigger`. Yazmasan, növbəti sual burada paylaşılacaq.",
   daily_hour_title: "Vaxt dəyişdi",
   daily_hour_set:
     "Günün sualının yeni vaxtı: **{time}**. Bugünkü sual artıq paylaşılıbsa, dəyişiklik sabahdan görünəcək. Üzvlərin ən aktiv olduğu saatları `/health` göstərir.",
@@ -147,8 +149,9 @@ const az = {
     "☕ **Coffee Roulette:** hər həftə təsadüfi bir üzvlə qısa söhbət. Qoşulmaq üçün: `/preferences`",
   announce_goal:
     "🤝 **Birgə hədəf:** həftəlik hədəfə hamımız birlikdə çatırıq. `/goal`",
+  announce_shop: "🛍️ **Mağaza:** AzC xallarını rollara xərclə. `/shop view`",
   announcement: [
-    "**Azedev botu yeniləndi. Nə dəyişdi?**",
+    "**Azedev botu burada nə edir?**",
     "",
     "🎯 **Tapşırıqlar:** hər gün 3 kiçik tapşırıq, birini dəyişmək olar. `/quests`",
     "🔥 **Seriya:** həftədə bir gün yazmaq bəsdir. Bir həftə buraxsan da, seriyan qalır.",
@@ -157,7 +160,7 @@ const az = {
     "{coffee}",
     "{goal}",
     "🏆 **Liderlər:** həftəlik siyahı hər bazar ertəsi sıfırlanır. `/leaderboard`",
-    "🛍️ **Mağaza:** AzC xallarını rollara xərclə. `/shop view`",
+    "{shop}",
     "",
     "🧭 **Özün haqqında**",
     "`/quiz` 6 qısa sualla sənə uyğun iştirak üsulunu tapır. `/insights` fəaliyyətinin icmalıdır: yalnız razılığınla hazırlanır və yalnız sən görürsən.",
@@ -242,6 +245,8 @@ const en: Record<keyof typeof az, string> = {
   role_problem_private:
     "This role changes channels or permissions, or the server has hidden channels where the bot cannot check that. Only an admin with the **Manage Roles** permission in this server can choose it.",
 
+  daily_can_move:
+    "Today's question is in the previous channel. To move it here: `/daily trigger`. Otherwise the next one will be posted here.",
   daily_hour_title: "Time changed",
   daily_hour_set:
     "The daily question will be posted at **{time}** from now on. If today's is already out, the change shows tomorrow. `/health` shows when members are most active.",
@@ -314,8 +319,9 @@ const en: Record<keyof typeof az, string> = {
   announce_coffee:
     "☕ **Coffee Roulette:** a short chat with a random member every week. Join with `/preferences`",
   announce_goal: "🤝 **Shared goal:** a weekly goal we reach together. `/goal`",
+  announce_shop: "🛍️ **Shop:** spend AzC points on roles. `/shop view`",
   announcement: [
-    "**The Azedev bot has been updated. What's new?**",
+    "**What does the Azedev bot do here?**",
     "",
     "🎯 **Quests:** three small ones every day, and you can swap one. `/quests`",
     "🔥 **Streaks:** one active day a week is enough, and missing one week does not end it.",
@@ -324,7 +330,7 @@ const en: Record<keyof typeof az, string> = {
     "{coffee}",
     "{goal}",
     "🏆 **Leaderboard:** the weekly board restarts every Monday. `/leaderboard`",
-    "🛍️ **Shop:** spend AzC points on roles. `/shop view`",
+    "{shop}",
     "",
     "🧭 **About you**",
     "`/quiz` finds the way of taking part that suits you in 6 short questions. `/insights` is a look at your own activity: made only with your consent, seen only by you.",

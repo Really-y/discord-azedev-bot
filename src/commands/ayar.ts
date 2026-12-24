@@ -8,6 +8,7 @@ import type { ChatInputCommandInteraction, EmbedBuilder } from "discord.js";
 import { tAdmin } from "../i18n/admin.js";
 import type { Lang } from "../i18n/translate.js";
 import { aiStatus } from "../services/ai.js";
+import { canMoveTodaysQuestion } from "../services/dailyQuestion.js";
 import { syncAllRoles } from "../services/gamification.js";
 import { isBotAdmin, mayOffer } from "../services/permissions.js";
 import {
@@ -30,6 +31,7 @@ import {
   ensureSetup,
   ROLE_SPECS,
   roleProblem,
+  specProblem,
 } from "../services/setup.js";
 import type { SetupResult } from "../services/setup.js";
 import type { SlashCommand } from "../types/index.js";
@@ -138,6 +140,9 @@ async function setChannel(
   ];
   const problem = channelProblem(interaction.guild, channel.id, spec.private);
   if (problem) lines.push(tAdmin(lang, `channel_problem_${problem}`));
+  else if (type === "daily" && (await canMoveTodaysQuestion(channel.id))) {
+    lines.push("", tAdmin(lang, "daily_can_move"));
+  }
   return successEmbed(tAdmin(lang, "channel_set_title"), lines.join("\n"));
 }
 
@@ -176,8 +181,10 @@ async function setRole(
   if (!setting) throw new Error(`Unknown role type ${type}`);
 
   const problem =
-    roleProblem(interaction.guild, role) ??
-    (mayOffer(interaction, role) ? null : "private");
+    specProblem(interaction.guild, setting, role) ??
+    (setting.type === "greeter" || mayOffer(interaction, role)
+      ? null
+      : "private");
   if (problem) {
     return warningEmbed(
       tAdmin(lang, "role_refused_title"),

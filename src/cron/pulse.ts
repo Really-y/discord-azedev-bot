@@ -57,22 +57,22 @@ async function announceResult(
 ): Promise<void> {
   const { channelId, messageId, result } = pulse;
   try {
-    const channel = await fetchSendable(client, channelId);
-    if (!channel) {
+    const { community, dailyQuestion } = await getChannelIds();
+    // Turned off or moved since the poll was opened.
+    const channel = community ? await fetchSendable(client, community) : null;
+    if (community && !channel) {
       logger.warn("pulse: could not post the result, channel not reachable");
       return;
     }
-    if (messageId) {
-      const question = await channel.messages
-        .fetch(messageId)
-        .catch(() => null);
+    const asked = await fetchSendable(client, channelId);
+    if (asked && messageId) {
+      const question = await asked.messages.fetch(messageId).catch(() => null);
       await question?.edit({
         embeds: [closedEmbed(lang, pulse)],
         components: [],
       });
     }
-    if (result) {
-      const { dailyQuestion } = await getChannelIds();
+    if (channel && result) {
       const embed = resultEmbed(lang, pulse, result, Boolean(dailyQuestion));
       await channel.send({ embeds: [embed] });
     }

@@ -16,6 +16,7 @@ import { tAdmin } from "../i18n/admin.js";
 import type { Lang } from "../i18n/translate.js";
 import { isBotAdmin } from "../services/permissions.js";
 import { getChannelIds, getLang } from "../services/settings.js";
+import { listShop } from "../services/shop.js";
 import type { ComponentHandler, SlashCommand } from "../types/index.js";
 import {
   brandEmbed,
@@ -68,14 +69,16 @@ function draftButtons(id: string, lang: Lang) {
   );
 }
 
-/** News about the bot, without the features this server does not use. */
+/** What the bot does, without the features this server does not use. */
 export async function readyAnnouncement(lang: Lang): Promise<string> {
   const { dailyQuestion, coffeeRoulette, community } = await getChannelIds();
+  const shop = await listShop();
   const OFF = "\0";
   return tAdmin(lang, "announcement", {
     daily: dailyQuestion ? tAdmin(lang, "announce_daily") : OFF,
     coffee: coffeeRoulette ? tAdmin(lang, "announce_coffee") : OFF,
     goal: community ? tAdmin(lang, "announce_goal") : OFF,
+    shop: shop.length > 0 ? tAdmin(lang, "announce_shop") : OFF,
   })
     .split("\n")
     .filter((line) => line !== OFF)
@@ -92,7 +95,7 @@ export const notifyCommand: SlashCommand = {
       opt
         .setName("message")
         .setDescription(
-          "Öz mətnin (boş: botun yenilikləri) / Your text (empty: bot news)",
+          "Öz mətnin (boş: hazır elan) / Your text (empty: a ready one)",
         ),
     )
     .addChannelOption((opt) =>

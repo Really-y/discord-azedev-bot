@@ -15,7 +15,7 @@ export const GOAL_REWARD = { points: 10, xp: 30 } as const;
 
 /** For the first weeks, when nothing is known about the server yet. */
 const FIRST_TARGETS: Record<GoalMetric, number> = {
-  replies: 20,
+  replies: 15,
   dailyAnswers: 10,
   newcomerReplies: 3,
 };
@@ -36,10 +36,10 @@ export function isGoalMetric(value: string): value is GoalMetric {
   return (GOAL_METRICS as readonly string[]).includes(value);
 }
 
-/** The metric after `previous` in the rotation. */
+/** The metric after `previous` in the rotation, without impossible ones. */
 export function nextGoalMetric(
   previous: string | null,
-  hasNewcomers: boolean,
+  has: { newcomers: boolean; dailyQuestion: boolean },
 ): GoalMetric {
   const start = GOAL_METRICS.findIndex((metric) => metric === previous) + 1;
   const rotation = [
@@ -47,8 +47,11 @@ export function nextGoalMetric(
     ...GOAL_METRICS.slice(0, start),
   ];
   return (
-    rotation.find((metric) => metric !== "newcomerReplies" || hasNewcomers) ??
-    GOAL_METRICS[0]
+    rotation.find(
+      (metric) =>
+        (metric !== "newcomerReplies" || has.newcomers) &&
+        (metric !== "dailyAnswers" || has.dailyQuestion),
+    ) ?? GOAL_METRICS[0]
   );
 }
 
@@ -75,8 +78,13 @@ function roundDownNicely(value: number): number {
 export function goalTarget(
   metric: GoalMetric,
   recentWeeks: readonly number[],
+  /** Of this week, with today. */
+  daysLeft = 7,
 ): number {
-  if (recentWeeks.length === 0) return FIRST_TARGETS[metric];
+  if (recentWeeks.length === 0) {
+    const first = Math.round((FIRST_TARGETS[metric] * daysLeft) / 7);
+    return Math.max(LOWEST_TARGETS[metric], first);
+  }
   // Rounded first, so that floating point cannot take a whole step away.
   const target = Math.round(median(recentWeeks) * SHARE_OF_NORMAL * 100) / 100;
   return Math.max(LOWEST_TARGETS[metric], roundDownNicely(target));

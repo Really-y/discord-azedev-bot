@@ -154,11 +154,18 @@ export async function addShopRole(input: {
 }
 
 /** Stops selling an item. Returns its name, or null when it is not on sale. */
-export async function removeShopRole(id: string): Promise<string | null> {
-  const item = await db.shopItem.findUnique({ where: { id } });
+export async function removeShopRole(idOrName: string): Promise<string | null> {
+  const items = await listShop();
+  // Whoever types the name without choosing from the list sends the name.
+  const wanted = idOrName.trim().toLowerCase();
+  const typed = items.filter(({ name }) => name.toLowerCase() === wanted);
+  const item =
+    items.find(({ key }) => key === idOrName) ??
+    (typed.length === 1 ? typed[0] : null);
+  if (!item) return null;
   const { count } = await db.shopItem.updateMany({
-    where: { id, active: true },
+    where: { id: item.key, active: true },
     data: { active: false },
   });
-  return item && count === 1 ? item.name : null;
+  return count === 1 ? item.name : null;
 }

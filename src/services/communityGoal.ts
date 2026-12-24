@@ -4,6 +4,7 @@ import { db } from "./database.js";
 import { memberTotals, VISIBLE_MEMBER } from "./leaderboard.js";
 import { track } from "./progress.js";
 import type { ProgressEvent } from "./progress.js";
+import { getChannelIds } from "./settings.js";
 import {
   GOAL_REWARD,
   goalTarget,
@@ -21,6 +22,7 @@ import {
   dayKey,
   dayKeyToDate,
   isoWeek,
+  weekdayIndex,
   weekStart,
 } from "../utils/time.js";
 
@@ -40,10 +42,15 @@ export interface GoalStatus {
   contributions: Contribution[];
 }
 
-/** The goal of the week that contains `day`, with its progress. */
+/**
+ * The goal of the week that contains `day`, with its progress. None while the
+ * community channel is off: nobody would be rewarded.
+ */
 export async function getGoalStatus(
   day: string = dayKey(),
 ): Promise<GoalStatus | null> {
+  const { community } = await getChannelIds();
+  if (!community) return null;
   const goal = await db.communityGoal.findUnique({
     where: { week: isoWeek(day) },
   });
@@ -90,7 +97,8 @@ export async function ensureGoal(today: string): Promise<void> {
 
   const startDay = weekStart(today);
   const newSince = dayKeyToDate(addDays(today, -NEWCOMER_DAYS));
-  const [previous, newcomers] = await Promise.all([
+  const [{ dailyQuestion }, previous, newcomers] = await Promise.all([
+    getChannelIds(),
     db.communityGoal.findFirst({ orderBy: { startDay: "desc" } }),
     db.user.count({
       where: {
@@ -101,10 +109,10 @@ export async function ensureGoal(today: string): Promise<void> {
       },
     }),
   ]);
-  const metric = nextGoalMetric(
-    previous?.metric ?? null,
-    newcomers >= MIN_NEWCOMERS,
-  );
+  const metric = nextGoalMetric(previous?.metric ?? null, {
+    newcomers: newcomers >= MIN_NEWCOMERS,
+    dailyQuestion: Boolean(dailyQuestion),
+  });
 
   const history: number[] = [];
   for (let i = 1; i <= HISTORY_WEEKS; i++) {
@@ -118,7 +126,7 @@ export async function ensureGoal(today: string): Promise<void> {
     data: {
       week,
       metric,
-      target: goalTarget(metric, history),
+      target: goalTarget(metric, history, 7 - weekdayIndex(today)),
       startDay,
       endDay: addDays(startDay, 6),
     },

@@ -34,9 +34,13 @@ beforeEach(async () => {
   await db.user.deleteMany();
   await db.communityGoal.deleteMany();
   await setSetting(SETTING_KEYS.communityChannelId, "community");
+  await setSetting(SETTING_KEYS.dailyQuestionChannelId, "daily");
   await setSetting(SETTING_KEYS.language, "az");
 });
-afterEach(() => vi.useRealTimers());
+afterEach(async () => {
+  vi.useRealTimers();
+  await setSetting(SETTING_KEYS.dailyQuestionChannelId, "");
+});
 
 /** Last week's goal was "replies", so this week's is "dailyAnswers" (10). */
 const previousGoal = () =>
@@ -46,14 +50,19 @@ const previousGoal = () =>
 
 describe("goal rules", () => {
   it("rotates, skipping newcomers when there are none", () => {
-    expect(nextGoalMetric(null, true)).toBe("replies");
-    expect(nextGoalMetric("dailyAnswers", true)).toBe("newcomerReplies");
-    expect(nextGoalMetric("dailyAnswers", false)).toBe("replies");
-    expect(nextGoalMetric("newcomerReplies", true)).toBe("replies");
+    const all = { newcomers: true, dailyQuestion: true };
+    expect(nextGoalMetric(null, all)).toBe("replies");
+    expect(nextGoalMetric("dailyAnswers", all)).toBe("newcomerReplies");
+    expect(nextGoalMetric("dailyAnswers", { ...all, newcomers: false })).toBe("replies");
+    expect(nextGoalMetric("newcomerReplies", all)).toBe("replies");
+    expect(nextGoalMetric("replies", { ...all, dailyQuestion: false })).toBe("newcomerReplies");
+    expect(nextGoalMetric("replies", { newcomers: false, dailyQuestion: false })).toBe("replies");
   });
 
   it("sets targets a little below a normal week", () => {
-    expect(goalTarget("replies", [])).toBe(20);
+    expect(goalTarget("replies", [])).toBe(15);
+    expect(goalTarget("replies", [], 4)).toBe(9); // from Thursday
+    expect(goalTarget("dailyAnswers", [], 1)).toBe(5);
     expect(goalTarget("replies", [100, 100, 100, 5000])).toBe(90);
     expect(goalTarget("replies", [400, 500])).toBe(400);
     expect(goalTarget("replies", [8])).toBe(7);
@@ -156,6 +165,29 @@ describe("weekly run", () => {
     channel.send = send;
     await tick();
     expect(channel.sent).toHaveLength(1);
+  });
+
+  it("moves with the community channel, and disappears when that is off", async () => {
+    at("2026-07-06", "10:30");
+    const before = setup();
+    await before.tick();
+    const remove = vi.fn(async () => undefined);
+    before.channel.messages.fetch = vi.fn(async () => ({ delete: remove }));
+
+    await setSetting(SETTING_KEYS.communityChannelId, "general");
+    const after = fakeChannel("general");
+    after.guild = fakeGuild();
+    const channels = new Map([["community", before.channel], ["general", after]]);
+    const client = { channels: { fetch: async (id: string) => channels.get(id) } } as never;
+    await runCommunityGoal(client);
+    await runCommunityGoal(client);
+    expect(after.sent).toHaveLength(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    await setSetting(SETTING_KEYS.communityChannelId, "off");
+    const goal = fakeInteraction({ userId: "a" });
+    await goalCommand.execute(goal as never);
+    expect(goal.text()).not.toContain("AzC");
   });
 
   it("does not count members who opted out or left", async () => {

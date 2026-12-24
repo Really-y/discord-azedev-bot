@@ -16,7 +16,7 @@ Botun bütün mətnləri Azərbaycan dilindədir. İngiliscəyə keçmək üçü
 | **Birgə hədəf** | Adi həftədən bir az aşağı, yəni çatmaq mümkün olan hədəf; töhfə verən hər kəsə eyni mükafat | Bazar ertəsi 10:30 |
 | **Anonim sorğu** | İcma haqqında bir cümlə, 1-5 bal. Nəticə ən azı 5 cavab olanda göstərilir və növbəti günün sualı həmin mövzuda olur | Çərşənbə axşamı 12:00 – cümə axşamı 12:00 |
 | **Coffee Roulette** | Yalnız özü qoşulanlar üçün: təsadüfi cütə gizli mövzu (thread) və söhbət üçün 3 sual. Mükafat hər ikisi “Görüşdük” basandan sonra verilir. İştirakçı çatmasa, ən çoxu 4 həftədə bir dəfə qısa dəvət paylaşılır | Cümə 12:00, cütsüz qalanlar üçün şənbə 12:00 |
-| **Həftənin yekunu** | Birlikdə görülən işlər, kömək edənlər və ən çox cavab alan sual | Bazar 20:00 |
+| **Həftənin yekunu** | Birlikdə görülən işlər, kömək edənlər və ən çox cavab alan sual | Bazar 20:00, həftədə ən azı 5 aktiv üzv olanda |
 | **İcmanın vəziyyəti** | Admin üçün həftənin bir addımı (nə, niyə, necə), bir gündən çox cavab gözləyən mesajların linkləri, əvvəlki addımın nəticəsi, sonra ümumi rəqəmlər. Addım canlı görüşdürsə, “Canlı görüş yarat” düyməsi Discord tədbiri yaradır | Bazar ertəsi 09:00 və ya `/health` |
 
 Saatlar Bakı vaxtı ilədir. Bot həmin vaxt işləmirsə, həmin gün bir az gec paylaşır.
@@ -53,7 +53,7 @@ Bunlar diaqnoz və ya şəxsiyyət testi deyil: bot yalnız fəaliyyət sayları
 
 Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
 
-1. [Discord Developer Portal](https://discord.com/developers/applications)-da tətbiq yarat. **Bot** bölməsində **Server Members Intent** və **Message Content Intent** seçimlərini aç.
+1. [Discord Developer Portal](https://discord.com/developers/applications)-da tətbiq yarat. **Bot** bölməsində **Server Members Intent** və **Message Content Intent** seçimlərini aç. Tokeni də həmin bölmədə **Reset Token** düyməsi ilə al: yalnız bir dəfə göstərilir, heç kimə vermə.
 2. Botu serverə dəvət et (`CLIENT_ID` yerinə öz tətbiqinin ID-sini yaz):
 
    ```
@@ -61,7 +61,7 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
    ```
 
    Bu linkdəki icazələr: kanalları görmək, mesaj, embed, fayl və mövzu (thread) göndərmək, mesaj tarixçəsini oxumaq, rolları qeyd etmək, kanal, rol və mövzuları idarə etmək (**Manage Threads**), tədbir yaratmaq (**Create Events**). Administrator icazəsi lazım deyil.
-   Bot bir icma üçündür. Əvvəlcə **Installation** bölməsində **Install Link** üçün **None** seç, sonra **Bot** bölməsində **Public Bot** seçimini söndür. `.env` faylında `DISCORD_GUILD_ID` yaz: bot başqa serverlərdə heç nə etmir.
+   Bot bir icma üçündür. Əvvəlcə **Installation** bölməsində **Install Link** üçün **None** seç, sonra **Bot** bölməsində **Public Bot** seçimini söndür. 3-cü addımda `.env` faylına `DISCORD_GUILD_ID` də yaz: bot başqa serverlərdə heç nə etmir. Serverin ID-sini götürmək üçün Discord-da **Settings → Advanced → Developer Mode** aç, sonra serverin adına sağ klik edib **Copy Server ID** seç.
    Serverdə moderasiya üçün iki mərhələli giriş (2FA) tələb olunursa, botun sahibinin Discord hesabında da 2FA açıq olmalıdır, yoxsa bot kanal və rol yarada bilmir.
 3. Kodu hazırla və işə sal:
 
@@ -74,9 +74,11 @@ Node.js 22 və ya daha yeni versiya məsləhətdir (ən azı 20.12).
    npm start
    ```
    Prisma-nın yeni versiya təklifinə məhəl qoyma.
-4. Discord-da `/ayar setup` yaz. Oxşar kanalın artıq varsa (məsələn, `#ümumi`), əvvəlcə onu `/ayar channel` ilə seç ki, bot ikincisini yaratmasın. Sonra server tənzimləmələrində botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter, Daily Question) yuxarı çək. `/ayar view` işləməyən tənzimləməni ⚠️ ilə göstərir.
-5. “Greeter” rolunu yeni üzvləri qarşılamaq istəyən 2-3 nəfərə ver.
-6. Bot daim işləməlidir. Server yenidən başlayanda və ya xəta olanda özü qalxsın deyə, `npm start` əvəzinə pm2 işlət:
+
+   **Bot ilk dəfə işə düşən kimi** `daily-question`, `coffee-roulette` və `leaderboard` kanallarını və üç səviyyə rolunu yaradır, saat 10:00–22:00 arasıdırsa, günün sualını da paylaşır. Bunun üçün öz kanalların varsa, `npm start`-dan əvvəl onların ID-lərini `.env` faylında `DAILY_QUESTION_CHANNEL_ID`, `COFFEE_ROULETTE_CHANNEL_ID` və `LEADERBOARD_CHANNEL_ID` sətirlərinə yaz (kanala sağ klik → **Copy Channel ID**).
+4. Discord-da `/ayar setup` yaz. Bu, qalan kanalları yaradır: yeni üzvlər, icma və admin hesabatı. Bunlar üçün oxşar kanalın artıq varsa (məsələn, `#ümumi`), əvvəlcə onu `/ayar channel` ilə seç ki, bot ikincisini yaratmasın. Sonra server tənzimləmələrində botun rolunu verəcəyi rollardan (Active Member, Veteran, Elite, Greeter, Daily Question) yuxarı çək. `/ayar view` işləməyən tənzimləməni ⚠️ ilə göstərir.
+5. “Greeter” rolunu yeni üzvləri qarşılamaq istəyən 2-3 nəfərə ver. Moderator rolun varsa, onu da seçə bilərsən: `/ayar role`. Bot bu rolu yalnız çağırır, heç kimə vermir.
+6. Bot daim işləməlidir. Server yenidən başlayanda və ya xəta olanda özü qalxsın deyə, `npm start`-ı dayandır (Ctrl+C) və əvəzinə pm2 işlət. İkisi eyni anda işləməsin:
 
    ```bash
    npm i -g pm2

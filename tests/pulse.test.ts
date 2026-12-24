@@ -109,6 +109,17 @@ describe("weekly pulse", () => {
     expect(pulse.secret).toHaveLength(64);
   });
 
+  it("closes the question but posts no result once the channel is off", async () => {
+    const { id } = await openPulse();
+    for (const score of [5, 4, 4, 3, 5]) await vote(id, score);
+    await setSetting(SETTING_KEYS.communityChannelId, "off");
+    at(THURSDAY_NOON);
+    await runPulse(client());
+    await runPulse(client());
+    expect(channel.sent).toHaveLength(1);
+    expect(edits).toHaveLength(1);
+  });
+
   it("retries the same pulse when posting failed", async () => {
     const send = channel.send;
     channel.send = vi.fn(async () => {

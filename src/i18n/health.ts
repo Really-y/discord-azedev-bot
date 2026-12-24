@@ -41,6 +41,8 @@ const az = {
   fine_strengths: "**Yaxşı gedir:**\n{list}\nBunları olduğu kimi davam etdir.",
   unknown_body:
     "Qiymət vermək üçün rəqəmlər hələ azdır. Bu vaxt hər icmada işə yarayan bir addım:",
+  unknown_few:
+    "Rəqəmlər və bazar günkü yekun həftədə ən azı 5 aktiv üzv olanda görünür: ondan az olanda ümumi rəqəmdən ayrı-ayrı üzvləri tanımaq olar. Ona qədər işə yarayan bir addım:",
   no_channel:
     "ℹ️ Addımın nəticəsini izləmək üçün həftəlik hesabat lazımdır. `/ayar channel` ilə “Admin hesabatı” kanalını təyin et.",
 
@@ -259,6 +261,8 @@ const en: Record<keyof typeof az, string> = {
   fine_strengths: "**Going well:**\n{list}\nKeep these as they are.",
   unknown_body:
     "There is not enough data to judge yet. Meanwhile, a step that helps in any community:",
+  unknown_few:
+    "Figures and the Sunday recap appear when at least 5 members are active in a week: with fewer, a total would give away who did what. Until then, a step that helps:",
   no_channel:
     "ℹ️ Following up on a step needs the weekly report. Set the “Admin report” channel with `/ayar channel`.",
 

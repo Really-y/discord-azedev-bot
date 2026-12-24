@@ -201,15 +201,17 @@ export function postDailyQuestion(
  * look empty. An answer later today does not cut it short, and the day after a
  * new one is posted in any case.
  */
-async function wasIgnoredYesterday(day: string): Promise<boolean> {
+async function isStillOpen(day: string, channelId: string): Promise<boolean> {
   const yesterday = await db.dailyQuestion.findUnique({
     where: { date: dayKeyToDate(addDays(day, -1)) },
     select: {
+      channelId: true,
       messageId: true,
       participations: { select: { createdAt: true } },
     },
   });
-  if (!yesterday?.messageId) return false;
+  // In a channel that is no longer used, nobody will answer it.
+  if (!yesterday?.messageId || yesterday.channelId !== channelId) return false;
   const hour = await getDailyHour();
   return yesterday.participations.every(
     ({ createdAt }) =>
@@ -243,14 +245,14 @@ async function postLocked(
   if (!replace && (existing?.messageId || (await postedByOldVersion(day)))) {
     return { status: "already_posted" };
   }
-  if (!replace && (await wasIgnoredYesterday(day))) {
+  const { dailyQuestion: channelId } = await getChannelIds();
+  if (!replace && (await isStillOpen(day, channelId))) {
     return { status: "still_open" };
   }
   if (existing && existing._count.participations > 0) {
     return { status: "has_answers" };
   }
 
-  const { dailyQuestion: channelId } = await getChannelIds();
   const channel = await fetchSendable(client, channelId);
   if (!channel) return { status: "no_channel" };
 
@@ -310,6 +312,22 @@ async function postLocked(
     status: "posted",
     question: await db.dailyQuestion.findUniqueOrThrow({ where: { id } }),
   };
+}
+
+/** Whether today's question can move here from the channel it was posted in. */
+export async function canMoveTodaysQuestion(
+  channelId: string,
+): Promise<boolean> {
+  const question = await db.dailyQuestion.findUnique({
+    where: { date: dayKeyToDate(dayKey()) },
+    include: { _count: { select: { participations: true } } },
+  });
+  return (
+    question !== null &&
+    question.messageId !== null &&
+    question.channelId !== channelId &&
+    question._count.participations === 0
+  );
 }
 
 /**

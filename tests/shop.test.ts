@@ -164,7 +164,8 @@ describe("managing items", () => {
     await addVip();
     expect(await db.shopItem.count()).toBe(1);
     const item = await vipKey();
-    const removed = await run({ subcommand: "remove", item }, true);
+    // Typed by hand instead of chosen from the list.
+    const removed = await run({ subcommand: "remove", item: "vip" }, true);
     expect(removed.embeds[0].description).toContain("VIP");
     expect((await run({ subcommand: "remove", item }, true)).embeds[0].title).toContain("tapılmadı");
   });

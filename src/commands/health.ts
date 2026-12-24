@@ -47,7 +47,7 @@ import {
 import type { SlashCommand } from "../types/index.js";
 import { brandEmbed, infoEmbed } from "../utils/embedBuilder.js";
 import { messageUrl } from "../utils/text.js";
-import { dayKey, dayKeyToDate } from "../utils/time.js";
+import { dayKey, dayKeyToDate, weekNumber } from "../utils/time.js";
 
 export interface HealthView {
   report: HealthReport;
@@ -349,10 +349,12 @@ function noStepEmbed(lang: Lang, view: HealthView): EmbedBuilder {
   if (!canJudge(report) || report.historyDays < MIN_HISTORY_DAYS) {
     // Nothing is measured, so nothing is remembered or followed up either.
     const first = view.places.daily ? "daily_question" : "stickiness";
-    const { title, how } = stepLines(lang, view, first, 1);
+    const { title, how } = stepLines(lang, view, first, weekNumber(dayKey()));
+    const reason =
+      report.historyDays < MIN_HISTORY_DAYS ? "unknown_body" : "unknown_few";
     return brandEmbed(
       tHealth(lang, "step_title"),
-      [tHealth(lang, "unknown_body"), "", title, ...how].join("\n"),
+      [tHealth(lang, reason), "", title, ...how].join("\n"),
     );
   }
   return brandEmbed(

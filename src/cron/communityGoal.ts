@@ -43,19 +43,24 @@ async function showProgress(
   const embed = goalEmbed(status, lang);
   const text = JSON.stringify([embed.data.title, embed.data.description]);
 
-  if (goal.messageId) {
+  const isOver = goal.endDay < dayKey();
+  const hasMoved = goal.channelId !== channel.id && !isOver;
+  if (goal.messageId && !hasMoved) {
     if (shown.get(goal.week) === text) return;
     const message = await findMessage(client, status);
     // One an admin deleted stays deleted; /goal still shows the progress.
     if (!message) return;
     await message.edit({ embeds: [embed] });
   } else {
-    if (goal.endDay < dayKey()) return;
+    if (isOver) return;
     const message = await channel.send({
       embeds: [embed],
       allowedMentions: { parse: [] },
     });
     await saveGoalMessage(goal.week, channel.id, message.id);
+    // The one in the previous channel would never change again.
+    const old = await findMessage(client, status);
+    await old?.delete().catch(() => undefined);
   }
   shown.set(goal.week, text);
 }

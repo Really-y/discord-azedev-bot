@@ -380,6 +380,19 @@ function isMentionable(guild: Guild, { type }: RoleSpec): boolean {
   return type === "ping_role" && !mayMentionAny;
 }
 
+/**
+ * What keeps a role from its purpose. Greeters are only mentioned: the bot
+ * never hands that role out, so moderators may well be the greeters.
+ */
+export function specProblem(
+  guild: Guild,
+  { type }: Pick<RoleSpec, "type">,
+  role: Role,
+): RoleProblem | null {
+  const problem = roleProblem(guild, role);
+  return type === "greeter" && problem !== "managed" ? null : problem;
+}
+
 async function setupRole(guild: Guild, spec: RoleSpec): Promise<SetupResult> {
   const { status, item } = await resolveItem<Role>({
     spec,
@@ -408,7 +421,7 @@ async function setupRole(guild: Guild, spec: RoleSpec): Promise<SetupResult> {
     type: spec.type,
     status,
     id: item?.id ?? null,
-    problem: item && roleProblem(guild, item),
+    problem: item && specProblem(guild, spec, item),
   };
 }
 
