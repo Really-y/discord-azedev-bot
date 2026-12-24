@@ -81,6 +81,7 @@ const openCalls = () => db.memberPost.count({ where: { NOT: { callFor: null } } 
 it("does not call a question answered because others chat", async () => {
   await callHelpers();
   await say(fakeUser(), "😂");
+  expect(await db.waitingMessage.count()).toBe(1);
   await say(fakeUser(), "Dünənki oyun əla idi");
   expect(edits).toEqual([]);
   expect(await openCalls()).toBe(1);

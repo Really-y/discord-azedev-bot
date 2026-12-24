@@ -10,6 +10,7 @@ import { joinTopics, parseTopics } from "../domain/helpTopics.js";
 import type { HelpTopic } from "../domain/helpTopics.js";
 import {
   endsWithQuestion,
+  isMeaningful,
   looksLikeQuestion,
   saysSolved,
   saysThanks,
@@ -175,7 +176,10 @@ export async function closeWaiting(
   // Plain talk may be the answer, so the question is not shown again. It may as
   // well be about something else, so nobody is told that there is an answer. Two
   // people asking one after the other are not answering each other.
-  const mayBeAnswer = !repliedMessage && !endsWithQuestion(content);
+  const mayBeAnswer =
+    !repliedMessage &&
+    !endsWithQuestion(content) &&
+    (isMeaningful(content) || message.attachments.size > 0);
   const talk = mayBeAnswer ? [{ ...others, OR: recent }] : [];
   const select = {
     messageId: true,
